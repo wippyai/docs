@@ -142,9 +142,10 @@ shows "Skipped". The delivery status and the answered time follow, as in the
 question card. The answered time is written like the chat's message times, for
 example `Answered Nov 25, 2026 12:47`, in the viewer's time zone and with an
 English month name. A stored time without an offset counts as the viewer's
-local time. The times the Session stores always show. Any other value shows no answered time instead of a different one, for example
-a value in a format the form does not read, a value with an invalid date, time
-or offset, or a value whose written year is before 2000.
+local time. The times the Session stores always show. Any other value shows no
+answered time instead of a different one, for example a value in a format the
+form does not read, a value with an invalid date, time or offset, or a value
+whose written year is before 2000.
 
 ### Events
 
