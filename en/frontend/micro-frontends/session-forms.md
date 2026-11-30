@@ -141,8 +141,10 @@ as `YYYY-MM-DD`, a checkbox shows as Yes or No, and a question left unanswered
 shows "Skipped". The delivery status and the answered time follow, as in the
 question card. The answered time is written like the chat's message times, for
 example `Answered Nov 25, 2026 12:47`, in the viewer's time zone and with an
-English month name. A stored time that the chat would show differently, or one
-from before the year 2000, shows no answered time.
+English month name. A stored time without an offset counts as the viewer's
+local time. The times the Session stores always show. Any other value shows no answered time instead of a different one, for example
+a value in a format the form does not read, a value with an invalid date, time
+or offset, or a value whose written year is before 2000.
 
 ### Events
 
@@ -543,7 +545,7 @@ a class `w-form__<part>--<state>`, for example `field-invalid` and
 | `field-description` | | The field's own description |
 | `field-control` | | The wrapper around the control |
 | `field-row` | | The row of an editable checkbox: its control and its label side by side |
-| `field-input` | `date` (on the date picker), `textarea` (on the long text box) | The control: the text box, the text area, the checkbox or the date picker. The `date` state is what `--wippy-form-date-width` bounds. The `textarea` state (class `w-form__field-input--textarea`) lets a theme style the long text box apart from the other inputs |
+| `field-input` | `date` (on the date picker), `textarea` (on the text area) | The control: the text box, the text area, the checkbox or the date picker. The `date` state is what `--wippy-form-date-width` bounds. The `textarea` state (class `w-form__field-input--textarea`) lets a theme style the text area of a `textarea` field apart from the other inputs |
 | `field-calendar` | | The calendar panel of the date picker (class `w-form__field-calendar`). It opens in the theme plugin's overlay layer and not inside the form, so the message around a short form never clips it. It carries the form's `w-theme-dark` or `w-theme-light` class, so it follows a forced theme |
 | `field-error` | | The error list, linked to the control by `aria-describedby` |
 | `field-value` | `empty` | The stored answer in the read-only view ("Skipped" when empty) |
