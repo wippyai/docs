@@ -127,6 +127,10 @@ Wippy 的安全模型涵盖进程隔离、能力控制和数据边界。以下�
 | 并发限制 | 由宿主工作池限制；不内置按租户的 CPU/内存上限 |
 | 自我修改 | 对注册表写入动作的拒绝策略阻止智能体编辑自己的定义 |
 
+## Release 1 工具可见性和审批
+
+Session 0.8.0 在将工具详情发送给客户端之前先过滤。存储和模型上下文保留完整值。只有已标记的敏感字段才会被遮蔽。模型可能在回答中重复隐藏值。私有工具从不显示原生卡片。在 `require: all` 下，未标记的私有工具不可见地运行。使用 `all_strict` 可以禁止它们。移除审批特征会关闭原生审批。请参阅 [Sessions](../framework/sessions.md) 和[工具作者规则](../framework/agents.md#tool-detail-display)。
+
 ## 另请参阅
 
 - [安全参考](system/security.md) - 策略、scope、actor、令牌存储以及 `security:` 块

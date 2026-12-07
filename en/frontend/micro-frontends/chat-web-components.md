@@ -363,6 +363,14 @@ The cards expose `--wippy-host-approval-*` tokens, `.chat-approval*` classes and
 `approval*` shadow parts. The theme package documents them in its
 `THEMING.md`, under "Tool approval card".
 
+## Release 1 tool details and Attention
+
+Use Web Host 1.0.74 with Session 0.8.0 and, with approval active, Agent 0.5.17. Public tool rows show only the allowed detail level. Full values remain masked; private calls have no row. Pending native approval cards show masked arguments even when normal details are hidden. Tools marked `approval: tool_asks_user` use their own UI without a native card. See [Sessions](../../framework/sessions.md).
+
+Attention is on only with `attention.enabled: true`. Missing configuration, `{}` and truthy non-booleans count as off. Actions also need `attention.agentActions.enabled: true`. Capture also needs `attention.visualCapture.enabled: true`. Hosts 1.0.72 and 1.0.73 lose Attention and do not show the new informational notice. Host 1.0.74 supplies the availability declaration and enforces the child relay boundary.
+
+The Session filters unavailable tool groups and stores one informational notice per availability change. A hidden chat keeps an already waiting UI action and its deadline, and shows the same action when reopened. New turns from a hidden chat have no UI actions or capture. Configuration losses and disconnects settle affected pending calls as unavailable. Automatic attachment controls do not disable read tools.
+
 ## Runtime wiring
 
 Inside a srcdoc iframe child, the elements require no additional setup. Auth

@@ -12,7 +12,7 @@ apply it before the next model step in the same turn.
 
 ## Availability
 
-This page describes `wippy/session` 0.6.19 with Agent 0.5.11 and LLM 0.5.14.
+This page covers `wippy/session` 0.8.0 with Agent 0.5.17 and Web Host 1.0.74.
 Steering was introduced in Session 0.6.3. See [Chat Web
 Components](../frontend/micro-frontends/chat-web-components.md) for client support.
 
@@ -26,7 +26,7 @@ steering controls or pending-message presentation.
 Add the module to the project:
 
 ```bash
-wippy add wippy/session@0.6.19
+wippy add wippy/session@0.8.0
 wippy install
 ```
 
@@ -323,14 +323,76 @@ client keeps the draft and reports that delivery was not confirmed.
 There is no automatic retry, client message ID, fingerprint, or deduplication
 scan. Manual resend after uncertain delivery may create a duplicate.
 
+## Tool call details
+
+Release 1 ships tool call details in Session 0.8.0, with Web Host 1.0.74. With tool approval active, use Agent 0.5.17. Thinking display, `thinking_display` and the viewer check belong to Release 2 and are not available in Release 1.
+
+Set the requirements on the `wippy/session` dependency. The Host reads the settings from `GET /api/v1/sessions/capabilities`. There is no separate facade setting.
+
+| Requirement | Environment variable | Default | Values |
+|---|---|---|---|
+| `session_show_tool_details` | `SESSION_SHOW_TOOL_DETAILS` | `none` | `none`, `summary`, `full` |
+| `tool_approval_enforcement` | `SESSION_TOOL_APPROVAL_ENFORCEMENT` | `enforce` | `enforce`, `off` |
+
+For `session_show_tool_details`, boolean `true` and string `"true"` read as `full`. Boolean `false` and string `"false"` read as `none`. An absent value uses `none` without a warning. Empty or invalid values use `none` and log one warning when parsed. Values are case sensitive and are not trimmed. For `tool_approval_enforcement`, any value other than `off` reads as `enforce`.
+
+```yaml
+- name: dep.wippy.session
+  kind: ns.dependency
+  component: wippy/session
+  parameters:
+    - name: session_show_tool_details
+      value: full
+```
+
+The app setting limits `arguments`, `result`, `error` and `timing`. Agent trait `wippy.session.traits:call_details`, tool `meta.display` and session `config.call_details` can lower each level. The lowest level wins. Reads apply both the saved and current limits and combine saved and current masks. Raising a limit or removing a sensitive mark does not reveal older content. A row without a valid visibility stamp exposes no detail content.
+
+| Level | What the user can see |
+|---|---|
+| `none` | No detail content. Public call status remains visible. |
+| `summary` | One line built from masked arguments or results. Errors show `The tool failed`. Timing can show execution duration. |
+| `full` | Masked full values and a bounded preview. Timing can show execution duration. |
+
+Execution duration excludes time spent waiting for approval.
+
+A pending native approval card always shows a masked argument preview, even at `none`. After the decision, normal limits apply. Storage and model context keep full original values. Display limits affect only what users and clients receive. A model can still repeat a hidden value in its answer. See [tool author settings](./agents.md#tool-detail-display).
+
+### REST history consumers
+
+Check `call_details: 1` in capabilities. Function and delegation rows have `details.arguments`, `details.result`, `details.error` and `details.timing`. Each descriptor has the following shape:
+
+```ts
+type ToolDetail = {
+  level: "none" | "summary" | "full"
+  availability: "available" | "restricted" | "not_captured" | "pending"
+  summary: string | null
+  preview: { value: unknown, cut: string[], numbers: string[] } | null
+  has_full: boolean
+  masked_paths: string[]
+}
+```
+
+`availability` is `available`, `restricted`, `not_captured` or `pending`. At `none`, `summary` and `preview` are null, `has_full` is false and `masked_paths` is empty. A captured JSON null can be `available`. It differs from a missing value. `preview.value` is limited to 8192 UTF-8 bytes and container depth 6. `cut` lists shortened paths. `numbers` lists numbers represented as exact strings.
+
+Update consumers that read raw call `data` or `metadata.result`, including admin history views. Use `details` to decide what to show. The fields remain for compatibility, but no longer return unrestricted raw values. At `full`, `data` contains masked argument JSON text and `metadata.result` contains the masked native JSON result or failure. Below the corresponding level they are null. Full values are not cut to the preview size. Assistant answer `data` is unchanged.
+
+History responses and projected rows carry `details_revision`. `latest_message` uses the same filtering. Private calls have no client row or event. For calls not run for an approval reason, clients use approval state for the note and receive no stored model instruction as error text.
+
+### Upgrade and rollback
+
+Deploy Web Host 1.0.74 first, Session 0.8.0 second and Agent 0.5.17 last. Apps that display stored call values outside chat must set `session_show_tool_details: full` to retain permitted values. Private tools and sensitive fields remain hidden.
+
+For rollback, pin Agent to 0.5.16 first, then Session to 0.7.4, then rebuild consumers. Session 0.7.4 ignores stored detail stamps. The rollback removes the leak fixes, private tool rules and `all_strict` refusal. It also removes Release 1 display guarantees. Treat rollback as a security downgrade.
+
 ## Tool approval
 
 Tool approval asks the user before a tool call runs. The user approves the
 call, approves all calls of a kind, or denies it. A session where approval is
 on is a protected session.
 
-Tool approval needs `wippy/session` 0.7.3 or newer. An older Session ignores
-the trait and sends no approval events. The messages between the Session and a chat client are in
+Native tool approval was introduced in `wippy/session` 0.7.3. Release 1 rules
+need Session 0.8.0 and, with approval active, Agent 0.5.17. Older Sessions do not
+implement the Release 1 rules. The messages between the Session and a chat client are in
 the [tool approval protocol](https://github.com/wippyai/session/blob/master/docs/tool-approval-protocol.md).
 
 ### Turn it on
@@ -350,18 +412,20 @@ traits:
 
 | Option | Default | Values |
 |--------|---------|--------|
-| `require` | `marked` | `marked`, `all` |
+| `require` | `marked` | `marked`, `all`, `all_strict` |
 | `approve_all` | `off` | `off`, `batch`, `tool`, `session` |
 | `timeout_seconds` | 900 | 30 to 3600 |
 | `max_requests_per_turn` | 10 | 1 to 50 |
 
-- With `require: marked`, only tools that set `approval` in their registry meta
-  ask. See [Tool Metadata](./agents.md#tool-metadata). Delegation calls never
-  ask under `marked`.
-- With `require: all`, every call needs approval, delegation calls included.
-  No tool is exempt because it only reads data. An Approve all grant can still
-  cover a call. A repeat of a call that the user denied earlier in the turn
-  settles without a card.
+- With `require: marked`, marked public tools need native approval.
+  Private tools that need native approval are blocked. `tool_asks_user` tools
+  use their own UI. See [Tool Metadata](./agents.md#tool-metadata). Delegation
+  calls never ask under `marked`.
+- With `require: all`, public calls and delegation need approval. Unmarked
+  private tools run invisibly. `require: all_strict` forbids those private tools.
+  Tools marked `approval: tool_asks_user` use their own UI in every mode.
+  An eligible public call can be covered by an Approve all grant. A repeat of
+  a call denied earlier in the turn settles without a card.
 - With `approve_all: "off"`, Approve all is offered only for a tool whose
   author set `approval.approve_all: true`.
 - `max_requests_per_turn` caps the approval requests in one turn. When one
@@ -371,13 +435,14 @@ traits:
   any model call. An unknown key is invalid too, so a misspelt key cannot leave
   a weaker default in force.
 
-### Sticky activation
+### Stored requirements and active approval
 
-Each step of an agent that has the trait stores that agent's settings in the
-session. After the first one, the session stays protected. The stored `require`
-never goes back from `all` to `marked`. An agent without the trait does not turn
-approval off: the stored settings stay in force. Grants do not apply while the
-active agent lacks the trait or does not allow their scope.
+Each step with the trait stores the agent's settings. The stored requirement
+keeps the stricter level in the order `marked < all < all_strict`. Removing the
+trait through a tool `_control` overlay or an agent switch turns native approval
+off until the trait returns. The stricter stored requirement then applies again.
+Grants do not apply while the agent lacks the trait or does not allow their scope.
+Stored activation still protects artifact isolation.
 
 ### Capability flag
 

@@ -179,6 +179,14 @@ document.querySelector('wippy-session-selector')
 
 전체 테마 모델 — 시맨틱 변수, 다크/라이트 전환, 호스트가 shadow DOM CSS를 주입하는 방식 — 은 [Theming: Web Components](./web-component-theming.md)를 참고하세요.
 
+## Release 1 도구 세부 정보와 Attention
+
+Web Host 1.0.74와 Session 0.8.0을 사용하고 승인이 활성화되면 Agent 0.5.17을 사용하세요. 공개 도구 행에는 허용된 세부 수준만 표시합니다. 전체 값도 마스킹됩니다. 비공개 호출에는 행이 없습니다. 대기 중인 기본 승인 카드는 일반 세부 정보가 숨겨져 있어도 마스킹된 인자를 표시합니다. `approval: tool_asks_user` 도구는 기본 카드 없이 자체 UI를 사용합니다. [Sessions](../../framework/sessions.md)를 참조하세요.
+
+Attention은 `attention.enabled: true`일 때만 켜집니다. 설정 누락, `{}`, 참으로 평가되는 불리언 이외의 값은 꺼진 상태로 취급합니다. 작업에는 `attention.agentActions.enabled: true`도 필요합니다. 캡처에는 `attention.visualCapture.enabled: true`도 필요합니다. Host 1.0.72와 1.0.73은 Attention을 잃으며 새 정보 안내문을 표시하지 않습니다. Host 1.0.74는 가용성 선언을 제공하고 하위 relay 경계를 적용합니다.
+
+Session은 사용할 수 없는 도구 그룹을 제외하고 가용성이 바뀔 때마다 정보 안내문을 하나 저장합니다. 채팅을 숨겨도 이미 대기 중인 UI 작업과 기한은 유지됩니다. 다시 열면 같은 작업을 표시합니다. 숨긴 채팅에서 시작한 새 턴에는 UI 작업이나 캡처가 없습니다. 설정 상실과 연결 끊김은 해당 대기 호출을 사용 불가로 종료합니다. 자동 첨부 제어는 읽기 도구를 끄지 않습니다.
+
 ## 런타임 배선
 
 Web Host 자식 내부에서 이 엘리먼트들은 설정이 필요 없습니다. 인증과 설정은 호스트가 이미 주입한 proxy 전역(`window.__WIPPY_APP_CONFIG__` / `window.__WIPPY_APP_API__`)에서 옵니다. REST와 WebSocket은 설정의 env URL을 사용합니다. 페이지에 채팅 태그를 넣는 것만으로 충분합니다 — 셸이 이를 등록하고, 내부 구현이 지연 로드되며, 채팅이 자식의 기존 세션으로 연결됩니다.

@@ -252,6 +252,46 @@ return { handler = handler }
 | `meta.llm_alias` | string | LLM에 노출되는 이름 |
 | `meta.llm_description` | string | LLM에 노출되는 설명 |
 | `meta.exclusive` | boolean | true이면 동시 도구 호출을 취소합니다 |
+| `meta.display` | table | 표시할 도구 세부 정보를 제한합니다. |
+| `meta.private` | boolean | `true`는 클라이언트에서 호출을 숨깁니다. |
+| `meta.approval` | string/table/boolean | 도구 승인 유형을 설정합니다. |
+
+### 도구 세부 정보 표시 :id=tool-detail-display
+
+Session 0.8.0은 `meta.display`로 클라이언트에 보이는 내용을 제한합니다. `arguments`, `result`, `error`, `timing`을 `none`, `summary`, `full`로 설정합니다. 앱, 에이전트, 세션의 제한도 적용됩니다. 입력 스키마 속성에 `writeOnly: true`를 지정하세요. 명시적인 JSON Pointer 마스크에는 `meta.display.sensitive.arguments`와 `meta.display.sensitive.result`를 사용합니다.
+
+```yaml
+meta:
+  type: tool
+  display:
+    arguments: full
+    result: full
+    error: none
+    timing: summary
+    sensitive:
+      arguments: ["/customer/email"]
+      result: ["/access_token"]
+  input_schema: |
+    {"type":"object","properties":{"api_key":{"type":"string","writeOnly":true},"customer":{"type":"object","properties":{"email":{"type":"string"}}}}}
+```
+
+Session은 표시된 값을 `[hidden: sensitive]`로 바꾸고 키를 유지합니다. 요약, 미리 보기, 승인 카드, 전체 값을 만들기 전에 마스킹합니다. 민감한 결과 경로는 구조화된 실패 값에도 적용합니다. 빈 포인터는 전체 값을 마스킹합니다. 물결표에는 `~0`, 슬래시에는 `~1`을 사용합니다. 잘못된 마스크는 해당 부분을 숨깁니다. 비밀 값의 이름이나 패턴을 자동으로 탐지하지 않습니다.
+
+Session은 실행 전에 인자를 스키마에 따라 검증하지 않습니다. 각 도구는 자체 입력을 검사해야 합니다. 표시 마스크는 저장소나 모델 컨텍스트를 바꾸지 않습니다. [Session 세부 수준과 REST 필드](./sessions.md)를 참조하세요.
+
+### Release 1 승인 규칙
+
+`wippy.session.traits:tool_approval`에 `require: marked`, `all`, `all_strict`를 사용합니다. 승인이 활성화되면 `marked`는 승인 표시가 있는 공개 도구에 승인을 요청합니다. `all`과 `all_strict`는 공개 호출과 위임에 승인을 요청합니다. 승인 표시가 없는 비공개 도구는 `marked`와 `all`에서 보이지 않게 실행됩니다. `all_strict`는 이를 금지합니다.
+
+승인 표시가 없는 도구는 `meta.approval`을 생략하거나 `false`로 설정합니다. `required`와 `true`는 기본 승인을 요구합니다. `tool_asks_user`는 자체 UI를 사용합니다. 형식이 잘못된 승인 값은 `required`로 취급하고 경고를 기록합니다. 객체 형식 `approval: { required: true, approve_all: true }`는 에이전트가 `approve_all: "off"`를 설정해도 해당 도구의 승인을 제공할 수 있습니다.
+
+`approval: required`인 비공개 도구는 기본 카드를 표시할 수 없습니다. Session은 실행 전에 도구를 숨깁니다. 차단된 호출은 실행되지 않습니다. 같은 차단 호출을 반복하면 일반 메시지와 함께 턴이 끝납니다. 승인 요구 사항을 제거하거나 도구를 공개하고 세부 정보 표시를 제한하세요. 설정 진단은 노드 시작 시에도 실행되며 공통 빈도 제한을 적용합니다.
+
+자체 UI에서 동의를 구하는 공개 또는 비공개 도구에는 `approval: tool_asks_user`를 사용합니다. 모든 요구 모드에서 기본 카드나 Approve all 권한 없이 작동합니다. 도구 작성자가 동의 절차를 구현해야 합니다. 일반 도구는 해당 턴의 연결에 마운트된 승인 화면이 필요합니다. Attention 도구는 선언된 UI 그룹이 필요합니다. Session은 실행 시작 시 가용성을 다시 확인합니다.
+
+Agent 0.5.17은 비공개 Attention 도구 `ui_action_confirm`, `ui_action_select`, `ui_action_capture_visual`에 `approval: tool_asks_user`를 지정합니다. 승인이 활성화되면 Session 0.8.0이 필요합니다. Session 0.7.x는 카드를 표시합니다. Attention 읽기, 컨텍스트 제어, 강조는 계속 비공개이며 승인 표시가 없으므로 `all_strict`에서 제외됩니다. 사용 불가로 끝난 Attention 읽기나 UI 작업은 도구 오류 `UI action unavailable: <reason>`를 반환합니다.
+
+도구의 `_control` 오버레이나 에이전트 전환으로 승인 트레이트를 제거하면 트레이트가 돌아올 때까지 기본 승인이 꺼집니다. 저장된 요구 사항은 `marked < all < all_strict`의 더 엄격한 순서를 유지하고 트레이트가 돌아오면 다시 적용됩니다. Approve all은 해당되는 공개 호출만 포함합니다. `approval: { required: true, approve_all: false }`는 승인이 활성화된 동안 항상 개별 기본 결정이 필요합니다. [Session 승인 설정](./sessions.md)을 참조하세요.
 
 ### 에이전트에서 도구 참조
 

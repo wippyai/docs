@@ -250,6 +250,46 @@ return { handler = handler }
 | `meta.llm_alias` | string | LLM に公開される名前 |
 | `meta.llm_description` | string | LLM に公開される説明 |
 | `meta.exclusive` | boolean | true の場合、並行するツール呼び出しをキャンセル |
+| `meta.display` | table | 表示するツール詳細を制限します。 |
+| `meta.private` | boolean | `true` はクライアントから呼び出しを隠します。 |
+| `meta.approval` | string/table/boolean | ツールの承認方法を指定します。 |
+
+### ツール詳細の表示 :id=tool-detail-display
+
+Session 0.8.0 は `meta.display` でクライアントの表示を制限します。`arguments`、`result`、`error`、`timing` を `none`、`summary`、`full` に設定します。アプリ、エージェント、セッションの制限も適用されます。入力スキーマのプロパティには `writeOnly: true` を指定します。明示的な JSON Pointer マスクには `meta.display.sensitive.arguments` と `meta.display.sensitive.result` を使います。
+
+```yaml
+meta:
+  type: tool
+  display:
+    arguments: full
+    result: full
+    error: none
+    timing: summary
+    sensitive:
+      arguments: ["/customer/email"]
+      result: ["/access_token"]
+  input_schema: |
+    {"type":"object","properties":{"api_key":{"type":"string","writeOnly":true},"customer":{"type":"object","properties":{"email":{"type":"string"}}}}}
+```
+
+Session は指定された値を `[hidden: sensitive]` に置き換え、キーを残します。マスクは要約、プレビュー、承認カード、完全な値の生成前に適用します。結果の機密パスは構造化された失敗値にも適用します。空のポインターは値全体をマスクします。チルダは `~0`、スラッシュは `~1` で表します。無効なマスクは対象部分を隠します。秘密の名前やパターンを自動検出する機能はありません。
+
+Session は実行先へ渡す前に引数をスキーマで検証しません。各ツールは自身の入力を検証する必要があります。表示マスクはストレージやモデルコンテキストを変更しません。[Session の詳細レベルと REST フィールド](./sessions.md)を参照してください。
+
+### Release 1 の承認ルール
+
+`wippy.session.traits:tool_approval` に `require: marked`、`all`、`all_strict` を設定します。承認が有効な場合、`marked` は指定された公開ツールの承認を求めます。`all` と `all_strict` は公開呼び出しと委譲の承認を求めます。未指定の非公開ツールは `marked` と `all` で表示せずに実行されます。`all_strict` は実行を禁止します。
+
+未指定のツールでは `meta.approval` は省略するか `false` にします。`required` と `true` はネイティブ承認を要求します。`tool_asks_user` は自身の UI を使います。不正な承認値は `required` として扱い、警告を記録します。オブジェクト形式の `approval: { required: true, approve_all: true }` は、エージェントが `approve_all: "off"` を設定していても、そのツールの承認を提示できます。
+
+`approval: required` の非公開ツールはネイティブカードを表示できません。Session は実行先へ渡す前にツールを隠します。ブロックされた呼び出しは実行されません。繰り返すと、一般的なメッセージでターンが終了します。承認要件を外すか、ツールを公開して詳細表示を制限してください。設定診断はノード起動時にも行い、共通の頻度制限を使います。
+
+自身の UI で同意を求める公開または非公開ツールには `approval: tool_asks_user` を使います。すべての要件モードで使用でき、ネイティブカードや Approve all の許可は使いません。ツール作者が同意処理を実装する必要があります。一般のツールには、ターン自身の接続にマウントされた承認画面が必要です。Attention ツールには宣言された UI グループが必要です。Session は実行開始時にも利用可能性を確認します。
+
+Agent 0.5.17 は非公開の Attention ツール `ui_action_confirm`、`ui_action_select`、`ui_action_capture_visual` に `approval: tool_asks_user` を指定します。承認が有効な場合は Session 0.8.0 が必要です。Session 0.7.x はカードを表示します。Attention の読み取り、コンテキスト制御、ハイライトは非公開かつ未指定のため、`all_strict` では除外されます。利用不可として終了した Attention の読み取りや UI 操作は、ツールエラー `UI action unavailable: <reason>` を返します。
+
+ツールの `_control` オーバーレイやエージェント切り替えで承認トレイトを外すと、戻るまでネイティブ承認が無効になります。保存された要件は `marked < all < all_strict` の厳しい順序を保持し、トレイトが戻ると再適用されます。Approve all は対象の公開呼び出しのみを含みます。`approval: { required: true, approve_all: false }` は、承認が有効な間は毎回個別のネイティブ決定が必要です。[Session の承認設定](./sessions.md)を参照してください。
 
 ### エージェントでのツール参照
 

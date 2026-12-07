@@ -127,6 +127,10 @@ Las herramientas consumidas sobre MCP pasan por la misma vía de llamada a funci
 | Límites de concurrencia | Acotados por los pools de workers del anfitrión; sin techos de CPU/memoria por inquilino integrados |
 | Automodificación | Las políticas de denegación sobre acciones de escritura en el registry impiden que los agentes editen sus propias definiciones |
 
+## Visibilidad y aprobación de herramientas en Release 1
+
+Session 0.8.0 filtra los detalles antes de enviarlos a los clientes. El almacenamiento y el contexto del modelo conservan los valores completos. Solo se enmascaran los campos sensibles marcados. El modelo puede repetir valores ocultos en su respuesta. Las herramientas privadas nunca muestran tarjetas nativas. Con `require: all`, las privadas sin marca se ejecutan sin mostrarse. Use `all_strict` para prohibirlas. Quitar el trait de aprobación desactiva la aprobación nativa. Consulte [Sessions](../framework/sessions.md) y [las reglas para autores](../framework/agents.md#tool-detail-display).
+
 ## Vea También
 
 - [Referencia de seguridad](system/security.md) - Políticas, alcances, actores, token stores y el bloque `security:`

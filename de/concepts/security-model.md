@@ -127,6 +127,10 @@ Von der Laufzeit. Die Richtlinien-Engine evaluiert jeden Zugriff, bevor die Oper
 | Nebenläufigkeitsgrenzen | Begrenzt durch Worker-Pools des Hosts; keine eingebauten CPU-/Speicher-Obergrenzen pro Mandant |
 | Selbstmodifikation | Deny-Richtlinien auf Registry-Schreibaktionen verhindern, dass Agenten ihre eigenen Definitionen bearbeiten |
 
+## Tool-Sichtbarkeit und Freigabe in Release 1
+
+Session 0.8.0 filtert Tool-Details vor dem Senden an Clients. Speicher und Modellkontext behalten vollständige Werte. Nur markierte sensible Felder werden maskiert. Das Modell kann verborgene Werte in seiner Antwort wiederholen. Private Tools zeigen nie native Karten. Unter `require: all` laufen unmarkierte private Tools unsichtbar. `all_strict` verbietet sie. Das Entfernen des Freigabe-Traits schaltet die native Freigabe aus. Siehe [Sessions](../framework/sessions.md) und [Regeln für Tool-Autoren](../framework/agents.md#tool-detail-display).
+
 ## Siehe auch
 
 - [Sicherheitsreferenz](system/security.md) - Richtlinien, Scopes, Actors, Token Stores und der `security:`-Block

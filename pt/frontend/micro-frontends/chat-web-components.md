@@ -191,6 +191,14 @@ Dentro de um filho do Web Host, os elementos não precisam de configuração. Au
 - [API do Proxy](./proxy-api.md) — `host.startChat` / `host.openSession` e o restante de `@wippy-fe/proxy`
 - [Proxy e Isolamento](../web-host/proxy-isolation.md) — como o host injeta scripts e configuração nos filhos
 
+## Detalhes de ferramentas e Attention no Release 1
+
+Use Web Host 1.0.74 com Session 0.8.0 e, com aprovação ativa, Agent 0.5.17. Linhas públicas mostram apenas o nível permitido. Valores completos continuam mascarados. Chamadas privadas não têm linha. Cartões nativos pendentes mostram argumentos mascarados mesmo quando os detalhes normais estão ocultos. Ferramentas com `approval: tool_asks_user` usam sua própria interface sem cartão nativo. Consulte [Sessions](../../framework/sessions.md).
+
+Attention só está ativo com `attention.enabled: true`. Configuração ausente, `{}` e valores não booleanos avaliados como verdadeiros contam como desativados. Ações também precisam de `attention.agentActions.enabled: true`; captura também precisa de `attention.visualCapture.enabled: true`. Hosts 1.0.72 e 1.0.73 perdem Attention e não mostram o novo aviso informativo. Host 1.0.74 fornece a declaração de disponibilidade e aplica o limite do relay filho.
+
+A Session filtra grupos indisponíveis e salva um aviso informativo por mudança de disponibilidade. Um chat oculto mantém uma ação de interface já pendente e seu prazo. Ao reabrir, mostra a mesma ação. Novos turnos de um chat oculto não têm ações nem captura. Perdas de configuração e desconexões encerram as chamadas pendentes afetadas como indisponíveis. Controles de anexos automáticos não desativam ferramentas de leitura.
+
 ## UI policy in 1.0.62
 
 O Web Host 1.0.62 compartilha a seguinte configuração de chat com aplicativos filhos. `hostConfig` pertence ao contêiner Web Host e nunca é incluído na configuração dos filhos. Um layout gerenciado não inclui chat integrado por padrão. Aplicativos executados inteiramente como filhos usam campos de nível superior ou substituições do pacote.

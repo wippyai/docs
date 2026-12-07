@@ -150,6 +150,7 @@
       {"title": "Framework", "path": "framework/overview"},
       {"title": "LLM", "path": "framework/llm"},
       {"title": "Agentes", "path": "framework/agents"},
+      {"title": "Sesiones", "path": "framework/sessions"},
       {"title": "Framework de pruebas", "path": "framework/testing"},
       {"title": "Dataflow", "path": "framework/dataflow"},
       {"title": "Relay", "path": "framework/relay"},

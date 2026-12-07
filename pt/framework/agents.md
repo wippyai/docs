@@ -252,6 +252,46 @@ return { handler = handler }
 | `meta.llm_alias` | string | Nome exposto ao LLM |
 | `meta.llm_description` | string | Descricao exposta ao LLM |
 | `meta.exclusive` | boolean | Se verdadeiro, cancela chamadas de ferramentas concorrentes |
+| `meta.display` | table | Limita os detalhes visíveis da ferramenta. |
+| `meta.private` | boolean | `true` oculta a chamada dos clientes. |
+| `meta.approval` | string/table/boolean | Define o tipo de aprovação da ferramenta. |
+
+### Exibição de detalhes de ferramentas :id=tool-detail-display
+
+Session 0.8.0 usa `meta.display` para limitar o que os clientes veem. Defina `arguments`, `result`, `error` e `timing` como `none`, `summary` ou `full`. Os limites do aplicativo, agente e sessão ainda se aplicam. Marque as propriedades do esquema de entrada com `writeOnly: true`. Use `meta.display.sensitive.arguments` e `meta.display.sensitive.result` para máscaras explícitas com JSON Pointer.
+
+```yaml
+meta:
+  type: tool
+  display:
+    arguments: full
+    result: full
+    error: none
+    timing: summary
+    sensitive:
+      arguments: ["/customer/email"]
+      result: ["/access_token"]
+  input_schema: |
+    {"type":"object","properties":{"api_key":{"type":"string","writeOnly":true},"customer":{"type":"object","properties":{"email":{"type":"string"}}}}}
+```
+
+A Session substitui cada valor marcado por `[hidden: sensitive]` e mantém a chave. A máscara é aplicada antes dos resumos, prévias, cartões e valores completos. Os caminhos sensíveis de resultado também mascaram falhas estruturadas. O ponteiro vazio mascara o valor inteiro. Use `~0` para um til e `~1` para uma barra. Máscaras inválidas ocultam a parte afetada. Não há detecção automática por nome ou padrão de segredo.
+
+A Session não valida os argumentos contra o esquema antes do despacho. Cada ferramenta deve verificar sua própria entrada. As máscaras de exibição não alteram o armazenamento nem o contexto do modelo. Consulte [os níveis e campos REST da Session](./sessions.md).
+
+### Regras de aprovação do Release 1
+
+Use `wippy.session.traits:tool_approval` com `require: marked`, `all` ou `all_strict`. Com aprovação ativa, `marked` pede aprovação para ferramentas públicas marcadas. `all` e `all_strict` pedem aprovação para chamadas públicas e delegações. Ferramentas privadas sem marca executam sem aparecer em `marked` e `all`. `all_strict` as proíbe.
+
+Em uma ferramenta sem marca, `meta.approval` está ausente ou é `false`. `required` e `true` exigem aprovação nativa. `tool_asks_user` usa a interface própria. Valores de aprovação malformados são tratados como `required` e registram um aviso. A forma `approval: { required: true, approve_all: true }` pode oferecer aprovação para esta ferramenta mesmo quando o agente define `approve_all: "off"`.
+
+Uma ferramenta privada com `approval: required` não pode mostrar um cartão nativo. A Session a oculta antes do despacho. Uma chamada bloqueada não executa. A repetição encerra o turno com uma mensagem genérica. Remova a exigência de aprovação ou torne a ferramenta pública e limite seus detalhes. Os diagnósticos de configuração também executam no início do nó e compartilham um limite de frequência.
+
+Use `approval: tool_asks_user` em ferramentas públicas ou privadas que pedem consentimento na própria interface. Funciona em todos os modos, sem cartão nativo nem concessão de Approve all. O autor deve implementar o consentimento. Uma ferramenta genérica precisa de uma superfície de aprovação montada na conexão do próprio turno. Uma ferramenta Attention precisa de seu grupo de interface declarado. A Session verifica novamente a disponibilidade no início da execução.
+
+Agent 0.5.17 marca as ferramentas Attention privadas `ui_action_confirm`, `ui_action_select` e `ui_action_capture_visual` com `approval: tool_asks_user`. Com aprovação ativa, precisam de Session 0.8.0. Session 0.7.x mostra um cartão. Leituras, controle de contexto e destaque de Attention continuam privados e sem marca, portanto `all_strict` os exclui. Uma leitura ou ação de interface encerrada como indisponível retorna o erro de ferramenta `UI action unavailable: <reason>`.
+
+Remover o trait de aprovação por uma sobreposição `_control` ou troca de agente desativa a aprovação nativa até o trait voltar. Os requisitos salvos mantêm a ordem mais estrita `marked < all < all_strict` e voltam a valer quando ele retorna. Approve all cobre apenas chamadas públicas elegíveis. `approval: { required: true, approve_all: false }` sempre precisa de uma decisão nativa própria enquanto a aprovação está ativa. Consulte [as configurações de aprovação da Session](./sessions.md).
 
 ### Referenciando Ferramentas em Agentes
 

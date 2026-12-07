@@ -179,6 +179,14 @@ Jedes Element rendert in einem Shadow Root, sodass Styles der Host-Seite weder h
 
 Für das vollständige Theming-Modell — semantische Variablen, Umschalten zwischen Hell und Dunkel und wie der Host Shadow-DOM-CSS injiziert — siehe [Theming: Web Components](./web-component-theming.md).
 
+## Tool-Details und Attention in Release 1
+
+Verwenden Sie Web Host 1.0.74 mit Session 0.8.0 und bei aktiver Freigabe Agent 0.5.17. Öffentliche Tool-Zeilen zeigen nur die erlaubte Detailstufe. Vollständige Werte bleiben maskiert. Private Aufrufe haben keine Zeile. Wartende native Freigabekarten zeigen maskierte Argumente, auch wenn normale Details verborgen sind. Tools mit `approval: tool_asks_user` verwenden ihre eigene UI ohne native Karte. Siehe [Sessions](../../framework/sessions.md).
+
+Attention ist nur mit `attention.enabled: true` an. Fehlende Konfiguration, `{}` und wahrheitsähnliche nichtboolesche Werte gelten als aus. Aktionen benötigen außerdem `attention.agentActions.enabled: true`, Aufnahmen außerdem `attention.visualCapture.enabled: true`. Hosts 1.0.72 und 1.0.73 verlieren Attention und zeigen den neuen Informationshinweis nicht. Host 1.0.74 liefert die Verfügbarkeitsdeklaration und sichert die Grenze des Child-Relays.
+
+Die Session filtert nicht verfügbare Tool-Gruppen und speichert pro Verfügbarkeitsänderung einen Informationshinweis. Ein verborgener Chat behält eine bereits wartende UI-Aktion samt Frist und zeigt dieselbe Aktion beim Öffnen wieder. Neue Turns aus einem verborgenen Chat haben keine UI-Aktionen oder Aufnahmen. Konfigurationsverluste und Verbindungsabbrüche beenden betroffene wartende Aufrufe als nicht verfügbar. Einstellungen für automatische Anhänge schalten Lesetools nicht aus.
+
 ## Laufzeitverdrahtung
 
 Innerhalb eines Web-Host-Kindes benötigen die Elemente kein Setup. Auth und Konfiguration kommen aus den Proxy-Globals, die der Host ohnehin injiziert (`window.__WIPPY_APP_CONFIG__` / `window.__WIPPY_APP_API__`); REST und WebSocket verwenden die Umgebungs-URLs der Konfiguration. Ein Chat-Tag auf die Seite zu setzen genügt — die Hülle registriert es, die Interna laden lazy nach, und der Chat verbindet sich mit der bestehenden Sitzung des Kindes.
