@@ -27,6 +27,15 @@ Umsetzungsanleitung.
 | FE-STYLE-001 | [Theme Authoring](./theming.md) | Private Facade-Klassen und modul-lokales `.p-*`-Theming zurückweisen |
 | FE-A11Y-001 | [Portable UI Contract](../portable-ui-contract.md) | Ungültige oder nicht barrierefreie Custom Controls zurückweisen |
 
+## Komponenten- und Registry-Metadaten
+
+Prüfpunkte für eine `view.component`, die andere stylen dürfen. Siehe [CSS-Parts und der `css`-Block](./web-component.md#css-parts-und-der-css-block).
+
+- [ ] Eine Komponente, die andere stylen dürfen, setzt Part-Namen auf ihre wichtigsten inneren Elemente und deklariert sie in `wippy.css.parts`.
+- [ ] Jede Custom Property, die die Komponente als öffentlichen Styling-Hook liest, ist in `wippy.css.properties` deklariert.
+
+Die Regeln in der Tabelle bleiben bestehen: semantische Theme-Variablen, `hostCssKeys` und keine privaten Facade-Klassen (FE-STYLE-001). Ein deklarierter Part gibt einem Theme eine unterstützte Alternative zu einem privaten Klassennamen.
+
 ## Erforderliche Prüfergruppen
 
 - Token-CSS mit PostCSS geparst; erzeugter Token-Snapshot byteweise verglichen.

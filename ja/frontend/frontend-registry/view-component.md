@@ -14,6 +14,8 @@ description: "view.component エントリは、Web ホストが自動的に検�
 これらのフィールドは、FE 開発者が `package.json` の `wippy` ブロックに記述します。vite プラグインがビルド時に `wippy-meta.json` へ焼き込み、`wippy/views` はそこからデフォルト値として読み取ります。
 
 > **このセクションのすべてのフィールドは、オペレーターが `_index.yaml` でオーバーライドできます。常に YAML が優先されます。**
+>
+> **`css` ブロックは `meta.css` でオーバーライドできます。** 詳細は後述の [CSS ブロック](#css-ブロック) を参照してください。
 
 | フィールド | 型 | デフォルト | 説明 |
 |---|---|---|---|
@@ -21,6 +23,7 @@ description: "view.component エントリは、Web ホストが自動的に検�
 | `tagName` | string | — | カスタム要素名。HTML 仕様によりハイフンを含む必要があります |
 | `props` | object | — | コンポーネントが受け付ける属性を記述する JSON Schema |
 | `events` | object | — | コンポーネントが発行するカスタム DOM イベントを記述する JSON Schema |
+| `css` | object | — | 任意。コンポーネントが外側のスタイルに提供する CSS パーツとカスタムプロパティ。[CSS ブロック](#css-ブロック) を参照 |
 
 ### `package.json` の `wippy.type`
 
@@ -95,6 +98,54 @@ Web コンポーネントのパッケージは、`wippy` ブロック内で `"ty
 ```
 
 Web ホストのチャットメッセージサニタイザーは、`wippy-meta.json` の `props.properties` からコンポーネントの属性を許可リストに登録します。events スキーマは、ツールやコンシューマー向けに発行されるカスタムイベントを文書化するためのものであり、サニタイズされたチャットコンテンツ中で DOM イベントリスナー属性を通すために使われるものではありません。
+
+### CSS ブロック
+
+任意の `wippy.css` キーは、コンポーネントの CSS API を宣言します。外側の CSS が `::part()` で到達できるパーツと、コンポーネントが公開のスタイルフックとして読み取るカスタムプロパティです。
+
+```json
+{
+  "wippy": {
+    "css": {
+      "parts": {
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` は、各パーツ名を短い目的の説明に対応づけます。名前だけで十分に分かる場合、目的は空文字列です。
+- `properties` は、各カスタムプロパティを、それが何を変えるかに対応づけます。
+- 制限: パーツは最大 32 個、プロパティは最大 32 個、パーツ名は最大 40 文字です。
+- ルールに違反したブロックは、警告とともに破棄されます。コンポーネントはそのままロードされます。
+- このブロックはランタイムの動作を変えません。このブロックがないコンポーネントも動作します。
+
+コンポーネントでパーツを公開する方法は、[CSS パーツと `css` ブロック](../micro-frontends/web-component.md#css-パーツと-css-ブロック) を参照してください。
+
+#### レジストリのオーバーライド
+
+レジストリエントリは `meta.css` を持てます。`props` や `events` と同様に、レジストリがフィールドごとに優先されます。`meta.css` の `parts` または `properties` フィールドは、バンドルされたブロックの同じフィールドを置き換えます。`meta.css` が省略したフィールドは、バンドルの値にフォールスルーします。
+
+複数のタグを持つバンドルには `wippy` ブロックが1つしかなく、それは1つのタグを記述します。他の各タグには、そのレジストリエントリで独自の `meta.css` を与えてください。
+
+```yaml
+- name: example-kpi
+  kind: registry.entry
+  meta:
+    type: view.component
+    name: example-kpi
+    tag_name: example-kpi
+    css:
+      parts:
+        value: "The main value."
+```
+
+有効なブロックが宣言されている場合、Web ホストが提供するコンポーネントディスクリプタは `css` を持ちます。そうでない場合、`css` フィールドはありません。
 
 ## オペレーターの設定 (_index.yaml)
 

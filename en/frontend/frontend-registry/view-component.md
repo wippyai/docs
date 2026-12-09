@@ -16,7 +16,7 @@ For guidance on writing the component implementation, see [Web Component](../mic
 
 These fields are authored by the FE developer in the `wippy` block of `package.json`. The vite plugin bakes them into `wippy-meta.json` at build time, and `wippy/views` reads them from there as defaults.
 
-> **YAML can override `tagName`, `props`, and `events` through `meta.tag_name`, `meta.props`, and `meta.events`.** Build configuration selects `wippyComponentPlugin()`. The optional package `type` is metadata that the selected plugin validates when present; it has no separate YAML override.
+> **YAML can override `tagName`, `props`, `events`, and `css` through `meta.tag_name`, `meta.props`, `meta.events`, and `meta.css`.** Build configuration selects `wippyComponentPlugin()`. The optional package `type` is metadata that the selected plugin validates when present; it has no separate YAML override.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
@@ -24,6 +24,7 @@ These fields are authored by the FE developer in the `wippy` block of `package.j
 | `tagName` | string | — | Custom element name. The 0.0.70 plugin requires a lowercase ASCII name that starts with a letter, contains a hyphen, uses only letters/digits/hyphens, and is not an HTML reserved custom-element name |
 | `props` | object | — | JSON Schema describing the component's accepted attributes. Declare it even when the component takes no props (`{ "type": "object", "properties": {} }`): `loadWebComponent()` rejects an artifact-delivered component package that has no `wippy.props`. Registry autoload does not check it |
 | `events` | object | — | JSON Schema describing the custom DOM events the component emits |
+| `css` | object | — | Optional. The CSS parts and custom properties that the component offers to outside styling. See [CSS Block](#css-block) |
 
 ### `wippy.type` in `package.json`
 
@@ -115,6 +116,54 @@ projected descriptor's `wippy.props.properties`. Registry `meta.props` overrides
 the bundled `wippy.props` value before that descriptor reaches the Host. Event
 schemas document emitted custom events for tooling and consumers; they are not
 used to allow DOM event listener attributes through sanitized chat content.
+
+### CSS Block
+
+The optional `wippy.css` key declares the CSS API of the component: the parts that outside CSS can reach with `::part()`, and the custom properties that the component reads as public styling hooks.
+
+```json
+{
+  "wippy": {
+    "css": {
+      "parts": {
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` maps each part name to a short purpose. The purpose is an empty string when the name says it all.
+- `properties` maps each custom property to what it changes.
+- Limits: at most 32 parts, at most 32 properties, and at most 40 characters in a part name.
+- A block that breaks a rule is dropped with a warning. The component still loads.
+- The block changes no runtime behavior. A component without it still works.
+
+For how to expose parts in the component, see [CSS parts and the `css` block](../micro-frontends/web-component.md#css-parts-and-the-css-block).
+
+#### Registry override
+
+A registry entry may carry `meta.css`. The registry wins field by field, as for `props` and `events`. A `parts` or `properties` field in `meta.css` replaces the same field of the bundled block. A field that `meta.css` omits falls through to the bundle.
+
+A bundle with several tags has one `wippy` block, which describes one tag. Give each other tag its own `meta.css` in its registry entry.
+
+```yaml
+- name: example-kpi
+  kind: registry.entry
+  meta:
+    type: view.component
+    name: example-kpi
+    tag_name: example-kpi
+    css:
+      parts:
+        value: "The main value."
+```
+
+The component descriptor that the Web Host serves carries `css` when a valid block is declared. Otherwise it has no `css` field.
 
 ## Operator Configuration (_index.yaml)
 

@@ -26,6 +26,15 @@ statements; the links below provide detailed implementation guidance.
 | FE-STYLE-001 | [Theme Authoring](./theming.md) | Reject private facade classes and module-local `.p-*` theming |
 | FE-A11Y-001 | [Portable UI Contract](../portable-ui-contract.md) | Reject invalid or inaccessible custom controls |
 
+## Component and registry metadata
+
+Review items for a `view.component` that others may style. See [CSS parts and the `css` block](./web-component.md#css-parts-and-the-css-block).
+
+- [ ] A component that others may style exposes part names on its main inner elements and declares them in `wippy.css.parts`.
+- [ ] Every custom property that the component reads as a public styling hook is declared in `wippy.css.properties`.
+
+The rules in the table stay as they are: semantic theme variables, `hostCssKeys`, and no private facade classes (FE-STYLE-001). A declared part gives a theme a supported alternative to a private class name.
+
 ## Required checker groups
 
 - Token CSS parsed with PostCSS; generated token snapshot compared byte-for-byte.

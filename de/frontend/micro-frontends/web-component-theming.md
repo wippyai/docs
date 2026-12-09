@@ -34,6 +34,68 @@ Die Brücke für konfigurierte Variablen ist unabhängig vom Frontend-Opt-out `c
 
 ---
 
+## Eine Komponente von außen stylen
+
+Theme-Variablen und Facade-Custom-CSS ändern viele Komponenten auf einmal. Um ein inneres Element einer einzelnen Komponente zu ändern, verwenden Sie einen CSS-Part oder eine deklarierte Custom Property. Eine Komponente listet beides im `css`-Block ihres `wippy`-Blocks auf. Siehe [CSS-Parts und der `css`-Block](./web-component.md#css-parts-und-der-css-block).
+
+### Parts
+
+Ein Part ist ein inneres Element, das die Komponente mit dem Attribut `part` markiert. Eine Regel erreicht es mit `::part()`:
+
+```css
+example-kpi::part(value) {
+  font-weight: 700;
+  color: var(--p-text-color);
+}
+```
+
+- Eine Regel erreicht einen Part, wenn sie in dem Baum gilt, der das Element enthält. Für eine Komponente auf einer Seite ist das Seiten-CSS oder Facade-Custom-CSS.
+- Ein Part einer verschachtelten Komponente ist nur erreichbar, wenn die äußere Komponente ihn mit `exportparts` weiterleitet.
+- `::part()` wählt den Part selbst. Eine Pseudo-Klasse wie `:hover` darf folgen. Ein Kind-Selektor oder eine strukturelle Pseudo-Klasse wie `:first-child` darf es nicht.
+- Verwenden Sie nur die Parts, die die Komponente in `css.parts` deklariert. Ein Part-Name ist öffentliche API, und ihn umzubenennen ist ein Breaking Change. Ein Klassenname kann sich in jedem Release ändern.
+
+### Deklarierte Properties
+
+Eine Custom Property, die die Komponente in `css.properties` deklariert, ist ein öffentlicher Styling-Hook. Sie vererbt in den Shadow Root, also setzen Sie sie am Element oder an einem beliebigen Vorfahren:
+
+```css
+example-kpi {
+  --example-kpi-value-size: 2.5rem;
+}
+```
+
+Verwenden Sie eine deklarierte Property für Inhalt, den kein Part erreicht, zum Beispiel ein Diagramm, das in einem Canvas gezeichnet wird.
+
+### Das richtige Werkzeug wählen
+
+| Bedarf | Verwenden |
+|---|---|
+| Palette oder Dark Mode für jede Komponente ändern | Theme-Variablen (`--p-*`). Siehe [Theming-Referenz](./theming.md) |
+| Einen Wert ändern, den die Komponente als Hook anbietet | Eine deklarierte Custom Property |
+| Form oder Abstand eines inneren Elements ändern | `::part()` auf einem deklarierten Part |
+| Einen inneren Klassennamen stylen | Nicht tun. Klassennamen sind privat und können sich in jedem Release ändern |
+
+Theme-Variablen, `hostCssKeys`, `inlineCss` und Facade-Custom-CSS funktionieren wie bisher. Facade-Custom-CSS ist ein Ort für eine `::part()`-Regel. Sie sollte Parts nennen, keine inneren Klassennamen.
+
+### Parts und Properties anbieten
+
+Lesen Sie einen öffentlichen Hook mit einem Fallback auf eine Theme-Variable. Dann folgt die Komponente dem Theme, bis jemand den Hook setzt:
+
+```css
+.value {
+  font-size: var(--example-kpi-value-size, 1.5rem);
+  color: var(--example-kpi-value-color, var(--p-text-color));
+}
+```
+
+```html
+<p class="value" part="value">42</p>
+```
+
+Deklarieren Sie jeden Part und jeden Hook in `wippy.css`. Behandeln Sie eine Umbenennung oder Entfernung als Breaking Change für die Version der Komponente.
+
+---
+
 ## Theme-CSS empfangen
 
 Die JavaScript-Externalisierung folgt der vollständigen gepinnten `import-map.json` des Web Host, auch für `@wippy-fe/theme`. Die CSS-Auslieferung ist davon getrennt: Ein Shadow Root erhält regelbasierte Theme-Assets nur über `hostCssKeys` oder gebündeltes/inline eingebettetes CSS.

@@ -34,6 +34,68 @@ A ponte de variáveis configuradas é independente do opt-out de `customCss` no 
 
 ---
 
+## Estilizando um componente por fora
+
+Variáveis de tema e CSS customizado da facade mudam muitos componentes de uma vez. Para mudar um elemento interno de um componente, use uma parte de CSS ou uma propriedade customizada declarada. O componente lista ambas no bloco `css` do seu bloco `wippy`. Veja [Partes de CSS e o bloco `css`](./web-component.md#partes-de-css-e-o-bloco-css).
+
+### Partes
+
+Uma parte é um elemento interno que o componente marca com o atributo `part`. Uma regra a alcança com `::part()`:
+
+```css
+example-kpi::part(value) {
+  font-weight: 700;
+  color: var(--p-text-color);
+}
+```
+
+- Uma regra alcança uma parte quando se aplica na árvore que contém o elemento. Para um componente colocado em uma página, isso é o CSS da página ou o CSS customizado da facade.
+- Uma parte de um componente aninhado só é alcançável quando o componente externo a encaminha com `exportparts`.
+- `::part()` seleciona a própria parte. Uma pseudo-classe como `:hover` pode vir depois dele. Um seletor de filho ou uma pseudo-classe estrutural como `:first-child` não pode.
+- Use apenas as partes que o componente declara em `css.parts`. O nome de uma parte é API pública, e renomeá-lo é uma breaking change. Um nome de classe pode mudar em qualquer release.
+
+### Propriedades declaradas
+
+Uma propriedade customizada que o componente declara em `css.properties` é um gancho público de estilo. Ela é herdada para dentro do shadow root, então defina-a no elemento ou em qualquer ancestral:
+
+```css
+example-kpi {
+  --example-kpi-value-size: 2.5rem;
+}
+```
+
+Use uma propriedade declarada para conteúdo que nenhuma parte alcança, como um gráfico desenhado em um canvas.
+
+### Escolha a ferramenta
+
+| Necessidade | Use |
+|---|---|
+| Mudar a paleta ou o modo escuro de todos os componentes | Variáveis de tema (`--p-*`). Veja [Referência de tematização](./theming.md) |
+| Mudar um valor que o componente oferece como gancho | Uma propriedade customizada declarada |
+| Mudar a forma ou o espaçamento de um elemento interno | `::part()` em uma parte declarada |
+| Estilizar um nome de classe interno | Não faça isso. Nomes de classe são privados e podem mudar em qualquer release |
+
+Variáveis de tema, `hostCssKeys`, `inlineCss` e CSS customizado da facade funcionam como antes. O CSS customizado da facade é um lugar para colocar uma regra `::part()`. Ele deve nomear partes, não nomes de classe internos.
+
+### Ofereça partes e propriedades
+
+Leia um gancho público com fallback para uma variável de tema. Assim o componente segue o tema até alguém definir o gancho:
+
+```css
+.value {
+  font-size: var(--example-kpi-value-size, 1.5rem);
+  color: var(--example-kpi-value-color, var(--p-text-color));
+}
+```
+
+```html
+<p class="value" part="value">42</p>
+```
+
+Declare cada parte e cada gancho em `wippy.css`. Trate um renome ou uma remoção como breaking change para a versão do componente.
+
+---
+
 ## Recebendo CSS de tema
 
 A externalização de JavaScript segue o `import-map.json` completo e fixado do Web Host, inclusive para `@wippy-fe/theme`. A entrega de CSS é separada: um shadow root recebe assets de tema baseados em regras apenas através de `hostCssKeys` ou de CSS empacotado/inline.

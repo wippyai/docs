@@ -124,9 +124,81 @@ Tailwind-Utilities zu erfinden.
 - Beliebige Facade-Klassen sind keine portablen APIs.
 - Overlay-Platzierung muss in der echten Laufzeitumgebung verifiziert werden; erzwingen Sie kein generisches Platzierungsrezept.
 
+## CSS-Parts und der `css`-Block
+
+Eine Komponente, die andere stylen dürfen, bietet CSS-Parts an. Der optionale `css`-Block im `wippy`-Block der `package.json` deklariert sie, neben `props` und `events`.
+
+### Parts
+
+- Setzen Sie das Standard-Attribut `part` auf die wichtigsten inneren Elemente, zum Beispiel `<p part="value">`.
+- Wenn die Komponente eine andere Komponente verschachtelt, leiten Sie deren Parts mit `exportparts` weiter.
+- CSS von außen erreicht einen Part mit `my-tag::part(value)`. Alle aktuellen Browser unterstützen das.
+- Ein Part-Name ist öffentliche API. Ein Part umzubenennen oder zu entfernen ist ein Breaking Change für die Version der Komponente.
+- Klassennamen bleiben privat. Verwenden Sie sie nicht als Styling-API.
+
+```html
+<article part="card">
+  <p part="value">42</p>
+  <p part="delta">+3</p>
+  <example-sparkline exportparts="line"></example-sparkline>
+</article>
+```
+
+Eine Seite kann dann ein Element der Komponente stylen:
+
+```css
+example-kpi::part(value) {
+  font-size: 2rem;
+}
+```
+
+### Den Block deklarieren
+
+```json
+{
+  "wippy": {
+    "type": "component",
+    "tagName": "example-kpi",
+    "props": { "type": "object", "properties": {} },
+    "events": { "type": "object", "properties": {} },
+    "css": {
+      "parts": {
+        "card": "",
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set.",
+        "line": "The line of the sparkline. Forwarded from example-sparkline."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` ordnet jedem Part-Namen einen kurzen Zweck zu. Verwenden Sie einen leeren String, wenn der Name alles sagt. Deklarieren Sie auch einen Part, der nur in manchen Zuständen erscheint, weil ein einzelnes Rendering ihn nicht zeigt.
+- `properties` ordnet jeder Custom Property, die die Komponente als öffentlichen Styling-Hook liest, zu, was sie ändert. Beschreiben Sie hier Inhalt, der in einem Canvas gezeichnet wird, weil kein Part ihn erreicht.
+- Die Namen folgen dem Standard Custom Elements Manifest (`cssParts`, `cssProperties`), sodass Tools, die ihn kennen, den Block lesen können.
+- Der Block beschreibt die Styling-API. Er ändert kein Laufzeitverhalten.
+- Eine Komponente ohne den Block funktioniert weiterhin. Sie deklariert keine Parts.
+
+Grenzen:
+
+| Element | Grenze |
+|---|---|
+| Parts | Höchstens 32 |
+| Properties | Höchstens 32 |
+| Part-Name | Höchstens 40 Zeichen, ein Token, kein Leerraum |
+| Property-Name | Beginnt mit `--` |
+| Zwecktext | Ein String |
+
+Ein Block, der eine Regel verletzt, wird mit einer Warnung verworfen. Die Komponente lädt trotzdem.
+
+Ein Registry-Eintrag kann den Block in `meta.css` überschreiben. Siehe [Web Components (view.component)](../frontend-registry/view-component.md#css-block). Wie Parts und deklarierte Properties zu Theme-Variablen und Facade-Custom-CSS stehen, steht unter [Theming: Web Components](./web-component-theming.md#eine-komponente-von-außen-stylen).
+
 ## Metadaten und Build
 
-Dokumentieren Sie Props und Events sowohl in den Package-Metadaten als auch im Registry-Eintrag, wie es das gewählte Schema verlangt. Rufen Sie das Make-Target des Modul-Repositories auf; dessen Rezept verwendet:
+Dokumentieren Sie Props und Events sowohl in den Package-Metadaten als auch im Registry-Eintrag, wie es das gewählte Schema verlangt. Der optionale `css`-Block und sein `meta.css`-Override folgen derselben Regel. Rufen Sie das Make-Target des Modul-Repositories auf; dessen Rezept verwendet:
 
 ```text
 npm run build -- --outDir <target> --emptyOutDir

@@ -14,6 +14,8 @@ description: "view.component 엔트리는 웹 호스트가 자동으로 발견�
 이 필드들은 FE 개발자가 `package.json`의 `wippy` 블록에 작성합니다. vite 플러그인이 빌드 시점에 이를 `wippy-meta.json`에 굽고, `wippy/views`가 거기서 기본값으로 읽어옵니다.
 
 > **이 섹션의 모든 필드는 운영자가 `_index.yaml`에서 오버라이드할 수 있습니다. YAML이 항상 우선합니다.**
+>
+> **YAML은 `meta.tag_name`, `meta.props`, `meta.events`, `meta.css`를 통해 `tagName`, `props`, `events`, `css`를 오버라이드할 수 있습니다.**
 
 | 필드 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
@@ -21,6 +23,7 @@ description: "view.component 엔트리는 웹 호스트가 자동으로 발견�
 | `tagName` | string | — | 커스텀 엘리먼트 이름. HTML 명세에 따라 하이픈을 포함해야 함 |
 | `props` | object | — | 컴포넌트가 받는 어트리뷰트를 기술하는 JSON 스키마 |
 | `events` | object | — | 컴포넌트가 방출하는 커스텀 DOM 이벤트를 기술하는 JSON 스키마 |
+| `css` | object | — | 선택 사항. 컴포넌트가 외부 스타일링에 제공하는 CSS 파트와 커스텀 프로퍼티. [CSS 블록](#css-블록) 참고 |
 
 ### `package.json`의 `wippy.type`
 
@@ -95,6 +98,54 @@ description: "view.component 엔트리는 웹 호스트가 자동으로 발견�
 ```
 
 웹 호스트의 채팅 메시지 새니타이저는 `wippy-meta.json`의 `props.properties`에 있는 컴포넌트 어트리뷰트를 허용 목록에 넣습니다. 이벤트 스키마는 도구와 소비자를 위해 방출되는 커스텀 이벤트를 문서화하는 용도이며, 새니타이즈된 채팅 콘텐츠에서 DOM 이벤트 리스너 어트리뷰트를 통과시키는 데는 사용되지 않습니다.
+
+### CSS 블록
+
+선택 항목인 `wippy.css` 키는 컴포넌트의 CSS API를 선언합니다. 외부 CSS가 `::part()`로 접근할 수 있는 파트와, 컴포넌트가 공개 스타일링 훅으로 읽는 커스텀 프로퍼티입니다.
+
+```json
+{
+  "wippy": {
+    "css": {
+      "parts": {
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts`는 각 파트 이름을 짧은 용도 설명에 매핑합니다. 이름만으로 충분하면 용도는 빈 문자열입니다.
+- `properties`는 각 커스텀 프로퍼티를 그것이 바꾸는 대상에 매핑합니다.
+- 제한: 파트는 최대 32개, 프로퍼티는 최대 32개, 파트 이름은 최대 40자입니다.
+- 규칙을 어긴 블록은 경고와 함께 버려집니다. 컴포넌트는 그대로 로드됩니다.
+- 이 블록은 런타임 동작을 바꾸지 않습니다. 블록이 없는 컴포넌트도 정상 동작합니다.
+
+컴포넌트에서 파트를 노출하는 방법은 [CSS 파트와 `css` 블록](../micro-frontends/web-component.md#css-파트와-css-블록)을 참고하세요.
+
+#### 레지스트리 오버라이드
+
+레지스트리 엔트리는 `meta.css`를 가질 수 있습니다. `props`와 `events`처럼 레지스트리가 필드 단위로 우선합니다. `meta.css`의 `parts` 또는 `properties` 필드는 번들 블록의 같은 필드를 대체합니다. `meta.css`가 생략한 필드는 번들 값을 그대로 사용합니다.
+
+태그가 여러 개인 번들에는 `wippy` 블록이 하나뿐이며, 이 블록은 태그 하나를 기술합니다. 다른 태그에는 레지스트리 엔트리에 각자의 `meta.css`를 지정하세요.
+
+```yaml
+- name: example-kpi
+  kind: registry.entry
+  meta:
+    type: view.component
+    name: example-kpi
+    tag_name: example-kpi
+    css:
+      parts:
+        value: "The main value."
+```
+
+웹 호스트가 제공하는 컴포넌트 디스크립터는 유효한 블록이 선언되었을 때 `css`를 포함합니다. 그렇지 않으면 `css` 필드가 없습니다.
 
 ## 운영자 설정 (_index.yaml)
 

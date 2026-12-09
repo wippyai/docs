@@ -13,7 +13,7 @@ Para orientações sobre como escrever a implementação do componente, veja [We
 
 Esses campos são escritos pelo desenvolvedor de FE no bloco `wippy` do `package.json`. O plugin do vite os embute em `wippy-meta.json` em tempo de build, e o `wippy/views` os lê de lá como padrões.
 
-> **Todos os campos desta seção podem ser sobrescritos pelo operador no `_index.yaml`. O YAML sempre tem precedência.**
+> **Todos os campos desta seção podem ser sobrescritos pelo operador no `_index.yaml`. O YAML sempre tem precedência.** `css` também pode ser sobrescrito por `meta.css`.
 
 | Campo | Tipo | Padrão | Descrição |
 |---|---|---|---|
@@ -21,6 +21,7 @@ Esses campos são escritos pelo desenvolvedor de FE no bloco `wippy` do `package
 | `tagName` | string | — | Nome do custom element; deve conter um hífen conforme a especificação HTML |
 | `props` | object | — | JSON Schema descrevendo os atributos aceitos pelo componente |
 | `events` | object | — | JSON Schema descrevendo os eventos DOM customizados que o componente emite |
+| `css` | object | — | Opcional. As partes de CSS e as propriedades customizadas que o componente oferece ao estilo externo. Veja [Bloco CSS](#bloco-css) |
 
 ### `wippy.type` no `package.json`
 
@@ -95,6 +96,54 @@ A chave `wippy.events` espelha o formato de props, mas descreve os eventos DOM c
 ```
 
 O sanitizador de mensagens de chat do Web Host coloca em allowlist os atributos de componente vindos de `props.properties` no `wippy-meta.json`. Schemas de eventos documentam os eventos customizados emitidos para ferramentas e consumidores; eles não são usados para permitir atributos de listener de evento DOM através do conteúdo de chat sanitizado.
+
+### Bloco CSS
+
+A chave opcional `wippy.css` declara a API de CSS do componente: as partes que o CSS externo alcança com `::part()` e as propriedades customizadas que o componente lê como ganchos públicos de estilo.
+
+```json
+{
+  "wippy": {
+    "css": {
+      "parts": {
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` mapeia cada nome de parte para um propósito curto. O propósito é uma string vazia quando o nome já diz tudo.
+- `properties` mapeia cada propriedade customizada para o que ela muda.
+- Limites: no máximo 32 partes, no máximo 32 propriedades e no máximo 40 caracteres em um nome de parte.
+- Um bloco que quebra uma regra é descartado com um aviso. O componente ainda carrega.
+- O bloco não muda nenhum comportamento em runtime. Um componente sem ele continua funcionando.
+
+Para saber como expor partes no componente, veja [Partes de CSS e o bloco `css`](../micro-frontends/web-component.md#partes-de-css-e-o-bloco-css).
+
+#### Sobrescrita pelo registry
+
+Uma entrada do registry pode ter `meta.css`. O registry vence campo a campo, como em `props` e `events`. Um campo `parts` ou `properties` em `meta.css` substitui o mesmo campo do bloco embutido. Um campo que `meta.css` omite vem do bundle.
+
+Um bundle com várias tags tem um único bloco `wippy`, que descreve uma tag. Dê a cada outra tag o seu próprio `meta.css` na entrada do registry.
+
+```yaml
+- name: example-kpi
+  kind: registry.entry
+  meta:
+    type: view.component
+    name: example-kpi
+    tag_name: example-kpi
+    css:
+      parts:
+        value: "The main value."
+```
+
+O descritor do componente que o Web Host serve carrega `css` quando um bloco válido é declarado. Caso contrário, ele não tem o campo `css`.
 
 ## Configuração do Operador (_index.yaml)
 

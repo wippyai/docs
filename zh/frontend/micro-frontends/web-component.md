@@ -119,9 +119,81 @@ export default defineConfig({
 - 任意 facade 类不是可移植的 API。
 - 浮层定位必须在真实运行时中验证；不要套用通用的定位配方。
 
+## CSS part 与 `css` 块
+
+允许他人设置样式的组件应提供 CSS part。`package.json` 的 `wippy` 块中的可选 `css` 块声明这些 part，与 `props` 和 `events` 并列。
+
+### Part
+
+- 在主要的内部元素上设置标准的 `part` 属性，例如 `<p part="value">`。
+- 如果组件嵌套了另一个组件，请用 `exportparts` 转发内部的 part。
+- 外部 CSS 用 `my-tag::part(value)` 访问 part。当前所有浏览器都支持它。
+- part 名称是公开 API。重命名或删除 part 是该组件版本的破坏性变更。
+- 类名保持私有。不要把它们当作样式 API。
+
+```html
+<article part="card">
+  <p part="value">42</p>
+  <p part="delta">+3</p>
+  <example-sparkline exportparts="line"></example-sparkline>
+</article>
+```
+
+这样，页面就可以设置组件中某一个元素的样式：
+
+```css
+example-kpi::part(value) {
+  font-size: 2rem;
+}
+```
+
+### 声明该块
+
+```json
+{
+  "wippy": {
+    "type": "component",
+    "tagName": "example-kpi",
+    "props": { "type": "object", "properties": {} },
+    "events": { "type": "object", "properties": {} },
+    "css": {
+      "parts": {
+        "card": "",
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set.",
+        "line": "The line of the sparkline. Forwarded from example-sparkline."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` 把每个 part 名称映射到一句简短的用途。名称已经说明一切时，使用空字符串。只在某些状态下出现的 part 也要声明，因为一次渲染不会显示它。
+- `properties` 把组件读取的、作为公开样式钩子的每个自定义属性映射到它所改变的内容。在此描述画在 canvas 中的内容，因为没有 part 能访问它。
+- 这些名称遵循 Custom Elements Manifest 标准（`cssParts`、`cssProperties`），所以了解该标准的工具可以读取该块。
+- 该块描述样式 API。它不改变任何运行时行为。
+- 没有该块的组件仍然可以工作。它不声明任何 part。
+
+限制：
+
+| 项目 | 限制 |
+|---|---|
+| Part | 最多 32 个 |
+| 属性 | 最多 32 个 |
+| Part 名称 | 最多 40 个字符，单个 token，无空白字符 |
+| 属性名称 | 以 `--` 开头 |
+| 用途文本 | 字符串 |
+
+违反规则的块会被丢弃并给出警告。组件仍然会加载。
+
+注册表条目可以在 `meta.css` 中覆盖该块。参见 [Web 组件（view.component）](../frontend-registry/view-component.md#css-块)。关于 part 和已声明属性与主题变量及 facade 自定义 CSS 的关系，参见 [Theming: Web Components](./web-component-theming.md#从外部为组件设样式)。
+
 ## 元数据与构建
 
-按所选 schema 的要求，在包元数据和注册表条目中同时记录 props 和 events。调用模块仓库的 Make 目标；其配方使用：
+按所选 schema 的要求，在包元数据和注册表条目中同时记录 props 和 events。可选的 `css` 块及其 `meta.css` 覆盖遵循同样的规则：注册表条目中的 `meta.css` 优先于打包的元数据。调用模块仓库的 Make 目标；其配方使用：
 
 ```text
 npm run build -- --outDir <target> --emptyOutDir

@@ -27,6 +27,15 @@ implementação.
 | FE-STYLE-001 | [Autoria de Temas](./theming.md) | Rejeitar classes privadas da facade e temas `.p-*` locais ao módulo |
 | FE-A11Y-001 | [Contrato de UI Portável](../portable-ui-contract.md) | Rejeitar controles customizados inválidos ou inacessíveis |
 
+## Metadados do componente e do registry
+
+Itens de revisão para um `view.component` que outras pessoas podem estilizar. Veja [Partes de CSS e o bloco `css`](./web-component.md#partes-de-css-e-o-bloco-css).
+
+- [ ] Um componente que outras pessoas podem estilizar expõe nomes de parte nos principais elementos internos e os declara em `wippy.css.parts`.
+- [ ] Toda propriedade customizada que o componente lê como gancho público de estilo é declarada em `wippy.css.properties`.
+
+As regras da tabela continuam as mesmas: variáveis semânticas de tema, `hostCssKeys` e nenhuma classe privada da facade (FE-STYLE-001). Uma parte declarada dá a um tema uma alternativa suportada a um nome de classe privado.
+
 ## Grupos de verificadores obrigatórios
 
 - CSS de tokens parseado com PostCSS; snapshot de tokens gerado comparado byte a byte.

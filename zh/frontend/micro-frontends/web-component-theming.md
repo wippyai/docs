@@ -34,6 +34,68 @@ Shadow DOM 会阻断 CSS 层叠 —— 在你的组件外部编写的样式表�
 
 ---
 
+## 从外部为组件设样式
+
+主题变量和 facade 自定义 CSS 会一次改变许多组件。要改变某个组件的某一个内部元素，请使用 CSS part 或已声明的自定义属性。组件在 `wippy` 块的 `css` 块中列出这两者。参见 [CSS part 与 `css` 块](./web-component.md#css-part-与-css-块)。
+
+### Part
+
+part 是组件用 `part` 属性标记的内部元素。规则用 `::part()` 访问它：
+
+```css
+example-kpi::part(value) {
+  font-weight: 700;
+  color: var(--p-text-color);
+}
+```
+
+- 当规则作用于包含该元素的树时，它才能访问 part。对于放在页面中的组件，那就是页面 CSS 或 facade 自定义 CSS。
+- 嵌套组件的 part 只有在外层组件用 `exportparts` 转发后才能访问。
+- `::part()` 选中 part 本身。其后可以跟 `:hover` 这样的伪类。不能跟子选择器，也不能跟 `:first-child` 这样的结构伪类。
+- 只使用组件在 `css.parts` 中声明的 part。part 名称是公开 API，重命名它是破坏性变更。类名可能在任何版本中改变。
+
+### 已声明的属性
+
+组件在 `css.properties` 中声明的自定义属性是公开的样式钩子。它会继承进 shadow root，所以可以设置在元素上或任何祖先上：
+
+```css
+example-kpi {
+  --example-kpi-value-size: 2.5rem;
+}
+```
+
+对于没有 part 能访问的内容，例如画在 canvas 中的图表，请使用已声明的属性。
+
+### 选择工具
+
+| 需求 | 使用 |
+|---|---|
+| 为所有组件改变调色板或深色模式 | 主题变量（`--p-*`）。参见[主题化参考](./theming.md) |
+| 改变组件作为钩子提供的某一个值 | 已声明的自定义属性 |
+| 改变某一个内部元素的形状或间距 | 对已声明的 part 使用 `::part()` |
+| 为内部类名设置样式 | 不要这样做。类名是私有的，可能在任何版本中改变 |
+
+主题变量、`hostCssKeys`、`inlineCss` 和 facade 自定义 CSS 的工作方式不变。facade 自定义 CSS 是放置 `::part()` 规则的一个位置。它应当指名 part，而不是内部类名。
+
+### 提供 part 和属性
+
+读取公开钩子时，带上回退到主题变量的值。这样组件会跟随主题，直到有人设置该钩子：
+
+```css
+.value {
+  font-size: var(--example-kpi-value-size, 1.5rem);
+  color: var(--example-kpi-value-color, var(--p-text-color));
+}
+```
+
+```html
+<p class="value" part="value">42</p>
+```
+
+在 `wippy.css` 中声明每个 part 和每个钩子。重命名或删除它们，对该组件的版本是破坏性变更。
+
+---
+
 ## 接收主题 CSS
 
 JavaScript 外部化遵循完整的、固定版本的 Web Host `import-map.json`，`@wippy-fe/theme` 也不例外。CSS 投递是另一回事：shadow root 只能通过 `hostCssKeys` 或打包/内联的 CSS 接收基于规则的主题资源。
