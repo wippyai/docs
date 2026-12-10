@@ -108,7 +108,7 @@ security.can("session.details.read", "session:<id>", {
 
 실시간 이벤트는 `full`과 `available`에서도 설명자만 담습니다. `summary`와 `preview`는 null, `has_full`은 false이며 `masked_paths`는 비어 있습니다. 사고 과정과 오류 텍스트는 생략하고 시간은 null입니다. 대기 중인 승인의 마스킹 미리보기는 동의 예외를 유지합니다. 사고 과정은 내용 없는 마커와 null 종료 시간을 보내는 유효 `after_step`을 사용합니다. 기능 정보는 설정 모드를 유지하며 `thinking_stream: false`를 알립니다. 도구 행이나 사고 과정 상자를 열면 검사된 REST 기록을 읽습니다.
 
-각 기록 읽기는 로거 `session.details.audit`와 메시지 `history read`로 구조화된 INFO 기록 하나를 남깁니다. 필드는 `reader_id`, `session_id`, `details_revision`, `rows`, `at`(UTC RFC 3339)뿐입니다. `rows`는 비공개 행을 제외한 반환 행 수이며 0도 포함합니다. 내용이나 부분 이름은 기록하지 않고 어떤 상자를 열었는지도 표시하지 않습니다. 로깅 실패로 읽기가 실패하지 않습니다. 검사가 꺼지면 기록하지 않습니다. 투영된 최신 행 하나만 읽는 것은 기록 읽기 감사가 아닙니다.
+각 기록 읽기는 로거 `session.details.audit`와 메시지 `history read`로 구조화된 INFO 기록 하나를 남깁니다. 필드는 `reader_id`, `session_id`, `details_revision`, `rows`, `at`(UTC RFC 3339)뿐입니다. `rows`는 비공개 행을 제외한 반환 행 수이며 0도 포함합니다. 내용이나 부분 이름은 기록하지 않고 어떤 상자를 열었는지도 표시하지 않습니다. Session 0.9.0에서는 로깅 실패로 읽기가 실패하지 않습니다. Session 0.9.1부터는 감사 기록을 쓸 수 없으면 읽기가 HTTP 500으로 실패하고 기록을 반환하지 않습니다. 검사가 꺼지면 기록하지 않습니다. 투영된 최신 행 하나만 읽는 것은 기록 읽기 감사가 아닙니다.
 
 ### 업그레이드와 롤백
 

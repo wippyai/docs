@@ -141,7 +141,7 @@ Session 0.9.0은 도구 인수와 결과처럼 사고 과정 텍스트 전체를
 
 `details_viewer_check`의 기본값은 false입니다. 잘못된 설정값은 WARN을 한 번 기록하며 검사를 켭니다. 켜지면 Session은 인증된 열람자의 액터와 범위로 각 부분에 대해 `session:<id>`의 `session.details.read`를 검사합니다. 인수는 `part`, `agent_id`, `tool_id`, `viewer_is_owner`이며 없는 ID는 생략합니다. 거부, 오류, 액터 누락은 부분을 `none`으로 낮춥니다. 허용은 저장 당시나 현재 제한을 높이거나 세션 접근 권한을 부여하지 않습니다. 실시간 이벤트는 세부 텍스트나 시간 없이 설명자만 담습니다. 열린 상자는 검사된 REST 기록을 로드합니다. 대기 중인 마스킹 동의 미리보기는 승인 예외를 유지합니다.
 
-빈 페이지를 포함한 각 기록 읽기는 `session.details.audit`에 메시지 `history read`의 INFO 기록 하나를 씁니다. 필드는 `reader_id`, `session_id`, `details_revision`, `rows`(비공개 행 제외 후 반환 행 수), `at`(UTC RFC 3339)뿐입니다. 내용이나 부분 이름을 포함하지 않고 어떤 상자가 열렸는지도 표시하지 않습니다. 로깅 실패로 읽기가 실패하지 않습니다. 검사가 꺼지면 기록하지 않습니다. 투영된 최신 행 하나만 읽는 것은 기록 읽기 감사가 아닙니다. [세션](../framework/sessions.md)을 참조하세요.
+빈 페이지를 포함한 각 기록 읽기는 `session.details.audit`에 메시지 `history read`의 INFO 기록 하나를 씁니다. 필드는 `reader_id`, `session_id`, `details_revision`, `rows`(비공개 행 제외 후 반환 행 수), `at`(UTC RFC 3339)뿐입니다. 내용이나 부분 이름을 포함하지 않고 어떤 상자가 열렸는지도 표시하지 않습니다. Session 0.9.0에서는 로깅 실패로 읽기가 실패하지 않습니다. Session 0.9.1부터는 감사 기록을 쓸 수 없으면 읽기가 HTTP 500으로 실패하고 기록을 반환하지 않습니다. 검사가 꺼지면 기록하지 않습니다. 투영된 최신 행 하나만 읽는 것은 기록 읽기 감사가 아닙니다. [세션](../framework/sessions.md)을 참조하세요.
 
 ## 참고
 

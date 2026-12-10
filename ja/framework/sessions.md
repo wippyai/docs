@@ -108,7 +108,7 @@ security.can("session.details.read", "session:<id>", {
 
 ライブイベントは `full` かつ `available` でも記述子だけを持ちます。`summary` と `preview` は null、`has_full` は false、`masked_paths` は空です。思考テキストとエラーテキストは省略し、時間は null です。承認待ちのマスク済みプレビューは同意用の例外を維持します。思考は実効的に `after_step` を使い、内容のないマーカーと null の終了時間を送ります。機能情報は `thinking_stream: false` を返し、設定されたモードは維持します。ツール行や思考ボックスを開くと、チェック済み REST 履歴を読みます。
 
-各履歴取得は、ロガー `session.details.audit`、メッセージ `history read` の構造化 INFO 記録を 1 つ書きます。フィールドは `reader_id`、`session_id`、`details_revision`、`rows`、`at`（UTC RFC 3339）だけです。`rows` は非公開行の除外後に返す行数で、0 も含みます。内容やパート名は記録せず、どのボックスを開いたかも示しません。ログの失敗で取得は失敗しません。チェックが無効なら記録はありません。投影した最新行だけの取得は履歴取得の監査ではありません。
+各履歴取得は、ロガー `session.details.audit`、メッセージ `history read` の構造化 INFO 記録を 1 つ書きます。フィールドは `reader_id`、`session_id`、`details_revision`、`rows`、`at`（UTC RFC 3339）だけです。`rows` は非公開行の除外後に返す行数で、0 も含みます。内容やパート名は記録せず、どのボックスを開いたかも示しません。Session 0.9.0 では、ログの失敗で取得は失敗しません。Session 0.9.1 以降では、記録を書けない場合、取得は HTTP 500 で失敗し、履歴を返しません。チェックが無効なら記録はありません。投影した最新行だけの取得は履歴取得の監査ではありません。
 
 ### アップグレードとロールバック
 
