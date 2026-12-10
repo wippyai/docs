@@ -141,7 +141,7 @@ Session 0.9.0 完整存储思考文本，与工具参数和结果相同。展示
 
 `details_viewer_check` 默认为 false。无效的已设置值会启用检查并记录一次 WARN。启用后，Session 使用已认证读者的 actor 和 scope，对各部分检查资源 `session:<id>` 的 `session.details.read`。参数为 `part`、`agent_id`、`tool_id` 和 `viewer_is_owner`；缺失 ID 会被省略。拒绝、错误或 actor 缺失会将该部分降为 `none`。允许结果不会提高保存时或当前的限制，也不授予会话访问权限。实时事件只含描述符，不含详情文本或时长。打开的框加载已检查的 REST 历史。待审批的已遮蔽同意预览保留审批例外。
 
-每次历史读取，包括空页，都通过 `session.details.audit` 写入一条消息为 `history read` 的 INFO 记录。字段只有 `reader_id`、`session_id`、`details_revision`、`rows`（过滤私有行后的返回行数）和 `at`（UTC RFC 3339）。记录不含内容或部分名称，也不表示打开了哪个框。在 Session 0.9.0 中，日志失败不会导致读取失败。从 Session 0.9.1 起，如果无法写入记录，读取会以 HTTP 500 失败，且不返回历史。关闭检查时没有记录。仅投影最新行不属于历史读取审计。参见[会话](../framework/sessions.md)。
+每次历史读取，包括空页，都通过 `session.details.audit` 写入一条消息为 `history read` 的 INFO 记录。字段只有 `reader_id`、`session_id`、`details_revision`、`rows`（过滤私有行后的返回行数）和 `at`（UTC RFC 3339）。记录不含内容或部分名称，也不表示打开了哪个框。日志失败不会导致读取失败。关闭检查时没有记录。仅投影最新行不属于历史读取审计。参见[会话](../framework/sessions.md)。
 
 ## 另请参阅
 

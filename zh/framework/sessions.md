@@ -108,7 +108,7 @@ security.can("session.details.read", "session:<id>", {
 
 实时事件只携带描述符，即使级别为 `full` 且状态为 `available`。`summary` 和 `preview` 为 null，`has_full` 为 false，`masked_paths` 为空。思考文本和错误文本被省略；时长为 null。待审批的已遮蔽预览保留同意例外。思考实际使用 `after_step` 交付，发送不含内容的标记，结束时长为 null。能力信息报告 `thinking_stream: false`，同时保留配置的流模式。打开工具行或思考框会加载已检查的 REST 历史记录。
 
-每次历史读取写入一条结构化 INFO 记录，logger 为 `session.details.audit`，消息为 `history read`。字段只有 `reader_id`、`session_id`、`details_revision`、`rows` 和 `at`（UTC RFC 3339）。`rows` 是过滤私有行后返回的行数，包括零。不记录内容或部分名称，也不表示读者打开了哪个框。在 Session 0.9.0 中，日志失败不会导致读取失败。从 Session 0.9.1 起，如果无法写入记录，读取会以 HTTP 500 失败，且不返回历史。关闭检查时不写记录。仅投影最新行不属于历史读取审计。
+每次历史读取写入一条结构化 INFO 记录，logger 为 `session.details.audit`，消息为 `history read`。字段只有 `reader_id`、`session_id`、`details_revision`、`rows` 和 `at`（UTC RFC 3339）。`rows` 是过滤私有行后返回的行数，包括零。不记录内容或部分名称，也不表示读者打开了哪个框。日志失败不会导致读取失败。关闭检查时不写记录。仅投影最新行不属于历史读取审计。
 
 ### 升级和回滚
 
