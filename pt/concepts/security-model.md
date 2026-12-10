@@ -131,6 +131,18 @@ Ferramentas consumidas sobre MCP passam pelo mesmo caminho de chamada de funçã
 
 Session 0.8.0 filtra detalhes antes de enviá-los aos clientes. O armazenamento e o contexto do modelo mantêm os valores completos. Apenas campos marcados como sensíveis são mascarados. O modelo pode repetir valores ocultos na resposta. Ferramentas privadas nunca mostram cartões nativos. Com `require: all`, as privadas sem marca executam sem aparecer. Use `all_strict` para proibi-las. Remover o trait de aprovação desativa a aprovação nativa. Consulte [Sessions](../framework/sessions.md) e [as regras para autores](../framework/agents.md#tool-detail-display).
 
+## Raciocínio e verificação do leitor no Release 2
+
+Session 0.9.0 armazena todo o texto de raciocínio, como argumentos e resultados. Os níveis controlam o que os clientes recebem. `metadata.thinking` interno, blocos assinados e metadados de reprodução ficam fora do REST. O texto permitido aparece apenas em `details.thinking.text`. `metadata.reasoning`, sem conteúdo, mantém duração e tipo.
+
+Com `session_thinking_stream: after_step`, Session une fragmentos e troca cópias exatas de strings sensíveis marcadas de argumentos ou resultados por `[hidden: sensitive]`. Inclui `writeOnly` e máscaras salvas ou atuais de toda a sessão, também ferramentas privadas e turnos anteriores. Apenas strings com pelo menos quatro pontos de código Unicode entram na máscara. A comparação diferencia maiúsculas de minúsculas sem normalizar. Ocorrências sobrepostas ou contíguas se unem; mais de 10 000 ocultam todo o texto. REST aplica a mesma máscara nos dois modos.
+
+O raciocínio ao vivo em `live` não é mascarado. Unir fragmentos detecta divisões de transporte, mas não valores que o modelo reescreve, divide no texto gerado ou parafraseia. Não há detector automático de segredos. Uma etapa só de raciocínio, sem resposta, chamadas, rodada de comportamento ou apresentação final de artefato, não salva linha do assistente nem registro de raciocínio. Não pode restaurá-lo ao recarregar; `after_step` não entrega texto final.
+
+`details_viewer_check` é false por padrão. Valores definidos inválidos o ativam com um WARN. Quando ativo, Session verifica `session.details.read` em `session:<id>` por parte com o ator e escopo do leitor autenticado. Os argumentos são `part`, `agent_id`, `tool_id` e `viewer_is_owner`; IDs ausentes são omitidos. Negação, erro ou ator ausente reduz a parte a `none`. Uma permissão não eleva limites salvos ou atuais nem concede acesso à sessão. Eventos ao vivo contêm apenas descritores, sem texto ou duração. Caixas abertas carregam histórico REST verificado. Prévias mascaradas pendentes mantêm sua exceção de consentimento.
+
+Cada leitura do histórico, incluindo página vazia, grava um registro INFO por `session.details.audit` com mensagem `history read`. Os campos são exatamente `reader_id`, `session_id`, `details_revision`, `rows` (linhas retornadas após filtrar as privadas) e `at` (UTC RFC 3339). Não contém conteúdo ou nomes de partes e não diz qual caixa foi aberta. Falha de log não falha a leitura. Com a verificação desativada não há registro. Uma última linha projetada, sozinha, não é auditoria de leitura do histórico. Consulte [Sessões](../framework/sessions.md).
+
 ## Veja Também
 
 - [Referência de Segurança](system/security.md) - Políticas, escopos, atores, token stores e o bloco `security:`

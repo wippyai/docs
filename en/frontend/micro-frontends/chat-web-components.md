@@ -371,6 +371,30 @@ Attention is on only with `attention.enabled: true`. Missing configuration, `{}`
 
 The Session filters unavailable tool groups and stores one informational notice per availability change. A hidden chat keeps an already waiting UI action and its deadline, and shows the same action when reopened. New turns from a hidden chat have no UI actions or capture. Configuration losses and disconnects settle affected pending calls as unavailable. Automatic attachment controls do not disable read tools.
 
+## Release 2 provider thinking
+
+Web Host 1.0.75 with Session 0.9.0 shows one thinking box per model step, in order with tool rows. The npm packages are 0.0.75, including the new `@wippy-fe/thinking`. Each box uses its row's level and availability. Live text needs level `full` and the Session capability `thinking_stream`. A provider summary remains a summary at `full`.
+
+Importing `@wippy-fe/thinking` registers `<wippy-thinking>`. The element has no runtime dependencies. The caller supplies `level`, `availability`, `kind`, `state`, text and timing from the permitted Session data. The element renders text without HTML or Markdown. It makes no network requests and stores no content in browser storage.
+
+The header starts collapsed. Permitted text supports scrolling, Copy and Open in dialog. Display options use the element's own attribute first, then the nearest parent with that attribute, across shadow roots. Boolean options accept `true` and `false`; missing or unknown values use true.
+
+| Attribute | Effect |
+|---|---|
+| `data-thinking-permission` | Can only lower the row level to `none`, `summary` or `full`. Unknown means `none`; missing keeps the row level. |
+| `data-thinking-show-loader` | Show the loader. |
+| `data-thinking-show-label` | Show the visible label; the accessible name remains. |
+| `data-thinking-show-timer` | Show duration. |
+| `data-thinking-show-preview` | Show the latest sentence while running and closed. |
+| `data-thinking-auto-collapse` | Collapse when the answer starts unless the reader opened the view. |
+| `data-details-show-hidden-note` | Show the reasoning-hidden note. |
+
+With `details_viewer_check`, live events contain descriptors only. Opening a tool row or thinking box loads REST history with the authenticated reader's check. For standalone use, `needs-check` and `load-state` let the caller handle `wippy-thinking-load`, supply checked text and offer retry after failure. The element cannot raise a row's permission or availability.
+
+Style the element with `--wippy-host-thinking-*` and shared details custom properties, `.wippy-thinking` classes, state attributes and shadow parts. Standalone parts include `text` and `copy`; Host parts use `thinking-text` and `thinking-copy`. The package README at [`npm/@wippy-fe--thinking/README.md`](https://www.npmjs.com/package/@wippy-fe/thinking) defines the complete input, display and styling API.
+
+Thinking stays separate from message copy, exports, edited messages, prompts and Attention capture. See [Session thinking and the viewer check](../../framework/sessions.md).
+
 ## Runtime wiring
 
 Inside a srcdoc iframe child, the elements require no additional setup. Auth

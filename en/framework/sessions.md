@@ -325,16 +325,27 @@ scan. Manual resend after uncertain delivery may create a duplicate.
 
 ## Tool call details
 
-Release 1 ships tool call details in Session 0.8.0, with Web Host 1.0.74. With tool approval active, use Agent 0.5.17. Thinking display, `thinking_display` and the viewer check belong to Release 2 and are not available in Release 1.
+Release 1 ships tool call details in Session 0.8.0, with Web Host 1.0.74. With tool approval active, use Agent 0.5.17. Release 2 adds provider thinking and the viewer check in Session 0.9.0, Web Host 1.0.75 (npm packages 0.0.75, including `@wippy-fe/thinking`), `wippy/llm` 0.5.31 and `wippy/agent` 0.5.18.
 
 Set the requirements on the `wippy/session` dependency. The Host reads the settings from `GET /api/v1/sessions/capabilities`. There is no separate facade setting.
 
 | Requirement | Environment variable | Default | Values |
 |---|---|---|---|
-| `session_show_tool_details` | `SESSION_SHOW_TOOL_DETAILS` | `none` | `none`, `summary`, `full` |
+| `session_show_tool_details` | None | `none` | `none`, `summary`, `full` |
+| `session_show_thinking` | None | `none` | `none`, `summary`, `full` |
+| `session_thinking_stream` | None | `live` | `live`, `after_step` |
+| `details_viewer_check` | None | `false` | `true`, `false` |
 | `tool_approval_enforcement` | `SESSION_TOOL_APPROVAL_ENFORCEMENT` | `enforce` | `enforce`, `off` |
 
 For `session_show_tool_details`, boolean `true` and string `"true"` read as `full`. Boolean `false` and string `"false"` read as `none`. An absent value uses `none` without a warning. Empty or invalid values use `none` and log one warning when parsed. Values are case sensitive and are not trimmed. For `tool_approval_enforcement`, any value other than `off` reads as `enforce`.
+
+The visibility, thinking stream and viewer check settings are registry parameters. They have no environment variables. Set them under `parameters:` on the Session dependency, or use `-o wippy.session:<name>:default=<value>`.
+
+`session_show_thinking` uses the same parsing rules as `session_show_tool_details`. At `none`, clients get no thinking content. At `summary`, they get a label and duration. At `full`, they can get readable provider text. Agent and session limits can lower the level.
+
+An absent `session_thinking_stream` uses `live`. Empty or invalid values, including booleans, use `after_step` and log one WARN when parsed. `after_step` sends only markers during the step and delivers masked text through history.
+
+An absent `details_viewer_check` uses `false`. Boolean `true` or string `"true"` enables it. Boolean `false` or string `"false"` disables it. Any other set value, including an empty string, enables it and logs one WARN when parsed. YAML null is absent; the CLI string `"null"` is invalid. All setting strings are case sensitive and are not trimmed.
 
 ```yaml
 - name: dep.wippy.session
@@ -378,7 +389,56 @@ Update consumers that read raw call `data` or `metadata.result`, including admin
 
 History responses and projected rows carry `details_revision`. `latest_message` uses the same filtering. Private calls have no client row or event. For calls not run for an approval reason, clients use approval state for the note and receive no stored model instruction as error text.
 
+### Provider thinking
+
+Clients render one thinking box per model step, in order with tool rows. Thinking chunks have `type: "thinking"`, `session_id`, `response_id` and `details_revision`. `response_id` identifies the model step, not the user message or tool call. Use the history row's top-level `response_id` to match its live box.
+
+Session creates `state: "started"` and `state: "finished"` markers. Text deltas use `content` and may include `kind`. A finish has `duration_ms` and `outcome` (`completed`, `stopped` or `error`). Markers contain no text. Multiple provider blocks use one marker pair. A step without thinking evidence has no markers. The app setting `none` suppresses all thinking chunks.
+
+REST assistant rows expose `details.thinking` with the tool descriptor fields. A descriptor adds the complete masked `details.thinking.text` only at `full` and `available`. `summary` gives only a label and duration. `none` gives no content. Known provider omission uses `provider_withheld`; missing capture uses `not_captured`. Thinking has `masked_paths: []` and no history `pending` state. Assistant `data` remains the answer. REST never exposes internal `metadata.thinking` or provider replay blocks.
+
+`metadata.reasoning` contains only `duration_ms` and `kind`. The kinds are `summary`, `text`, `progress`, `withheld` and `none`. An unmeasured duration is null. The duration measures the observed thinking interval, not provider CPU or billed time. Content-free reasoning can remain at every level.
+
+Capabilities keep `call_details: 1` and add `session_show_thinking`, configured `session_thinking_stream`, `thinking_stream` and `details_viewer_check`. `thinking_stream` is true only with app thinking `full`, mode `live` and the viewer check off. Live text also needs effective step level `full`. Missing thinking capability means off. Session reads expose the ceiling in `session.details.thinking`; row descriptors can be lower. History, rows, session reads and chunks carry `details_revision`. A newer revision invalidates loaded or queued detail content.
+
+With `after_step`, Session joins thinking chunks before masking. Exact copies of sensitive strings from tool arguments or results anywhere in the session become `[hidden: sensitive]`, including values from earlier turns and private tools. Saved and current marks apply, including input-schema `writeOnly`. Marked objects and arrays contribute string descendants. Only strings with at least four Unicode code points enter text masking. Matching is case sensitive, without normalization. Overlapping or touching matches become one hidden span. More than 10 000 matches hide the whole text.
+
+REST masks the complete capture in both stream modes. Live text in `live` is unmasked. A value split across transport chunks is masked after joining. A value the model rewrites, splits in the generated text or paraphrases is not masked. There is no automatic secret detector.
+
+A step with only thinking and no answer, tool calls, behavior round or terminal artifact presentation creates no assistant row, stamp or reasoning record. Live text may have appeared but cannot return after reload. `after_step` sends markers and no final text for that step.
+
+### Viewer check
+
+With `details_viewer_check` on, Session checks each part of each projected REST row using the authenticated reader's actor and scope:
+
+```lua
+security.can("session.details.read", "session:<id>", {
+    part = part,
+    agent_id = agent_id,
+    tool_id = tool_id,
+    viewer_is_owner = viewer_is_owner,
+})
+```
+
+`part` is `arguments`, `result`, `error` or `timing` on a call row, and `thinking` on an assistant row. `agent_id` is the row's agent. `tool_id` is the tool registry ID; thinking has none. Missing IDs are omitted, so policies see a missing field (`nexists`). `viewer_is_owner` compares the reader's actor ID with the session's user ID.
+
+A denial, returned or raised error, or missing actor lowers that part to `none`. An allow never raises saved or current limits. Decisions are cached only within the same request and session for the same argument tuple. The check does not grant session access or broaden owner access. It also covers projected `latest_message` and other REST paths that return details.
+
+Live events carry descriptors only, even at `full` and `available`. `summary` and `preview` are null, `has_full` is false and `masked_paths` is empty. Thinking text and error text are omitted; duration is null. The pending masked approval preview keeps its consent exception. Thinking uses effective `after_step` delivery with content-free markers and a null finish duration. Capabilities report `thinking_stream: false` while retaining the configured stream mode. Opening a tool row or thinking box loads checked REST history.
+
+Each history read writes one structured INFO record with logger `session.details.audit` and message `history read`. It holds exactly `reader_id`, `session_id`, `details_revision`, `rows` and `at` (UTC RFC 3339). `rows` counts returned rows after private-row filtering, including zero. The record contains no content or part names and does not say which box the reader opened. A logging failure does not fail the read. With the check off, Session writes no record. A projected latest row alone is not a history-read audit.
+
 ### Upgrade and rollback
+
+For Release 2, use Session 0.9.0, Web Host 1.0.75 (npm packages 0.0.75), `wippy/llm` 0.5.31 and `wippy/agent` 0.5.18. Deploy the Host that loads checked details before enabling `details_viewer_check`. Web Host 1.0.74 and older show permitted live tool content as unavailable until a history read when the check is on. A Host with an older Session keeps provider thinking off when `session_show_thinking` is missing.
+
+For the Release 2 upgrade, lock `wippy/llm` 0.5.31, `wippy/agent` 0.5.18 and Session 0.9.0, and move the app to the facade release that serves Web Host 1.0.75. Session and Host can move in either order. Web Host 1.0.75 with Session 0.8.x shows no provider thinking. Web Host 1.0.74 with Session 0.9.0 ignores the thinking chunks and fields. Turn on `session_show_thinking` and `details_viewer_check` last, after Web Host 1.0.75 serves the app.
+
+Session 0.9.0 no longer reads `SESSION_SHOW_TOOL_DETAILS`. An app that set this environment variable must set the package parameter `session_show_tool_details` instead. Session 0.8.x also reads the parameter, so the app can switch before upgrading.
+
+For the Release 2 rollback, first turn the settings off with `session_show_thinking: none` and `details_viewer_check: false`. Then move the facade back to the release that serves Web Host 1.0.74, and move any `@wippy-fe/*` dependencies back to `^0.0.74` with a clean front-end rebuild. Then lock Session 0.8.2, `wippy/agent` 0.5.17 and `wippy/llm` 0.5.30 with their lock hashes.
+
+The following deployment and rollback sequence applies to Release 1.
 
 Deploy Web Host 1.0.74 first, Session 0.8.0 second and Agent 0.5.17 last. Apps that display stored call values outside chat must set `session_show_tool_details: full` to retain permitted values. Private tools and sensitive fields remain hidden.
 

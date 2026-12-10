@@ -199,6 +199,30 @@ Attention solo está activo con `attention.enabled: true`. La ausencia de config
 
 La Session filtra los grupos no disponibles y guarda un aviso informativo por cambio de disponibilidad. Un chat oculto conserva una acción de interfaz ya pendiente y su plazo. Al abrirlo muestra la misma acción. Los turnos nuevos desde un chat oculto no tienen acciones ni captura. Las pérdidas de configuración y las desconexiones terminan las llamadas pendientes afectadas como no disponibles. Los controles de adjuntos automáticos no desactivan las herramientas de lectura.
 
+## Razonamiento del proveedor en Release 2
+
+Web Host 1.0.75 con Session 0.9.0 muestra un cuadro de razonamiento por paso, en orden con las filas de herramientas. Los paquetes npm son 0.0.75, incluido el nuevo `@wippy-fe/thinking`. Cada cuadro usa el nivel y disponibilidad de su fila. El texto en directo necesita `full` y la capacidad `thinking_stream`. Un resumen del proveedor sigue siendo un resumen con `full`.
+
+Importar `@wippy-fe/thinking` registra `<wippy-thinking>`. El elemento no tiene dependencias de ejecución. El código que lo usa aporta `level`, `availability`, `kind`, `state`, texto y tiempos de los datos permitidos de Session. El elemento muestra texto sin HTML ni Markdown. No hace solicitudes de red ni guarda contenido en el almacenamiento del navegador.
+
+La cabecera empieza contraída. El texto permitido admite desplazamiento, Copiar y Abrir en diálogo. Las opciones usan primero el atributo del elemento y después el del ancestro más cercano, cruzando raíces shadow. Los booleanos aceptan `true` y `false`; los valores ausentes o desconocidos usan true.
+
+| Atributo | Efecto |
+|---|---|
+| `data-thinking-permission` | Solo reduce el nivel a `none`, `summary` o `full`. Desconocido significa `none`; ausente conserva el nivel de la fila. |
+| `data-thinking-show-loader` | Mostrar el indicador de carga. |
+| `data-thinking-show-label` | Mostrar la etiqueta; se conserva el nombre accesible. |
+| `data-thinking-show-timer` | Mostrar duración. |
+| `data-thinking-show-preview` | Mostrar la última frase mientras está en curso y cerrado. |
+| `data-thinking-auto-collapse` | Contraer al comenzar la respuesta, salvo que el lector lo haya abierto. |
+| `data-details-show-hidden-note` | Mostrar la nota de razonamiento oculto. |
+
+Con `details_viewer_check`, los eventos en directo solo contienen descriptores. Abrir una fila o cuadro carga historial REST con la comprobación del lector autenticado. En uso independiente, `needs-check` y `load-state` permiten gestionar `wippy-thinking-load`, aportar texto comprobado y ofrecer reintento tras un fallo. El elemento no puede elevar permisos ni disponibilidad de la fila.
+
+Use propiedades `--wippy-host-thinking-*` y las compartidas de detalles, clases `.wippy-thinking`, atributos de estado y partes shadow. Las partes independientes incluyen `text` y `copy`; en el Host se usan `thinking-text` y `thinking-copy`. El README del paquete en [`npm/@wippy-fe--thinking/README.md`](https://www.npmjs.com/package/@wippy-fe/thinking) define toda la API de entrada, visualización y estilos.
+
+El razonamiento queda fuera de las copias de mensajes, exportaciones, mensajes editados, prompts y capturas de Attention. Consulte [razonamiento y comprobación de Session](../../framework/sessions.md).
+
 ## UI policy in 1.0.62
 
 Web Host 1.0.62 comparte la siguiente configuración de chat con las aplicaciones hijas. `hostConfig` pertenece al contenedor Web Host y nunca se incluye en los datos de los hijos. Un diseño administrado no incluye un chat integrado de forma predeterminada. Las aplicaciones que funcionan completamente como hijos usan campos de nivel superior o sustituciones del paquete.

@@ -63,11 +63,20 @@ entries:
 | `max_tokens` | number | Maximale Ausgabe-Tokens (Standard `512`) |
 | `temperature` | number | Optionale Sampling-Temperatur; standardmäßig ausgelassen, Wertebereich und Unterstützung sind providerabhängig |
 | `thinking_effort` | number | Wird nur an das Modell weitergeleitet, wenn `> 0` (anbieterdefinierte Skala) |
+| `thinking_display` | string | Angeforderte Provider-Ausgabe: `summarized`, `omitted` oder `updates` |
 | `tools` | array | Tool-Registry-IDs |
 | `traits` | array | Trait-Referenzen |
 | `delegates` | array | Delegate-Agent-Referenzen |
 | `memory` | array | Statische Memory-Einträge (Zeichenketten) |
 | `memory_contract` | table | Konfiguration für dynamisches Memory |
+
+### Provider-Thinking
+
+Setzen Sie in `wippy/agent` 0.5.18 `thinking_display` in `data` des Agenten-Registry-Eintrags. Erkennung und Kompilierung behalten den Wert. Der Runner übergibt ihn neben `thinking_effort` an die LLM-Aufrufoptionen. Eine Zeichenfolge in `agent_options.thinking_display` überschreibt den Registry-Wert. Ein fehlender Wert erbt die Modellroutenoptionen.
+
+`thinking_display` fordert die Form der Provider-Ausgabe an. Es ersetzt weder `thinking_effort` noch erteilt es Session eine Anzeigeerlaubnis. Der Provider bestimmt, was er zurückgibt. Siehe [LLM-Provider-Zuordnung](./llm.md#provider-thinking) und [Session-Anzeigegrenzen und Viewer-Prüfung](./sessions.md).
+
+Richtlinien für die Viewer-Prüfung betreffen `session.details.read` auf `session:<id>`. Session übergibt `part`, `agent_id`, `tool_id` und `viewer_is_owner` aus authentifizierter Anfrage und gespeicherter Zeile. Ein Thinking-Teil hat keine `tool_id`; fehlende IDs sind fehlende Felder (`nexists`). Eine Ablehnung oder fehlgeschlagene Prüfung senkt nur diesen Teil auf `none`. Eine Erlaubnis erhöht keine Anzeigestufe und gewährt keinen Sitzungszugriff. Siehe [Argumente der Berechtigungsprüfung](./sessions.md#viewer-check).
 
 ## Agentenkontext
 

@@ -63,11 +63,20 @@ entries:
 | `max_tokens` | number | Maximo de tokens de salida (por defecto `512`) |
 | `temperature` | number | Temperatura opcional; se omite de forma predeterminada y su rango depende del provider |
 | `thinking_effort` | number | Solo se reenvia al modelo cuando `> 0` (escala definida por el proveedor) |
+| `thinking_display` | string | Salida solicitada al proveedor: `summarized`, `omitted` o `updates` |
 | `tools` | array | IDs de registro de herramientas |
 | `traits` | array | Referencias a traits |
 | `delegates` | array | Referencias a agentes delegados |
 | `memory` | array | Elementos de memoria estatica (strings) |
 | `memory_contract` | table | Configuracion de memoria dinamica |
+
+### Razonamiento del proveedor
+
+En `wippy/agent` 0.5.18, defina `thinking_display` en `data` de la entrada de registro del agente. El descubrimiento y la compilación conservan el valor. El ejecutor lo pasa a las opciones LLM junto con `thinking_effort`. Una cadena en `agent_options.thinking_display` sustituye el valor del registro. Si no se define, se heredan las opciones de la ruta del modelo.
+
+`thinking_display` solicita la forma de la salida del proveedor. No sustituye `thinking_effort` ni concede permiso de visualización en Session. El proveedor controla lo que devuelve. Consulte [la correspondencia por proveedor](./llm.md#provider-thinking) y [los límites y la comprobación de Session](./sessions.md).
+
+Las políticas de la comprobación cubren `session.details.read` sobre `session:<id>`. Session pasa `part`, `agent_id`, `tool_id` y `viewer_is_owner` de la solicitud autenticada y la fila guardada. Una parte de razonamiento no tiene `tool_id`; los ID ausentes son campos ausentes (`nexists`). Una denegación o fallo reduce solo esa parte a `none`. Una autorización no eleva niveles ni concede acceso a la sesión. Consulte [los argumentos de la comprobación](./sessions.md#viewer-check).
 
 ## Contexto del Agente
 

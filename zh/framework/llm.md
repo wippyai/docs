@@ -88,10 +88,31 @@ return { handler = handler }
 | `top_p` | number | 核采样参数 |
 | `top_k` | number | Top-k 过滤 |
 | `thinking_effort` | number | 思考深度 0-100（具有思考能力的模型） |
+| `thinking_display` | string | 请求输出：`summarized`、`omitted` 或 `updates`；未设置则保留提供商默认值 |
 | `tools` | table | 工具定义数组 |
 | `tool_choice` | string | `"auto"`、`"none"`、`"any"` 或工具名称 |
 | `stream` | table | 流式配置：`{ reply_to, topic, buffer_size }` |
 | `timeout` | number | 请求超时秒数（默认 600） |
+
+### 提供商思考 :id=provider-thinking
+
+`wippy/llm` 0.5.31 在调用选项或模型路由选项中接受 `thinking_display`。取值为 `summarized`、`omitted` 和 `updates`。未设置时保留提供商默认值。未知值会被忽略，并记录一次 WARN。该选项请求输出，不替代思考强度或预算设置。它不授予 Session 展示权限。
+
+| 提供商/API | `summarized` | `omitted` | `updates` |
+|---|---|---|---|
+| Claude, Anthropic Messages | `thinking.display: "summarized"` | `thinking.display: "omitted"` | `thinking.display: "updates"` |
+| Bedrock Claude, Converse/ConverseStream | `additionalModelRequestFields.thinking.display: "summarized"` | `additionalModelRequestFields.thinking.display: "omitted"` | `additionalModelRequestFields.thinking.display: "updates"` |
+| OpenAI Responses | `reasoning.summary: "auto"` | 省略 `reasoning.summary` | 使用 `summarized` 并记录一次 WARN |
+| Google Gemini | `generationConfig.thinkingConfig.includeThoughts: true` | `generationConfig.thinkingConfig.includeThoughts: false` | 使用 `summarized` 并记录一次 WARN |
+| 通用 OpenAI 兼容 Chat Completions | 忽略并记录一次 WARN | 忽略并记录一次 WARN | 忽略并记录一次 WARN |
+
+Claude 和 Bedrock 仅在思考已启用或为 adaptive 时发送 display。Claude 的 `updates` 添加 `anthropic-beta: thinking-display-updates-2026-08-18`。Bedrock 将同一 beta 名称添加到 `additionalModelRequestFields.anthropic_beta`。两者都保留已有 beta 名称。Gemini 只在声明 `thinking = "adaptive"` 的路由上发送 `includeThoughts`；默认思考能力仍为 `none`。
+
+成功响应始终在 `metadata.thinking` 中包含可读文本，在 `metadata.thinking_kind` 中包含类型。类型为 `summary`（提供商摘要）、`text`（可读推理）、`progress`（进度说明）、`withheld`（只有不透明推理证据，没有可读文本）和 `none`（未捕获）。没有可读输出时文本为 `""`；空字符串本身不能证明提供商未公开推理。
+
+Claude 和 Bedrock 对可读 `updates` 使用 `progress`，其他情况使用 `summary`。Gemini 思考和 OpenAI 摘要使用 `summary`。OpenAI 推理文本及兼容接口的普通推理使用 `text`。兼容接口的详情摘要使用 `summary`；可读详情文本优先于重复的普通字段。可读捕获优先于不透明块。签名块和重放元数据保持不变。
+
+思考数据块使用 `{type = "thinking", content = "..."}`，可选 `kind` 为 `summary`、`text` 或 `progress`。LLM 不添加 Session 标记。空数据块不代表已捕获可读内容。Google 修复将思考文本排除在回答之外，并在流式和非流式响应的思考元数据中保留它。
 
 ### 响应结构
 

@@ -188,6 +188,18 @@ Tools consumed over MCP run through the same function-call path and policy check
 
 Session 0.8.0 filters tool details before sending them to clients. Storage and model context keep full values. Only marked sensitive fields are masked, and the model can repeat hidden values in its answer. Private tools never show native cards. Under `require: all`, unmarked private tools run invisibly. Use `all_strict` to forbid them. Removing the approval trait turns native approval off. See [Sessions](../framework/sessions.md) and [tool author rules](../framework/agents.md#tool-detail-display).
 
+## Release 2 thinking and viewer check
+
+Session 0.9.0 stores thinking text in full, like tool arguments and results. Display levels control what clients receive. Internal `metadata.thinking`, signed blocks and provider replay metadata stay out of REST. Permitted text appears only in `details.thinking.text`. Content-free `metadata.reasoning` holds duration and kind.
+
+With `session_thinking_stream: after_step`, Session joins chunks and replaces exact copies of marked sensitive strings from tool arguments or results with `[hidden: sensitive]`. The marks include `writeOnly` and saved or current tool masks anywhere in the session, including private tools and earlier turns. Only strings with at least four Unicode code points enter text masking. Matching is case sensitive and uses no normalization. Overlapping or touching matches merge; more than 10 000 matches hide all text. REST applies the same masking in both stream modes.
+
+Live thinking in `live` is unmasked. Joining chunks catches transport splits, but a value the model rewrites, splits in the generated text or paraphrases is not masked. There is no automatic secret detector. A step with thinking alone and no answer, tool calls, behavior round or terminal artifact presentation has no saved assistant row or reasoning record. It cannot restore thinking after reload; `after_step` delivers no final text for that step.
+
+`details_viewer_check` defaults to false. Invalid set values enable it with one WARN. When enabled, Session checks `session.details.read` on `session:<id>` for each part using the authenticated reader's actor and scope. Arguments are `part`, `agent_id`, `tool_id` and `viewer_is_owner`; absent IDs are omitted. Denial, error or a missing actor lowers the part to `none`. An allow never raises saved or current limits or grants session access. Live events contain descriptors only, without detail text or duration. Opened boxes load checked REST history. Pending masked consent previews keep their approval exception.
+
+Each history read, including an empty page, writes one INFO record through `session.details.audit` with message `history read`. Its fields are exactly `reader_id`, `session_id`, `details_revision`, `rows` (returned rows after private filtering) and `at` (UTC RFC 3339). It contains no content or part names and makes no claim about which box was opened. Logging failure does not fail the read. With the check off there is no record. A projected latest row alone is not a history-read audit. See [Sessions](../framework/sessions.md).
+
 ## See Also
 
 - [Security reference](system/security.md) - Policies, scopes, actors, token stores, and the `security:` block

@@ -131,6 +131,18 @@ Wippy 的安全模型涵盖进程隔离、能力控制和数据边界。以下�
 
 Session 0.8.0 在将工具详情发送给客户端之前先过滤。存储和模型上下文保留完整值。只有已标记的敏感字段才会被遮蔽。模型可能在回答中重复隐藏值。私有工具从不显示原生卡片。在 `require: all` 下，未标记的私有工具不可见地运行。使用 `all_strict` 可以禁止它们。移除审批特征会关闭原生审批。请参阅 [Sessions](../framework/sessions.md) 和[工具作者规则](../framework/agents.md#tool-detail-display)。
 
+## Release 2 思考与查看者检查
+
+Session 0.9.0 完整存储思考文本，与工具参数和结果相同。展示级别控制客户端收到的内容。内部 `metadata.thinking`、签名块和提供商重放元数据不会进入 REST。获准文本只出现在 `details.thinking.text`。不含内容的 `metadata.reasoning` 保存时长和类型。
+
+使用 `session_thinking_stream: after_step` 时，Session 合并数据块，并将工具参数或结果中已标记敏感字符串的完全相同副本替换为 `[hidden: sensitive]`。标记包括会话内的 `writeOnly`、保存时和当前的工具掩码，也包括私有工具和之前轮次。只使用至少四个 Unicode 码点的字符串。匹配区分大小写，不做规范化。重叠或相邻的匹配会合并；超过 10 000 次匹配则隐藏全文。REST 在两种模式下使用相同遮蔽规则。
+
+`live` 中的实时思考不遮蔽。合并数据块能处理传输拆分，但不能处理模型改写、在生成文本中拆分或转述的值。系统没有自动秘密检测器。仅有思考，没有回答、工具调用、行为轮次或终结性制品展示的步骤，不保存助手行或 reasoning 记录。重新加载后无法恢复思考；`after_step` 不返回最终文本。
+
+`details_viewer_check` 默认为 false。无效的已设置值会启用检查并记录一次 WARN。启用后，Session 使用已认证读者的 actor 和 scope，对各部分检查资源 `session:<id>` 的 `session.details.read`。参数为 `part`、`agent_id`、`tool_id` 和 `viewer_is_owner`；缺失 ID 会被省略。拒绝、错误或 actor 缺失会将该部分降为 `none`。允许结果不会提高保存时或当前的限制，也不授予会话访问权限。实时事件只含描述符，不含详情文本或时长。打开的框加载已检查的 REST 历史。待审批的已遮蔽同意预览保留审批例外。
+
+每次历史读取，包括空页，都通过 `session.details.audit` 写入一条消息为 `history read` 的 INFO 记录。字段只有 `reader_id`、`session_id`、`details_revision`、`rows`（过滤私有行后的返回行数）和 `at`（UTC RFC 3339）。记录不含内容或部分名称，也不表示打开了哪个框。日志失败不会导致读取失败。关闭检查时没有记录。仅投影最新行不属于历史读取审计。参见[会话](../framework/sessions.md)。
+
 ## 另请参阅
 
 - [安全参考](system/security.md) - 策略、scope、actor、令牌存储以及 `security:` 块

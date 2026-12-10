@@ -187,6 +187,30 @@ Attention은 `attention.enabled: true`일 때만 켜집니다. 설정 누락, `{
 
 Session은 사용할 수 없는 도구 그룹을 제외하고 가용성이 바뀔 때마다 정보 안내문을 하나 저장합니다. 채팅을 숨겨도 이미 대기 중인 UI 작업과 기한은 유지됩니다. 다시 열면 같은 작업을 표시합니다. 숨긴 채팅에서 시작한 새 턴에는 UI 작업이나 캡처가 없습니다. 설정 상실과 연결 끊김은 해당 대기 호출을 사용 불가로 종료합니다. 자동 첨부 제어는 읽기 도구를 끄지 않습니다.
 
+## Release 2 공급자 사고 과정
+
+Web Host 1.0.75와 Session 0.9.0은 모델 단계마다 사고 과정 상자를 하나씩 도구 행과 순서대로 표시합니다. npm 패키지는 0.0.75이며 새 `@wippy-fe/thinking`을 포함합니다. 각 상자는 행의 수준과 가용성을 사용합니다. 실시간 텍스트에는 `full`과 Session 기능 `thinking_stream`이 필요합니다. 공급자 요약은 `full`에서도 요약입니다.
+
+`@wippy-fe/thinking`을 가져오면 `<wippy-thinking>`을 등록합니다. 런타임 의존성은 없습니다. 호출자는 허용된 Session 데이터에서 `level`, `availability`, `kind`, `state`, 텍스트와 시간을 전달합니다. 요소는 HTML이나 Markdown으로 해석하지 않고 텍스트를 표시합니다. 네트워크 요청을 하지 않고 브라우저 저장소에 내용을 저장하지 않습니다.
+
+헤더는 접힌 상태로 시작합니다. 허용된 텍스트는 스크롤, 복사, 대화상자 열기를 지원합니다. 표시 옵션은 요소 자체의 속성 다음에 해당 속성이 있는 가장 가까운 상위 요소를 사용하며 shadow root를 넘습니다. 불리언 옵션은 `true`와 `false`를 받으며 없거나 알 수 없는 값은 true입니다.
+
+| 속성 | 효과 |
+|---|---|
+| `data-thinking-permission` | 행 수준을 `none`, `summary`, `full`로 낮출 수만 있습니다. 알 수 없으면 `none`, 없으면 행 수준 유지입니다. |
+| `data-thinking-show-loader` | 로더를 표시합니다. |
+| `data-thinking-show-label` | 보이는 레이블을 표시합니다. 접근성 이름은 유지합니다. |
+| `data-thinking-show-timer` | 시간을 표시합니다. |
+| `data-thinking-show-preview` | 실행 중이고 닫혀 있을 때 마지막 문장을 표시합니다. |
+| `data-thinking-auto-collapse` | 답변 시작 시 접습니다. 사용자가 연 경우는 유지합니다. |
+| `data-details-show-hidden-note` | 사고 과정 숨김 안내를 표시합니다. |
+
+`details_viewer_check`에서는 실시간 이벤트가 설명자만 담습니다. 도구 행이나 사고 과정 상자를 열면 인증된 열람자 검사와 함께 REST 기록을 로드합니다. 독립 사용 시 호출자는 `needs-check`와 `load-state`로 `wippy-thinking-load`를 처리하고 검사된 텍스트와 실패 후 재시도를 제공합니다. 요소는 행의 권한이나 가용성을 높일 수 없습니다.
+
+스타일에는 `--wippy-host-thinking-*`, 공통 세부 정보 사용자 지정 속성, `.wippy-thinking` 클래스, 상태 속성과 shadow part를 사용합니다. 독립 part에는 `text`와 `copy`, Host part에는 `thinking-text`와 `thinking-copy`가 있습니다. 패키지의 [`npm/@wippy-fe--thinking/README.md`](https://www.npmjs.com/package/@wippy-fe/thinking)는 전체 입력, 표시 및 스타일 API를 정의합니다.
+
+사고 과정은 메시지 복사, 내보내기, 편집된 메시지, 프롬프트, Attention 캡처와 분리합니다. [Session 사고 과정과 열람자 검사](../../framework/sessions.md)를 참조하세요.
+
 ## 런타임 배선
 
 Web Host 자식 내부에서 이 엘리먼트들은 설정이 필요 없습니다. 인증과 설정은 호스트가 이미 주입한 proxy 전역(`window.__WIPPY_APP_CONFIG__` / `window.__WIPPY_APP_API__`)에서 옵니다. REST와 WebSocket은 설정의 env URL을 사용합니다. 페이지에 채팅 태그를 넣는 것만으로 충분합니다 — 셸이 이를 등록하고, 내부 구현이 지연 로드되며, 채팅이 자식의 기존 세션으로 연결됩니다.

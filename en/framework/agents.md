@@ -64,12 +64,21 @@ entries:
 | `max_tokens` | number | Maximum output tokens (default `512`) |
 | `temperature` | number | Optional sampling temperature; omitted by default, with range and support determined by the provider |
 | `thinking_effort` | number | Forwarded to the model only when `> 0` (provider-defined scale) |
+| `thinking_display` | string | Requested provider output: `summarized`, `omitted` or `updates` |
 | `tools` | array | Tool registry IDs |
 | `traits` | array | Trait references |
 | `delegates` | array | Delegate agent references |
 | `memory` | array | Static memory items (strings) |
 | `memory_contract` | table | Dynamic memory configuration |
 | `agent_options` | table | Host options, including `checkpoint`, `turn_context` and loop settings |
+
+### Provider thinking
+
+In `wippy/agent` 0.5.18, set `thinking_display` on the agent registry entry's `data`. Discovery and compilation preserve the value. The runner passes it to LLM call options alongside `thinking_effort`. A string in `agent_options.thinking_display` overrides the registry value. An unset value inherits model route options.
+
+`thinking_display` requests the form of provider output. It does not replace `thinking_effort` or grant Session permission to show thinking. The provider controls what it returns. See [LLM provider mappings](./llm.md#provider-thinking) and [Session display limits and viewer check](./sessions.md).
+
+For the viewer check, policies cover action `session.details.read` on resource `session:<id>`. Session passes `part`, `agent_id`, `tool_id` and `viewer_is_owner` from the authenticated request and stored row. A thinking part has no `tool_id`; absent IDs are missing fields (`nexists`). A denial or failed check lowers only that part to `none`. An allow cannot raise a display level or grant access to the session. See the [permission check arguments](./sessions.md#viewer-check).
 
 ## Agent Context
 
