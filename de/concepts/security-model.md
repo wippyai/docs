@@ -131,6 +131,18 @@ Von der Laufzeit. Die Richtlinien-Engine evaluiert jeden Zugriff, bevor die Oper
 
 Session 0.8.0 filtert Tool-Details vor dem Senden an Clients. Speicher und Modellkontext behalten vollständige Werte. Nur markierte sensible Felder werden maskiert. Das Modell kann verborgene Werte in seiner Antwort wiederholen. Private Tools zeigen nie native Karten. Unter `require: all` laufen unmarkierte private Tools unsichtbar. `all_strict` verbietet sie. Das Entfernen des Freigabe-Traits schaltet die native Freigabe aus. Siehe [Sessions](../framework/sessions.md) und [Regeln für Tool-Autoren](../framework/agents.md#tool-detail-display).
 
+## Thinking und Viewer-Prüfung in Release 2
+
+Session 0.9.0 speichert Thinking-Text vollständig, wie Tool-Argumente und Ergebnisse. Anzeigestufen steuern die Inhalte für Clients. Internes `metadata.thinking`, signierte Blöcke und Provider-Replay-Metadaten bleiben außerhalb von REST. Erlaubter Text erscheint nur in `details.thinking.text`. Inhaltsfreies `metadata.reasoning` enthält Dauer und Art.
+
+Mit `session_thinking_stream: after_step` verbindet Session Chunks und ersetzt exakte Kopien markierter sensibler Zeichenfolgen aus Tool-Argumenten oder Ergebnissen durch `[hidden: sensitive]`. Die Markierungen umfassen `writeOnly` und gespeicherte oder aktuelle Tool-Masken aus der gesamten Sitzung, auch private Tools und frühere Turns. Nur Zeichenfolgen mit mindestens vier Unicode-Codepunkten werden im Text maskiert. Der Vergleich unterscheidet Groß- und Kleinschreibung und normalisiert nicht. Überlappende oder aneinandergrenzende Treffer werden verbunden; mehr als 10 000 Treffer verbergen den ganzen Text. REST verwendet diese Maskierung in beiden Stream-Modi.
+
+Live-Thinking in `live` ist unmaskiert. Das Verbinden erfasst Transportteilungen, aber keine vom Modell umgeschriebenen, im erzeugten Text geteilten oder umformulierten Werte. Es gibt keine automatische Erkennung geheimer Werte. Ein Schritt mit nur Thinking und ohne Antwort, Tool-Aufrufe, Verhaltensrunde oder abschließende Artefaktanzeige speichert keine Assistentenzeile oder Reasoning-Aufzeichnung. Thinking ist nach dem Neuladen nicht wiederherstellbar; `after_step` liefert keinen abschließenden Text.
+
+`details_viewer_check` ist standardmäßig false. Ungültige gesetzte Werte aktivieren es mit einer WARN. Bei aktiver Prüfung prüft Session `session.details.read` auf `session:<id>` für jeden Teil mit Akteur und Geltungsbereich des authentifizierten Lesers. Argumente sind `part`, `agent_id`, `tool_id` und `viewer_is_owner`; fehlende IDs werden ausgelassen. Ablehnung, Fehler oder fehlender Akteur senken den Teil auf `none`. Eine Erlaubnis erhöht keine gespeicherten oder aktuellen Grenzen und gewährt keinen Sitzungszugriff. Live-Events enthalten nur Deskriptoren ohne Detailtext oder Dauer. Geöffnete Felder laden geprüften REST-Verlauf. Wartende maskierte Zustimmungsvorschauen behalten ihre Freigabeausnahme.
+
+Jede Verlaufsabfrage, auch eine leere Seite, schreibt einen INFO-Eintrag über `session.details.audit` mit Nachricht `history read`. Die Felder sind genau `reader_id`, `session_id`, `details_revision`, `rows` (zurückgegebene Zeilen nach Privatfilterung) und `at` (UTC RFC 3339). Der Eintrag enthält keine Inhalte oder Teilnamen und behauptet nicht, welches Feld geöffnet wurde. Protokollierungsfehler lassen die Abfrage nicht scheitern. Bei ausgeschalteter Prüfung gibt es keinen Eintrag. Eine projizierte letzte Zeile allein ist kein Verlaufs-Audit. Siehe [Sitzungen](../framework/sessions.md).
+
 ## Siehe auch
 
 - [Sicherheitsreferenz](system/security.md) - Richtlinien, Scopes, Actors, Token Stores und der `security:`-Block

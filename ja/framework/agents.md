@@ -61,11 +61,20 @@ entries:
 | `max_tokens` | number | 最大出力トークン数（デフォルト `512`） |
 | `temperature` | number | サンプリング温度（デフォルト `0`；範囲はプロバイダ依存） |
 | `thinking_effort` | number | `> 0` の場合のみモデルに転送（プロバイダ定義のスケール） |
+| `thinking_display` | string | プロバイダーに要求する出力: `summarized`、`omitted`、`updates` |
 | `tools` | array | ツールレジストリ ID |
 | `traits` | array | トレイト参照 |
 | `delegates` | array | デリゲートエージェント参照 |
 | `memory` | array | 静的メモリ項目（文字列） |
 | `memory_contract` | table | 動的メモリ設定 |
+
+### プロバイダーの思考
+
+`wippy/agent` 0.5.18 では、エージェントのレジストリエントリの `data` に `thinking_display` を設定します。検出とコンパイルはこの値を維持します。ランナーは `thinking_effort` とともに LLM 呼び出しオプションへ渡します。`agent_options.thinking_display` の文字列がレジストリ値を上書きします。未設定ならモデルルートのオプションを継承します。
+
+`thinking_display` はプロバイダー出力の形式を要求します。`thinking_effort` を置き換えず、Session の表示権限も付与しません。返す内容はプロバイダーが制御します。[LLM のプロバイダー対応](./llm.md#provider-thinking)と [Session の表示制限と閲覧者チェック](./sessions.md)を参照してください。
+
+閲覧者チェックのポリシーは、`session:<id>` に対する `session.details.read` を対象にします。Session は認証済みリクエストと保存行から `part`、`agent_id`、`tool_id`、`viewer_is_owner` を渡します。思考パートに `tool_id` はなく、存在しない ID は欠落フィールドです（`nexists`）。拒否や失敗はそのパートだけを `none` に下げます。許可で表示レベルを上げたり、セッションへのアクセスを付与したりはできません。[権限チェックの引数](./sessions.md#viewer-check)を参照してください。
 
 ## エージェントコンテキスト
 

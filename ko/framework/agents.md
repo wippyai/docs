@@ -63,11 +63,20 @@ entries:
 | `max_tokens` | number | 최대 출력 토큰 수 (기본값 `512`) |
 | `temperature` | number | 선택적 샘플링 온도. 기본적으로 생략되며 범위와 지원 여부는 공급자가 결정 |
 | `thinking_effort` | number | `> 0`일 때만 모델로 전달됨 (공급자 정의 스케일) |
+| `thinking_display` | string | 공급자에 요청할 출력: `summarized`, `omitted`, `updates` |
 | `tools` | array | 도구 레지스트리 ID |
 | `traits` | array | 트레이트 참조 |
 | `delegates` | array | 위임 에이전트 참조 |
 | `memory` | array | 정적 메모리 항목 (문자열) |
 | `memory_contract` | table | 동적 메모리 설정 |
+
+### 공급자 사고 과정
+
+`wippy/agent` 0.5.18에서는 에이전트 레지스트리 항목의 `data`에 `thinking_display`를 설정합니다. 탐색과 컴파일은 값을 유지합니다. 실행기는 `thinking_effort`와 함께 LLM 호출 옵션으로 전달합니다. `agent_options.thinking_display`의 문자열은 레지스트리 값을 덮어씁니다. 미설정이면 모델 경로 옵션을 상속합니다.
+
+`thinking_display`는 공급자 출력 형식을 요청합니다. `thinking_effort`를 대체하거나 Session 표시 권한을 부여하지 않습니다. 공급자는 반환할 내용을 제어합니다. [LLM 공급자 매핑](./llm.md#provider-thinking)과 [Session 표시 제한과 열람자 검사](./sessions.md)를 참조하세요.
+
+열람자 검사 정책은 `session:<id>`의 `session.details.read`를 대상으로 합니다. Session은 인증된 요청과 저장된 행에서 `part`, `agent_id`, `tool_id`, `viewer_is_owner`를 전달합니다. 사고 과정 부분에는 `tool_id`가 없으며 없는 ID는 누락 필드입니다(`nexists`). 거부나 검사 실패는 해당 부분만 `none`으로 낮춥니다. 허용으로 표시 수준을 높이거나 세션 접근을 부여할 수 없습니다. [권한 검사 인수](./sessions.md#viewer-check)를 참조하세요.
 
 ## 에이전트 컨텍스트
 

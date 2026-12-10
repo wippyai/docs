@@ -182,6 +182,30 @@ document.querySelector('wippy-session-selector')
 
 Session 过滤不可用的工具组，并在每次可用性变更时保存一条信息通知。隐藏聊天后，已经等待的 UI 操作及其截止时间保持不变，重新打开时显示同一个操作。隐藏聊天发起的新轮次不提供 UI 操作或捕获。配置丢失和连接断开会将受影响的待处理调用结算为不可用。自动附件控制不会禁用读取工具。
 
+## Release 2 提供商思考展示
+
+Web Host 1.0.75 与 Session 0.9.0 为每个模型步骤显示一个思考框，按顺序与工具行排列。npm 包版本为 0.0.75，包括新的 `@wippy-fe/thinking`。每个框使用其行的级别和可用性。实时文本要求 `full` 和 Session 能力 `thinking_stream`。提供商摘要在 `full` 下仍然是摘要。
+
+导入 `@wippy-fe/thinking` 会注册 `<wippy-thinking>`。该元素没有运行时依赖。调用方从获准的 Session 数据提供 `level`、`availability`、`kind`、`state`、文本和计时数据。元素只展示文本，不解析 HTML 或 Markdown。它不发起网络请求，也不在浏览器存储中保存内容。
+
+标题初始折叠。获准文本支持滚动、复制和在对话框中打开。展示选项优先使用元素自身的属性，再查找具有该属性的最近祖先，查找会跨越 shadow root。布尔选项接受 `true` 和 `false`；缺失或未知值使用 true。
+
+| 属性 | 效果 |
+|---|---|
+| `data-thinking-permission` | 只能将行级别降低到 `none`、`summary` 或 `full`。未知值表示 `none`；缺失时保留行级别。 |
+| `data-thinking-show-loader` | 显示加载指示器。 |
+| `data-thinking-show-label` | 显示可见标签；无障碍名称保持不变。 |
+| `data-thinking-show-timer` | 显示时长。 |
+| `data-thinking-show-preview` | 运行中且关闭时显示最后一句。 |
+| `data-thinking-auto-collapse` | 回答开始时折叠，读者主动打开的框除外。 |
+| `data-details-show-hidden-note` | 显示推理隐藏说明。 |
+
+启用 `details_viewer_check` 后，实时事件只含描述符。打开工具行或思考框会通过已认证读者的检查加载 REST 历史。独立使用时，调用方通过 `needs-check` 和 `load-state` 处理 `wippy-thinking-load`，提供已检查文本，并在失败后提供重试。元素不能提高行的权限或可用性。
+
+使用 `--wippy-host-thinking-*`、共享详情自定义属性、`.wippy-thinking` 类、状态属性和 shadow part 设置样式。独立元素的 part 包括 `text` 和 `copy`；Host 使用 `thinking-text` 和 `thinking-copy`。包中的 [`npm/@wippy-fe--thinking/README.md`](https://www.npmjs.com/package/@wippy-fe/thinking) 定义完整的输入、展示和样式 API。
+
+思考内容与消息复制、导出、已编辑消息、提示词和 Attention 捕获分开。参见 [Session 思考与查看者检查](../../framework/sessions.md)。
+
 ## 运行时接线
 
 在 Web Host 的子上下文中，这些元素无需任何配置。认证和配置来自宿主已经注入的代理全局变量（`window.__WIPPY_APP_CONFIG__` / `window.__WIPPY_APP_API__`）；REST 和 WebSocket 使用配置中的 env URL。只要把聊天标签放到页面上就够了 —— 外壳注册它，内部实现懒加载，聊天使用子上下文已有的会话连接。

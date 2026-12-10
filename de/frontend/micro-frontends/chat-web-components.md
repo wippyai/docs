@@ -187,6 +187,30 @@ Attention ist nur mit `attention.enabled: true` an. Fehlende Konfiguration, `{}`
 
 Die Session filtert nicht verfügbare Tool-Gruppen und speichert pro Verfügbarkeitsänderung einen Informationshinweis. Ein verborgener Chat behält eine bereits wartende UI-Aktion samt Frist und zeigt dieselbe Aktion beim Öffnen wieder. Neue Turns aus einem verborgenen Chat haben keine UI-Aktionen oder Aufnahmen. Konfigurationsverluste und Verbindungsabbrüche beenden betroffene wartende Aufrufe als nicht verfügbar. Einstellungen für automatische Anhänge schalten Lesetools nicht aus.
 
+## Provider-Thinking in Release 2
+
+Web Host 1.0.75 mit Session 0.9.0 zeigt ein Thinking-Feld pro Modellschritt in Reihenfolge mit Tool-Zeilen. Die npm-Pakete haben Version 0.0.75, einschließlich des neuen `@wippy-fe/thinking`. Jedes Feld verwendet Stufe und Verfügbarkeit seiner Zeile. Live-Text braucht `full` und die Session-Capability `thinking_stream`. Eine Provider-Zusammenfassung bleibt bei `full` eine Zusammenfassung.
+
+Der Import von `@wippy-fe/thinking` registriert `<wippy-thinking>`. Das Element hat keine Laufzeitabhängigkeiten. Der Aufrufer liefert `level`, `availability`, `kind`, `state`, Text und Zeitangaben aus erlaubten Session-Daten. Das Element zeigt Text ohne HTML oder Markdown an. Es sendet keine Netzwerkanfragen und speichert keine Inhalte im Browserspeicher.
+
+Die Kopfzeile beginnt eingeklappt. Erlaubter Text unterstützt Scrollen, Kopieren und Öffnen im Dialog. Anzeigeoptionen verwenden zuerst das eigene Attribut, dann den nächsten Elternknoten mit diesem Attribut, auch über Shadow-Roots hinweg. Boolesche Optionen akzeptieren `true` und `false`; fehlende oder unbekannte Werte gelten als true.
+
+| Attribut | Wirkung |
+|---|---|
+| `data-thinking-permission` | Kann die Zeilenstufe nur auf `none`, `summary` oder `full` senken. Unbekannt bedeutet `none`; fehlend behält die Zeilenstufe. |
+| `data-thinking-show-loader` | Ladeanzeige zeigen. |
+| `data-thinking-show-label` | Sichtbare Bezeichnung zeigen; der zugängliche Name bleibt. |
+| `data-thinking-show-timer` | Dauer zeigen. |
+| `data-thinking-show-preview` | Letzten Satz bei laufendem und geschlossenem Feld zeigen. |
+| `data-thinking-auto-collapse` | Beim Antwortbeginn einklappen, außer der Leser hat das Feld geöffnet. |
+| `data-details-show-hidden-note` | Hinweis auf verborgenes Reasoning zeigen. |
+
+Mit `details_viewer_check` enthalten Live-Events nur Deskriptoren. Ein geöffnetes Tool- oder Thinking-Feld lädt REST-Verlauf mit der Prüfung des authentifizierten Lesers. Bei eigenständiger Nutzung verarbeitet der Aufrufer über `needs-check` und `load-state` das Event `wippy-thinking-load`, liefert geprüften Text und ermöglicht Wiederholen nach Fehlern. Das Element erhöht weder Berechtigung noch Verfügbarkeit einer Zeile.
+
+Verwenden Sie `--wippy-host-thinking-*`, gemeinsame Details-Custom-Properties, `.wippy-thinking`-Klassen, Zustandsattribute und Shadow-Parts für das Styling. Eigenständige Parts heißen etwa `text` und `copy`; Host-Parts heißen `thinking-text` und `thinking-copy`. Die Paket-README unter [`npm/@wippy-fe--thinking/README.md`](https://www.npmjs.com/package/@wippy-fe/thinking) beschreibt die vollständige Eingabe-, Anzeige- und Styling-API.
+
+Thinking bleibt getrennt von Nachrichtenkopien, Exporten, bearbeiteten Nachrichten, Prompts und Attention-Erfassung. Siehe [Session-Thinking und Viewer-Prüfung](../../framework/sessions.md).
+
 ## Laufzeitverdrahtung
 
 Innerhalb eines Web-Host-Kindes benötigen die Elemente kein Setup. Auth und Konfiguration kommen aus den Proxy-Globals, die der Host ohnehin injiziert (`window.__WIPPY_APP_CONFIG__` / `window.__WIPPY_APP_API__`); REST und WebSocket verwenden die Umgebungs-URLs der Konfiguration. Ein Chat-Tag auf die Seite zu setzen genügt — die Hülle registriert es, die Interna laden lazy nach, und der Chat verbindet sich mit der bestehenden Sitzung des Kindes.

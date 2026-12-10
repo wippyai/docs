@@ -86,10 +86,31 @@ Das erste Argument von `generate()` kann ein String-Prompt, ein Prompt-Builder o
 | `top_p` | number | Nucleus-Sampling-Parameter |
 | `top_k` | number | Top-k-Filterung |
 | `thinking_effort` | number | Denktiefe 0–100 für Modelle mit Thinking-Fähigkeit |
+| `thinking_display` | string | Angeforderte Provider-Ausgabe: `summarized`, `omitted` oder `updates`; ohne Wert gilt der Provider-Standard |
 | `tools` | table | Array von Tool-Definitionen |
 | `tool_choice` | string | `"auto"`, `"none"`, `"any"` oder Tool-Name |
 | `stream` | table | Streaming-Konfiguration: `{ reply_to, topic, buffer_size }` |
 | `timeout` | number | Anfrage-Timeout in Sekunden (Standard 600) |
+
+### Provider-Thinking :id=provider-thinking
+
+`wippy/llm` 0.5.31 akzeptiert `thinking_display` in Aufruf- oder Modellroutenoptionen. Die Werte sind `summarized`, `omitted` und `updates`. Ohne Wert gilt der Provider-Standard. Unbekannte Werte werden mit einer WARN ignoriert. Die Option fordert Ausgabe an, ohne Aufwand oder Budget zu ersetzen. Sie erteilt keine Session-Anzeigeerlaubnis.
+
+| Provider/API | `summarized` | `omitted` | `updates` |
+|---|---|---|---|
+| Claude, Anthropic Messages | `thinking.display: "summarized"` | `thinking.display: "omitted"` | `thinking.display: "updates"` |
+| Bedrock Claude, Converse/ConverseStream | `additionalModelRequestFields.thinking.display: "summarized"` | `additionalModelRequestFields.thinking.display: "omitted"` | `additionalModelRequestFields.thinking.display: "updates"` |
+| OpenAI Responses | `reasoning.summary: "auto"` | `reasoning.summary` auslassen | `summarized` verwenden und eine WARN protokollieren |
+| Google Gemini | `generationConfig.thinkingConfig.includeThoughts: true` | `generationConfig.thinkingConfig.includeThoughts: false` | `summarized` verwenden und eine WARN protokollieren |
+| Generische OpenAI-kompatible Chat Completions | Mit einer WARN ignorieren | Mit einer WARN ignorieren | Mit einer WARN ignorieren |
+
+Claude und Bedrock senden display nur bei aktiviertem oder adaptivem Thinking. Claude `updates` ergänzt `anthropic-beta: thinking-display-updates-2026-08-18`. Bedrock ergänzt denselben Beta-Namen in `additionalModelRequestFields.anthropic_beta`. Beide behalten vorhandene Beta-Namen. Gemini sendet `includeThoughts` nur für Routen mit `thinking = "adaptive"`; seine Standard-Thinking-Fähigkeit bleibt `none`.
+
+Erfolgreiche Antworten enthalten immer lesbaren Text in `metadata.thinking` und seine Art in `metadata.thinking_kind`. Die Arten sind `summary` (Provider-Zusammenfassung), `text` (lesbare Begründung), `progress` (Fortschrittshinweise), `withheld` (Nachweis undurchsichtiger Begründung ohne lesbaren Text) und `none` (keine Erfassung). Ohne lesbare Ausgabe ist der Text `""`; eine leere Zeichenfolge allein belegt kein Zurückhalten.
+
+Claude und Bedrock verwenden `progress` für lesbare `updates`, sonst `summary`. Gemini-Thoughts und OpenAI-Zusammenfassungen verwenden `summary`. OpenAI-Begründungstext und kompatible einfache Begründungen verwenden `text`. Kompatible Detailzusammenfassungen verwenden `summary`; lesbarer Detailtext hat Vorrang vor einem gespiegelten einfachen Feld. Lesbare Erfassung hat Vorrang vor undurchsichtigen Blöcken. Signierte Blöcke und Replay-Metadaten bleiben unverändert.
+
+Thinking-Chunks verwenden `{type = "thinking", content = "..."}` mit optionalem `kind` (`summary`, `text` oder `progress`). LLM ergänzt keine Session-Markierungen. Leere Chunks belegen keine lesbare Erfassung. Die Google-Korrektur hält Thought-Text aus Antworten fern und behält ihn in Thinking-Metadaten bei, für Stream- und Nicht-Stream-Antworten.
 
 ### Antwortstruktur
 

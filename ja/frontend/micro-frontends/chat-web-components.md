@@ -187,6 +187,30 @@ Attention が有効になるのは `attention.enabled: true` の場合だけで�
 
 Session は利用できないツールグループを除外し、利用可能性が変わるたびに情報通知を 1 件保存します。チャットを隠しても、すでに待機中の UI 操作と期限は維持されます。開き直すと同じ操作を表示します。非表示のチャットから始まる新しいターンでは、UI 操作とキャプチャを使えません。設定の無効化や切断で影響を受けた待機中の呼び出しは、利用不可として終了します。自動添付の設定は読み取りツールを無効にしません。
 
+## Release 2 のプロバイダー思考表示
+
+Web Host 1.0.75 と Session 0.9.0 は、モデルステップごとに思考ボックスを 1 つ、ツール行と順番に表示します。npm パッケージは 0.0.75 で、新しい `@wippy-fe/thinking` を含みます。各ボックスは行のレベルと取得状態を使います。ライブテキストには `full` と Session の `thinking_stream` が必要です。プロバイダーの要約は `full` でも要約のままです。
+
+`@wippy-fe/thinking` のインポートは `<wippy-thinking>` を登録します。実行時依存はありません。呼び出し側は、許可された Session データから `level`、`availability`、`kind`、`state`、テキスト、時間を渡します。要素は HTML や Markdown として解釈せずテキストを表示します。ネットワークリクエストをせず、ブラウザーストレージに内容を保存しません。
+
+ヘッダーは折りたたんだ状態で始まります。許可されたテキストはスクロール、コピー、ダイアログ表示に対応します。表示オプションは要素自身の属性を優先し、次に同じ属性を持つ最も近い祖先を使います。Shadow Root も越えます。真偽値オプションは `true` と `false` を受け付け、未設定や不明な値は true です。
+
+| 属性 | 効果 |
+|---|---|
+| `data-thinking-permission` | 行のレベルを `none`、`summary`、`full` に下げるだけです。不明なら `none`、未設定なら行のレベルを維持します。 |
+| `data-thinking-show-loader` | ローダーを表示します。 |
+| `data-thinking-show-label` | 可視ラベルを表示します。アクセシブルな名前は残ります。 |
+| `data-thinking-show-timer` | 時間を表示します。 |
+| `data-thinking-show-preview` | 実行中で閉じているときに最後の文を表示します。 |
+| `data-thinking-auto-collapse` | 回答開始時に閉じます。閲覧者が開いた場合は閉じません。 |
+| `data-details-show-hidden-note` | 思考非表示の注記を表示します。 |
+
+`details_viewer_check` ではライブイベントは記述子だけです。ツール行や思考ボックスを開くと、認証済み閲覧者のチェックを伴う REST 履歴を読み込みます。単独利用では、`needs-check` と `load-state` を使い、呼び出し側が `wippy-thinking-load` を処理してチェック済みテキストや失敗時の再試行を提供します。要素は行の権限や取得状態を引き上げません。
+
+スタイルには `--wippy-host-thinking-*`、共通の詳細カスタムプロパティ、`.wippy-thinking` クラス、状態属性、Shadow Parts を使います。単独利用のパーツには `text` と `copy`、Host には `thinking-text` と `thinking-copy` があります。パッケージの [`npm/@wippy-fe--thinking/README.md`](https://www.npmjs.com/package/@wippy-fe/thinking) が入力、表示、スタイルの完全な API を定義します。
+
+思考はメッセージのコピー、エクスポート、編集済みメッセージ、プロンプト、Attention キャプチャから分離します。[Session の思考と閲覧者チェック](../../framework/sessions.md)を参照してください。
+
 ## ランタイムの配線
 
 Web Hostの子の内部では、これらの要素にセットアップは不要です。認証と設定は、ホストが既に注入しているプロキシのグローバル（`window.__WIPPY_APP_CONFIG__` / `window.__WIPPY_APP_API__`）から得られます。RESTとWebSocketは設定内の環境URLを使用します。チャットタグをページに置くだけで十分です。シェルがそれを登録し、内部実装が遅延読み込みされ、チャットは子の既存セッションで接続します。

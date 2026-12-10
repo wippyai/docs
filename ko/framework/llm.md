@@ -77,10 +77,31 @@ return { handler = handler }
 | `top_p` | number | 핵 샘플링 파라미터 |
 | `top_k` | number | Top-k 필터링 |
 | `thinking_effort` | number | 사고 깊이 0-100 (사고 기능이 있는 모델) |
+| `thinking_display` | string | 요청 출력: `summarized`, `omitted`, `updates`. 미설정이면 공급자 기본값 유지 |
 | `tools` | table | 도구 정의 배열 |
 | `tool_choice` | string | `"auto"`, `"none"`, `"any"`, 또는 도구 이름 |
 | `stream` | table | 스트리밍 설정: `{ reply_to, topic, buffer_size }` |
 | `timeout` | number | 요청 타임아웃(초 단위, 기본값 600) |
+
+### 공급자 사고 과정 :id=provider-thinking
+
+`wippy/llm` 0.5.31은 호출 또는 모델 경로 옵션에서 `thinking_display`를 받습니다. 값은 `summarized`, `omitted`, `updates`입니다. 미설정이면 공급자 기본값을 유지합니다. 알 수 없는 값은 WARN을 한 번 기록하고 무시합니다. 이 옵션은 출력을 요청하며 노력이나 예산 설정을 대체하지 않습니다. Session 표시 권한도 부여하지 않습니다.
+
+| 공급자/API | `summarized` | `omitted` | `updates` |
+|---|---|---|---|
+| Claude, Anthropic Messages | `thinking.display: "summarized"` | `thinking.display: "omitted"` | `thinking.display: "updates"` |
+| Bedrock Claude, Converse/ConverseStream | `additionalModelRequestFields.thinking.display: "summarized"` | `additionalModelRequestFields.thinking.display: "omitted"` | `additionalModelRequestFields.thinking.display: "updates"` |
+| OpenAI Responses | `reasoning.summary: "auto"` | `reasoning.summary` 생략 | `summarized` 사용 및 WARN 한 번 기록 |
+| Google Gemini | `generationConfig.thinkingConfig.includeThoughts: true` | `generationConfig.thinkingConfig.includeThoughts: false` | `summarized` 사용 및 WARN 한 번 기록 |
+| 일반 OpenAI 호환 Chat Completions | WARN 한 번 기록하고 무시 | WARN 한 번 기록하고 무시 | WARN 한 번 기록하고 무시 |
+
+Claude와 Bedrock은 사고 과정이 활성화되었거나 adaptive일 때만 display를 보냅니다. Claude `updates`는 `anthropic-beta: thinking-display-updates-2026-08-18`을 추가합니다. Bedrock은 같은 베타 이름을 `additionalModelRequestFields.anthropic_beta`에 추가합니다. 둘 다 기존 베타 이름을 유지합니다. Gemini는 `thinking = "adaptive"`를 선언한 경로에서만 `includeThoughts`를 보냅니다. 기본 사고 과정 기능은 `none`으로 유지합니다.
+
+성공한 응답은 항상 `metadata.thinking`의 읽을 수 있는 텍스트와 `metadata.thinking_kind`의 종류를 포함합니다. 종류는 `summary`(공급자 요약), `text`(읽을 수 있는 추론), `progress`(진행 메모), `withheld`(읽을 수 없는 추론의 근거만 있음), `none`(수집 없음)입니다. 읽을 수 있는 출력이 없으면 텍스트는 `""`입니다. 빈 문자열만으로 공급자가 숨겼다고 판단하지 않습니다.
+
+Claude와 Bedrock은 읽을 수 있는 `updates`에 `progress`, 그 외에는 `summary`를 사용합니다. Gemini 사고 과정과 OpenAI 요약은 `summary`입니다. OpenAI 추론 텍스트와 호환 일반 추론은 `text`입니다. 호환 상세 요약은 `summary`이며 읽을 수 있는 상세 텍스트가 복제된 일반 필드보다 우선합니다. 읽을 수 있는 수집 내용은 불투명한 블록보다 우선합니다. 서명된 블록과 재생 메타데이터는 그대로 유지합니다.
+
+사고 과정 청크는 `{type = "thinking", content = "..."}`과 선택적 `kind`(`summary`, `text`, `progress`)를 사용합니다. LLM은 Session 마커를 추가하지 않습니다. 빈 청크는 읽을 수 있는 수집 내용을 입증하지 않습니다. Google 수정은 사고 텍스트를 답변에서 제외하고 스트림 및 비스트림 응답의 사고 과정 메타데이터에 유지합니다.
 
 ### 응답 구조
 

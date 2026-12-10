@@ -82,11 +82,20 @@ entries:
 | `max_tokens` | number | 最大输出令牌数（默认 `512`） |
 | `temperature` | number | 采样温度（默认 `0`；范围因提供商而异） |
 | `thinking_effort` | number | 仅当 `> 0` 时转发给模型（提供商定义的刻度） |
+| `thinking_display` | string | 请求提供商输出：`summarized`、`omitted` 或 `updates` |
 | `tools` | array | 工具注册表 ID |
 | `traits` | array | 特征引用 |
 | `delegates` | array | 委托智能体引用 |
 | `memory` | array | 静态记忆项（字符串） |
 | `memory_contract` | table | 动态记忆配置 |
+
+### 提供商思考
+
+在 `wippy/agent` 0.5.18 中，在智能体注册表项的 `data` 上设置 `thinking_display`。发现和编译过程保留该值。运行器将它与 `thinking_effort` 一起传入 LLM 调用选项。`agent_options.thinking_display` 中的字符串会覆盖注册表值。未设置时继承模型路由选项。
+
+`thinking_display` 请求提供商输出的形式。它不替代 `thinking_effort`，也不授予 Session 思考展示权限。提供商控制返回内容。参见 [LLM 提供商映射](./llm.md#provider-thinking)和 [Session 展示限制与查看者检查](./sessions.md)。
+
+查看者检查策略针对资源 `session:<id>` 上的 `session.details.read`。Session 从认证请求和已存储行传入 `part`、`agent_id`、`tool_id` 和 `viewer_is_owner`。思考部分没有 `tool_id`；缺失 ID 是缺失字段（`nexists`）。拒绝或检查失败只将该部分降为 `none`。允许结果不能提高展示级别或授予会话访问权限。参见[权限检查参数](./sessions.md#viewer-check)。
 
 ## 智能体上下文
 

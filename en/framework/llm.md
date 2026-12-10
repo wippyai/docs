@@ -81,6 +81,7 @@ The first argument to `generate()` can be a string prompt, a prompt builder, or 
 | `top_p` | number | Nucleus sampling parameter |
 | `top_k` | number | Top-k filtering |
 | `thinking_effort` | number | Thinking depth 0-100 (models with thinking capability) |
+| `thinking_display` | string | Requested provider output: `summarized`, `omitted` or `updates`; unset keeps the provider default |
 | `tools` | table | Array of tool definitions |
 | `tool_choice` | string | `"auto"`, `"none"`, `"any"`, or tool name |
 | `stream` | table | Streaming config: `{ reply_to, topic, buffer_size }` |
@@ -88,6 +89,26 @@ The first argument to `generate()` can be a string prompt, a prompt builder, or 
 | `deadline_ms` | number | Total call budget in milliseconds across retries and fallback routes |
 | `retry` | table/false | Transport retries: `{ attempts, backoff_ms }`; `false` disables retries |
 | `cancel` | channel | Closing the channel cancels the in-flight provider call |
+
+### Provider thinking
+
+`wippy/llm` 0.5.31 accepts `thinking_display` in call options or model route options. Values are `summarized`, `omitted` and `updates`. Unset keeps the provider default. Unknown values are ignored with one WARN. The option requests output without replacing effort or budget settings. It does not grant Session display permission.
+
+| Provider/API | `summarized` | `omitted` | `updates` |
+|---|---|---|---|
+| Claude, Anthropic Messages | `thinking.display: "summarized"` | `thinking.display: "omitted"` | `thinking.display: "updates"` |
+| Bedrock Claude, Converse/ConverseStream | `additionalModelRequestFields.thinking.display: "summarized"` | `additionalModelRequestFields.thinking.display: "omitted"` | `additionalModelRequestFields.thinking.display: "updates"` |
+| OpenAI Responses | `reasoning.summary: "auto"` | Omit `reasoning.summary` | Use `summarized` and log one WARN |
+| Google Gemini | `generationConfig.thinkingConfig.includeThoughts: true` | `generationConfig.thinkingConfig.includeThoughts: false` | Use `summarized` and log one WARN |
+| Generic OpenAI-compatible Chat Completions | Ignore with one WARN | Ignore with one WARN | Ignore with one WARN |
+
+Claude and Bedrock send display only with enabled or adaptive thinking. Claude `updates` adds `anthropic-beta: thinking-display-updates-2026-08-18`. Bedrock adds the same beta name to `additionalModelRequestFields.anthropic_beta`. Both preserve existing beta names. Gemini sends `includeThoughts` only for routes declaring `thinking = "adaptive"`; its default thinking capability remains `none`.
+
+Successful responses always include `metadata.thinking` and `metadata.thinking_kind`. The text field holds readable output when available. The kinds are `summary` (provider summary), `text` (readable reasoning), `progress` (progress notes), `withheld` (opaque reasoning evidence without readable text) and `none` (no capture). Without readable output, text is `""`; an empty string alone does not establish withholding.
+
+Claude and Bedrock use `progress` for readable `updates` and `summary` otherwise. Gemini thoughts and OpenAI summaries use `summary`. OpenAI reasoning text and compatible plain reasoning use `text`. Compatible detail summaries use `summary`; readable detail text takes precedence over a mirrored plain field. Readable capture takes precedence over opaque blocks. Signed blocks and replay metadata stay unchanged.
+
+Thinking chunks use `{type = "thinking", content = "..."}` with optional `kind` (`summary`, `text` or `progress`). LLM adds no Session markers. Empty chunks do not establish readable capture. The Google fix keeps thought text out of answers and retains it in thinking metadata for both stream and non-stream responses.
 
 ### Timeouts and Retries
 

@@ -75,10 +75,31 @@ return { handler = handler }
 | `top_p` | number | Nucleus サンプリングパラメータ |
 | `top_k` | number | Top-k フィルタリング |
 | `thinking_effort` | number | 思考の深さ 0-100（思考機能を持つモデル） |
+| `thinking_display` | string | 要求する出力: `summarized`、`omitted`、`updates`。未設定ならプロバイダーの既定値 |
 | `tools` | table | ツール定義の配列 |
 | `tool_choice` | string | `"auto"`、`"none"`、`"any"`、またはツール名 |
 | `stream` | table | ストリーミング設定: `{ reply_to, topic, buffer_size }` |
 | `timeout` | number | リクエストタイムアウト（秒単位、デフォルト 600） |
+
+### プロバイダーの思考 :id=provider-thinking
+
+`wippy/llm` 0.5.31 は呼び出しまたはモデルルートのオプションで `thinking_display` を受け付けます。値は `summarized`、`omitted`、`updates` です。未設定ならプロバイダーの既定値を維持します。不明な値は WARN を 1 回記録して無視します。このオプションは出力を要求し、effort や budget の設定を置き換えません。Session の表示権限も付与しません。
+
+| プロバイダー/API | `summarized` | `omitted` | `updates` |
+|---|---|---|---|
+| Claude, Anthropic Messages | `thinking.display: "summarized"` | `thinking.display: "omitted"` | `thinking.display: "updates"` |
+| Bedrock Claude, Converse/ConverseStream | `additionalModelRequestFields.thinking.display: "summarized"` | `additionalModelRequestFields.thinking.display: "omitted"` | `additionalModelRequestFields.thinking.display: "updates"` |
+| OpenAI Responses | `reasoning.summary: "auto"` | `reasoning.summary` を省略 | `summarized` を使い WARN を 1 回記録 |
+| Google Gemini | `generationConfig.thinkingConfig.includeThoughts: true` | `generationConfig.thinkingConfig.includeThoughts: false` | `summarized` を使い WARN を 1 回記録 |
+| 汎用の OpenAI 互換 Chat Completions | WARN を 1 回記録して無視 | WARN を 1 回記録して無視 | WARN を 1 回記録して無視 |
+
+Claude と Bedrock は思考が有効または adaptive の場合だけ display を送ります。Claude の `updates` は `anthropic-beta: thinking-display-updates-2026-08-18` を追加します。Bedrock は同じベータ名を `additionalModelRequestFields.anthropic_beta` に追加します。既存のベータ名は維持します。Gemini は `thinking = "adaptive"` のルートだけで `includeThoughts` を送ります。既定の思考機能は `none` のままです。
+
+成功した応答には常に `metadata.thinking` の読めるテキストと `metadata.thinking_kind` の種類があります。種類は `summary`（プロバイダーの要約）、`text`（読める推論）、`progress`（進行状況）、`withheld`（読めるテキストのない不透明な推論の証拠）、`none`（取得なし）です。読める出力がなければテキストは `""` です。空文字列だけでは非開示を示しません。
+
+Claude と Bedrock は読める `updates` に `progress`、それ以外に `summary` を使います。Gemini の思考と OpenAI の要約は `summary` です。OpenAI の推論テキストと互換のプレーンな推論は `text` です。互換の詳細要約は `summary` で、読める詳細テキストは複製されたプレーンフィールドより優先されます。読める取得結果は不透明なブロックより優先されます。署名済みブロックと再生メタデータは変わりません。
+
+思考チャンクは `{type = "thinking", content = "..."}` を使い、任意の `kind`（`summary`、`text`、`progress`）を持ちます。LLM は Session マーカーを追加しません。空チャンクは読める取得結果を示しません。Google の修正は思考テキストを回答から除外し、ストリーム応答と非ストリーム応答の思考メタデータに保持します。
 
 ### レスポンス構造
 
