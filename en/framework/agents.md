@@ -276,7 +276,46 @@ return { handler = handler }
 | `meta.llm_alias` | string | Name exposed to the LLM |
 | `meta.llm_description` | string | Description exposed to the LLM |
 | `meta.exclusive` | boolean | If true, cancels concurrent tool calls |
-| `meta.approval` | string/table/boolean | Asks the user before the call runs. See [Requiring Approval for a Tool](#requiring-approval-for-a-tool) |
+| `meta.approval` | string/table/boolean | Sets native approval or the tool's own consent UI. See [Requiring Approval for a Tool](#requiring-approval-for-a-tool) |
+| `meta.display` | table | Sets detail levels and sensitive paths. |
+| `meta.private` | boolean | `true` hides the call from clients. |
+
+### Tool detail display
+
+Session 0.8.0 uses `meta.display` to limit what clients see. Set `arguments`, `result`, `error` and `timing` to `none`, `summary` or `full`. The app, agent and session limits still apply. Mark input schema properties with `writeOnly: true`. Use `meta.display.sensitive.arguments` and `meta.display.sensitive.result` for explicit JSON Pointer masks.
+
+```yaml
+meta:
+  type: tool
+  display:
+    arguments: full
+    result: full
+    error: none
+    timing: summary
+    sensitive:
+      arguments: ["/customer/email"]
+      result: ["/access_token"]
+  input_schema: |
+    {"type":"object","properties":{"api_key":{"type":"string","writeOnly":true},"customer":{"type":"object","properties":{"email":{"type":"string"}}}}}
+```
+
+The Session replaces each marked value with `[hidden: sensitive]` and keeps the key. It masks before summaries, previews, approval cards and full values. Sensitive result paths also mask structured failures. The empty pointer masks the whole value. Use `~0` for a tilde and `~1` for a slash. Invalid masks hide the affected part. There is no automatic secret-name or pattern detector.
+
+The Session does not validate arguments against the schema before dispatch. Each tool must check its own input. Display masks do not change storage or model context. See [Session detail levels and REST fields](./sessions.md).
+
+### Release 1 approval rules
+
+Use `wippy.session.traits:tool_approval` with `require: marked`, `all` or `all_strict`. With approval active, `marked` asks for marked public tools. Both `all` and `all_strict` ask for public calls and delegation. Unmarked private tools run invisibly under `marked` and `all`. `all_strict` forbids them.
+
+Tool `meta.approval` can be absent or `false` for an unmarked tool, `required` or `true` for native approval, or `tool_asks_user` for its own UI. Malformed approval values are treated as `required` and log a warning. The object form `approval: { required: true, approve_all: true }` can offer approval for this tool even when the agent sets `approve_all: "off"`.
+
+A private tool with `approval: required` cannot show a native card. The Session hides it before dispatch. A blocked call does not run. A repeated blocked call ends the turn with a generic message. Fix the tool by removing its approval requirement or making it public and limiting its detail display. Configuration diagnostics also run at node start and use a shared rate limit.
+
+Use `approval: tool_asks_user` for a public or private tool that asks for consent in its own UI. It works under every requirement mode, with no native card or Approve all grant. The tool author must implement consent. A generic tool needs a mounted approval surface on the turn's own connection. An Attention tool needs its declared UI group. The Session checks availability again at launch.
+
+Agent 0.5.17 marks private Attention `ui_action_confirm`, `ui_action_select` and `ui_action_capture_visual` with `approval: tool_asks_user`. With approval active, they need Session 0.8.0. Session 0.7.x shows a card. Attention reads, context control and highlight remain private and unmarked, so `all_strict` excludes them. An Attention read or UI action ended as unavailable returns `UI action unavailable: <reason>` as a tool error.
+
+Removing the approval trait through a tool `_control` overlay or an agent switch turns native approval off until the trait returns. Stored requirements keep the stricter order `marked < all < all_strict` and apply again when it returns. Approve all covers only eligible public calls. `approval: { required: true, approve_all: false }` always needs its own native decision while approval is active. See [Session approval settings](./sessions.md).
 
 ### Requiring Approval for a Tool
 
@@ -302,17 +341,17 @@ this tool with one decision:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `approval` | string, object or boolean | `required` marks the tool. `true` marks it too, and `false` does not. |
+| `approval` | string, object or boolean | `required` or `true` needs native approval when active. `false` is unmarked. `tool_asks_user` uses the tool's own consent UI. |
 | `approval.required` | boolean | `true` marks the tool. An absent or `false` value leaves it unmarked. |
 | `approval.approve_all` | boolean | `true` offers Approve all for this tool with at least scope `tool`, also when the agent sets `approve_all: "off"`. The scope is `session` when the agent sets `session`. A `tool` or `session` scope needs the current agent to have the trait. `false` never offers Approve all, and no grant covers the tool. |
 
-A mistake in the field never stops a turn. An unknown string, a value of the
-wrong type for `required`, or a wrong type for `approval` makes the tool ask
-for approval. A wrong type for `approve_all` removes Approve all for the tool.
+An unknown string, a value of the wrong type for `required`, or a wrong type
+for `approval` is treated as `required` and logs a warning. A private tool can
+then be blocked under the Release 1 rules. A wrong type for `approve_all` removes Approve all for the tool.
 Unknown object keys are ignored.
 
-The field does nothing unless the session is protected, which an agent with the
-`tool_approval` trait does. See
+Native approval requires enforcement to be on and the active agent to have the
+`tool_approval` trait. A stored protected-session flag alone does not enable it. See
 the [tool approval trait](#tool-approval-trait) below.
 
 ### Referencing Tools in Agents
@@ -843,20 +882,22 @@ context option is optional:
     traits:
       - id: wippy.session.traits:tool_approval
         context:
-          require: marked      # or all
+          require: marked      # or all, all_strict
           approve_all: "off"   # or batch, tool, session
           timeout_seconds: 900
           max_requests_per_turn: 10
 ```
 
-With `require: marked`, calls to marked tools need approval, and delegation
-calls never do. With `require: all`, every call needs approval. A matching grant or a
+With `require: marked`, marked public tools need approval, and delegation
+calls never do. With `require: all`, public calls and delegation need approval.
+Unmarked private tools run invisibly. `all_strict` forbids those private tools.
+`tool_asks_user` tools use their own UI in every mode. A matching grant or a
 repeat of a call that the user denied earlier in the turn settles without a
 card. Mark a tool as described in
 [Requiring Approval for a Tool](#requiring-approval-for-a-tool). See
 [Sessions](./sessions.md#tool-approval) for the options, defaults, what the
-user sees and what the model sees. This trait needs `wippy/session` 0.7.3 or
-newer.
+user sees and what the model sees. The Release 1 rules need Session 0.8.0 and,
+with approval active, Agent 0.5.17.
 
 ### Custom Traits
 

@@ -298,6 +298,10 @@
         "path": "framework/agents"
       },
       {
+        "title": "Sessões",
+        "path": "framework/sessions"
+      },
+      {
         "title": "Framework de Testes",
         "path": "framework/testing"
       },

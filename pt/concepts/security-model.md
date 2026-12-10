@@ -127,6 +127,10 @@ Ferramentas consumidas sobre MCP passam pelo mesmo caminho de chamada de funçã
 | Limites de concorrência | Limitados por worker pools do host; sem tetos nativos de CPU/memória por tenant |
 | Automodificação | Políticas de negação sobre ações de escrita no registro impedem que agentes editem suas próprias definições |
 
+## Visibilidade e aprovação de ferramentas no Release 1
+
+Session 0.8.0 filtra detalhes antes de enviá-los aos clientes. O armazenamento e o contexto do modelo mantêm os valores completos. Apenas campos marcados como sensíveis são mascarados. O modelo pode repetir valores ocultos na resposta. Ferramentas privadas nunca mostram cartões nativos. Com `require: all`, as privadas sem marca executam sem aparecer. Use `all_strict` para proibi-las. Remover o trait de aprovação desativa a aprovação nativa. Consulte [Sessions](../framework/sessions.md) e [as regras para autores](../framework/agents.md#tool-detail-display).
+
 ## Veja Também
 
 - [Referência de Segurança](system/security.md) - Políticas, escopos, atores, token stores e o bloco `security:`

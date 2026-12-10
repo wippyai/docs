@@ -150,6 +150,7 @@
       {"title": "프레임워크", "path": "framework/overview"},
       {"title": "LLM", "path": "framework/llm"},
       {"title": "에이전트", "path": "framework/agents"},
+      {"title": "세션", "path": "framework/sessions"},
       {"title": "테스트", "path": "framework/testing"},
       {"title": "Dataflow", "path": "framework/dataflow"},
       {"title": "릴레이", "path": "framework/relay"},

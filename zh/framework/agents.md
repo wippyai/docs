@@ -262,6 +262,46 @@ return { handler = handler }
 | `meta.llm_alias` | string | 暴露给 LLM 的名称 |
 | `meta.llm_description` | string | 暴露给 LLM 的描述 |
 | `meta.exclusive` | boolean | 如果为 true，取消并发工具调用 |
+| `meta.display` | table | 限制可见的工具详情。 |
+| `meta.private` | boolean | `true` 向客户端隐藏调用。 |
+| `meta.approval` | string/table/boolean | 设置工具审批类型。 |
+
+### 工具详情显示 :id=tool-detail-display
+
+Session 0.8.0 使用 `meta.display` 限制客户端可见的内容。将 `arguments`、`result`、`error` 和 `timing` 设为 `none`、`summary` 或 `full`。应用、智能体和会话的限制仍然生效。在输入模式的属性上设置 `writeOnly: true`。使用 `meta.display.sensitive.arguments` 和 `meta.display.sensitive.result` 指定显式 JSON Pointer 掩码。
+
+```yaml
+meta:
+  type: tool
+  display:
+    arguments: full
+    result: full
+    error: none
+    timing: summary
+    sensitive:
+      arguments: ["/customer/email"]
+      result: ["/access_token"]
+  input_schema: |
+    {"type":"object","properties":{"api_key":{"type":"string","writeOnly":true},"customer":{"type":"object","properties":{"email":{"type":"string"}}}}}
+```
+
+Session 将每个已标记的值替换为 `[hidden: sensitive]`，并保留键。在生成摘要、预览、审批卡片和完整值之前先遮蔽。结果中的敏感路径也会遮蔽结构化失败值。空指针遮蔽整个值。使用 `~0` 表示波浪号，`~1` 表示斜杠。无效掩码会隐藏受影响的部分。系统不会按名称或模式自动检测秘密。
+
+Session 在分派前不会根据模式验证参数。每个工具必须检查自己的输入。显示掩码不会改变存储或模型上下文。请参阅 [Session 详情级别和 REST 字段](./sessions.md)。
+
+### Release 1 审批规则
+
+在 `wippy.session.traits:tool_approval` 中使用 `require: marked`、`all` 或 `all_strict`。启用审批时，`marked` 要求为已标记的公开工具审批。`all` 和 `all_strict` 要求为公开调用和委托审批。未标记的私有工具在 `marked` 和 `all` 下不可见地运行。`all_strict` 禁止这些工具。
+
+未标记的工具省略 `meta.approval` 或将其设为 `false`。`required` 和 `true` 要求原生审批，`tool_asks_user` 使用自身 UI。格式错误的审批值按 `required` 处理，并记录警告。对象形式 `approval: { required: true, approve_all: true }` 可以提供对本工具的审批，即使智能体设置了 `approve_all: "off"`。
+
+带有 `approval: required` 的私有工具无法显示原生卡片。Session 在分派前隐藏工具。被阻止的调用不会运行。重复被阻止的调用会以通用消息结束当前轮次。请移除审批要求，或将工具公开并限制详情显示。配置诊断也会在节点启动时运行，并使用共享频率限制。
+
+对于在自身 UI 中征求同意的公开或私有工具，请使用 `approval: tool_asks_user`。它适用于所有要求模式，不使用原生卡片或 Approve all 授权。工具作者必须实现征求同意的流程。通用工具需要在本轮次自己的连接上挂载审批界面。Attention 工具需要已声明的 UI 组。Session 在启动执行时再次检查可用性。
+
+Agent 0.5.17 为私有 Attention 工具 `ui_action_confirm`、`ui_action_select` 和 `ui_action_capture_visual` 标记 `approval: tool_asks_user`。启用审批时，这些工具需要 Session 0.8.0。Session 0.7.x 会显示卡片。Attention 读取、上下文控制和高亮仍然是未标记的私有工具，因此 `all_strict` 会排除它们。以不可用状态结束的 Attention 读取或 UI 操作会返回工具错误 `UI action unavailable: <reason>`。
+
+通过工具 `_control` 覆盖或智能体切换移除审批特征后，原生审批会关闭，直到特征恢复。保存的要求保持 `marked < all < all_strict` 的更严格顺序，并在特征恢复后重新生效。Approve all 只覆盖符合条件的公开调用。启用审批时，`approval: { required: true, approve_all: false }` 始终需要单独的原生决定。请参阅 [Session 审批设置](./sessions.md)。
 
 ### 在智能体中引用工具
 

@@ -174,6 +174,14 @@ document.querySelector('wippy-session-selector')
 
 完整的主题化模型 —— 语义变量、明暗切换，以及宿主如何注入 shadow DOM CSS —— 参见[主题化：Web Components](./web-component-theming.md)。
 
+## Release 1 工具详情和 Attention
+
+请使用 Web Host 1.0.74 和 Session 0.8.0，启用审批时使用 Agent 0.5.17。公开工具行只显示允许的详情级别。完整值仍然经过遮蔽。私有调用没有行。等待中的原生审批卡片会显示已遮蔽的参数，即使常规详情已隐藏。带有 `approval: tool_asks_user` 的工具使用自身 UI，不显示原生卡片。请参阅 [Sessions](../../framework/sessions.md)。
+
+仅当 `attention.enabled: true` 时才启用 Attention。缺失配置、`{}` 和判定为真的非布尔值均按关闭处理。操作还需要 `attention.agentActions.enabled: true`，捕获还需要 `attention.visualCapture.enabled: true`。Host 1.0.72 和 1.0.73 会失去 Attention，也不会显示新的信息通知。Host 1.0.74 提供可用性声明，并执行子 relay 边界限制。
+
+Session 过滤不可用的工具组，并在每次可用性变更时保存一条信息通知。隐藏聊天后，已经等待的 UI 操作及其截止时间保持不变，重新打开时显示同一个操作。隐藏聊天发起的新轮次不提供 UI 操作或捕获。配置丢失和连接断开会将受影响的待处理调用结算为不可用。自动附件控制不会禁用读取工具。
+
 ## 运行时接线
 
 在 Web Host 的子上下文中，这些元素无需任何配置。认证和配置来自宿主已经注入的代理全局变量（`window.__WIPPY_APP_CONFIG__` / `window.__WIPPY_APP_API__`）；REST 和 WebSocket 使用配置中的 env URL。只要把聊天标签放到页面上就够了 —— 外壳注册它，内部实现懒加载，聊天使用子上下文已有的会话连接。

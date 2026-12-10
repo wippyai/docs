@@ -252,6 +252,46 @@ return { handler = handler }
 | `meta.llm_alias` | string | Name, der dem LLM angezeigt wird |
 | `meta.llm_description` | string | Beschreibung, die dem LLM angezeigt wird |
 | `meta.exclusive` | boolean | Wenn `true`, werden gleichzeitige Tool-Aufrufe abgebrochen |
+| `meta.display` | table | Begrenzt die sichtbaren Tool-Details. |
+| `meta.private` | boolean | `true` verbirgt den Aufruf vor Clients. |
+| `meta.approval` | string/table/boolean | Legt die Art der Tool-Freigabe fest. |
+
+### Anzeige von Tool-Details :id=tool-detail-display
+
+Session 0.8.0 begrenzt die Clientanzeige über `meta.display`. Setzen Sie `arguments`, `result`, `error` und `timing` auf `none`, `summary` oder `full`. Die Grenzen von App, Agent und Sitzung gelten weiterhin. Markieren Sie Eigenschaften des Eingabeschemas mit `writeOnly: true`. Verwenden Sie `meta.display.sensitive.arguments` und `meta.display.sensitive.result` für ausdrückliche JSON-Pointer-Masken.
+
+```yaml
+meta:
+  type: tool
+  display:
+    arguments: full
+    result: full
+    error: none
+    timing: summary
+    sensitive:
+      arguments: ["/customer/email"]
+      result: ["/access_token"]
+  input_schema: |
+    {"type":"object","properties":{"api_key":{"type":"string","writeOnly":true},"customer":{"type":"object","properties":{"email":{"type":"string"}}}}}
+```
+
+Die Session ersetzt jeden markierten Wert durch `[hidden: sensitive]` und behält den Schlüssel. Die Maskierung erfolgt vor Zusammenfassungen, Vorschauen, Freigabekarten und vollständigen Werten. Sensible Ergebnispfade maskieren auch strukturierte Fehler. Der leere Pointer maskiert den gesamten Wert. Verwenden Sie `~0` für eine Tilde und `~1` für einen Schrägstrich. Ungültige Masken verbergen den betroffenen Teil. Eine automatische Erkennung anhand von Geheimnisnamen oder Mustern gibt es nicht.
+
+Die Session prüft Argumente vor dem Dispatch nicht gegen das Schema. Jedes Tool muss seine Eingaben selbst prüfen. Anzeigemasken ändern weder Speicher noch Modellkontext. Siehe [Detailstufen und REST-Felder der Session](./sessions.md).
+
+### Freigaberegeln in Release 1
+
+Verwenden Sie `wippy.session.traits:tool_approval` mit `require: marked`, `all` oder `all_strict`. Bei aktiver Freigabe fragt `marked` für markierte öffentliche Tools. `all` und `all_strict` fragen für öffentliche Aufrufe und Delegationen. Unmarkierte private Tools laufen unter `marked` und `all` unsichtbar. `all_strict` verbietet sie.
+
+Bei einem unmarkierten Tool fehlt `meta.approval` oder ist `false`. `required` und `true` verlangen native Freigabe. `tool_asks_user` verwendet die eigene UI. Fehlerhafte Freigabewerte gelten als `required` und erzeugen eine Warnung. Die Objektform `approval: { required: true, approve_all: true }` kann eine Freigabe für dieses Tool anbieten, auch wenn der Agent `approve_all: "off"` setzt.
+
+Ein privates Tool mit `approval: required` kann keine native Karte zeigen. Die Session verbirgt es vor dem Dispatch. Ein blockierter Aufruf läuft nicht. Ein wiederholter blockierter Aufruf beendet den Turn mit einer allgemeinen Meldung. Entfernen Sie die Freigabeanforderung oder machen Sie das Tool öffentlich und begrenzen Sie seine Detailanzeige. Konfigurationsdiagnosen laufen auch beim Knotenstart und verwenden eine gemeinsame Ratenbegrenzung.
+
+Verwenden Sie `approval: tool_asks_user` für öffentliche oder private Tools, die in ihrer eigenen UI um Zustimmung fragen. Der Wert funktioniert in jedem Anforderungsmodus ohne native Karte und ohne Approve-all-Berechtigung. Der Tool-Autor muss die Zustimmung implementieren. Ein allgemeines Tool benötigt eine eingebundene Freigabeoberfläche auf der Verbindung des Turns. Ein Attention-Tool benötigt seine deklarierte UI-Gruppe. Die Session prüft die Verfügbarkeit beim Start erneut.
+
+Agent 0.5.17 markiert die privaten Attention-Tools `ui_action_confirm`, `ui_action_select` und `ui_action_capture_visual` mit `approval: tool_asks_user`. Bei aktiver Freigabe benötigen sie Session 0.8.0. Session 0.7.x zeigt eine Karte. Attention-Lesezugriffe, Kontextsteuerung und Hervorhebung bleiben privat und unmarkiert. `all_strict` schließt sie deshalb aus. Ein als nicht verfügbar beendeter Attention-Lesezugriff oder eine UI-Aktion liefert den Tool-Fehler `UI action unavailable: <reason>`.
+
+Entfernt ein Tool-Overlay über `_control` oder ein Agentenwechsel den Freigabe-Trait, ist die native Freigabe bis zu dessen Rückkehr aus. Gespeicherte Anforderungen behalten die strengere Reihenfolge `marked < all < all_strict` und gelten bei seiner Rückkehr erneut. Approve all deckt nur geeignete öffentliche Aufrufe ab. `approval: { required: true, approve_all: false }` benötigt bei aktiver Freigabe immer eine eigene native Entscheidung. Siehe [Session-Freigabeeinstellungen](./sessions.md).
 
 ### Tools in Agenten referenzieren
 

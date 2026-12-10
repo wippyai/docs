@@ -191,6 +191,14 @@ Dentro de un hijo del Web Host, los elementos no necesitan configuración. La au
 - [API del Proxy](./proxy-api.md) — `host.startChat` / `host.openSession` y el resto de `@wippy-fe/proxy`
 - [Proxy y Aislamiento](../web-host/proxy-isolation.md) — cómo inyecta el host scripts y configuración en los hijos
 
+## Detalles de herramientas y Attention en Release 1
+
+Use Web Host 1.0.74 con Session 0.8.0 y, con aprobación activa, Agent 0.5.17. Las filas públicas muestran solo el nivel permitido. Los valores completos siguen enmascarados. Las llamadas privadas no tienen fila. Las tarjetas nativas pendientes muestran argumentos enmascarados incluso cuando los detalles normales están ocultos. Las herramientas con `approval: tool_asks_user` usan su propia interfaz sin tarjeta nativa. Consulte [Sessions](../../framework/sessions.md).
+
+Attention solo está activo con `attention.enabled: true`. La ausencia de configuración, `{}` y los valores no booleanos evaluados como verdaderos cuentan como desactivados. Las acciones también necesitan `attention.agentActions.enabled: true`; la captura también necesita `attention.visualCapture.enabled: true`. Los Hosts 1.0.72 y 1.0.73 pierden Attention y no muestran el nuevo aviso informativo. Host 1.0.74 aporta la declaración de disponibilidad y aplica el límite del relay hijo.
+
+La Session filtra los grupos no disponibles y guarda un aviso informativo por cambio de disponibilidad. Un chat oculto conserva una acción de interfaz ya pendiente y su plazo. Al abrirlo muestra la misma acción. Los turnos nuevos desde un chat oculto no tienen acciones ni captura. Las pérdidas de configuración y las desconexiones terminan las llamadas pendientes afectadas como no disponibles. Los controles de adjuntos automáticos no desactivan las herramientas de lectura.
+
 ## UI policy in 1.0.62
 
 Web Host 1.0.62 comparte la siguiente configuración de chat con las aplicaciones hijas. `hostConfig` pertenece al contenedor Web Host y nunca se incluye en los datos de los hijos. Un diseño administrado no incluye un chat integrado de forma predeterminada. Las aplicaciones que funcionan completamente como hijos usan campos de nivel superior o sustituciones del paquete.

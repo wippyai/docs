@@ -184,6 +184,10 @@ Tools consumed over MCP run through the same function-call path and policy check
 | Concurrency limits | Bounded by host worker pools; no per-tenant CPU/memory ceilings built in |
 | Self-modification | Deny policies on registry-write actions prevent agents from editing their own definitions |
 
+## Release 1 tool visibility and approval
+
+Session 0.8.0 filters tool details before sending them to clients. Storage and model context keep full values. Only marked sensitive fields are masked, and the model can repeat hidden values in its answer. Private tools never show native cards. Under `require: all`, unmarked private tools run invisibly. Use `all_strict` to forbid them. Removing the approval trait turns native approval off. See [Sessions](../framework/sessions.md) and [tool author rules](../framework/agents.md#tool-detail-display).
+
 ## See Also
 
 - [Security reference](system/security.md) - Policies, scopes, actors, token stores, and the `security:` block
