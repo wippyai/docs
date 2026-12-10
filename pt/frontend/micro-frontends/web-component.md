@@ -124,9 +124,81 @@ utilitários Tailwind.
 - Classes arbitrárias da facade não são APIs portáveis.
 - O posicionamento de overlay precisa ser verificado no runtime real; não force uma receita genérica de posicionamento.
 
+## Partes de CSS e o bloco `css`
+
+Um componente que outras pessoas podem estilizar oferece partes de CSS. O bloco opcional `css`, dentro do bloco `wippy` do `package.json`, declara essas partes, ao lado de `props` e `events`.
+
+### Partes
+
+- Defina o atributo padrão `part` nos principais elementos internos, por exemplo `<p part="value">`.
+- Se o componente aninha outro componente, encaminhe as partes internas com `exportparts`.
+- O CSS externo alcança uma parte com `my-tag::part(value)`. Todos os navegadores atuais suportam isso.
+- O nome de uma parte é API pública. Renomear ou remover uma parte é uma breaking change para a versão do componente.
+- Nomes de classe continuam privados. Não os use como API de estilo.
+
+```html
+<article part="card">
+  <p part="value">42</p>
+  <p part="delta">+3</p>
+  <example-sparkline exportparts="line"></example-sparkline>
+</article>
+```
+
+Uma página pode então estilizar um elemento do componente:
+
+```css
+example-kpi::part(value) {
+  font-size: 2rem;
+}
+```
+
+### Declare o bloco
+
+```json
+{
+  "wippy": {
+    "type": "component",
+    "tagName": "example-kpi",
+    "props": { "type": "object", "properties": {} },
+    "events": { "type": "object", "properties": {} },
+    "css": {
+      "parts": {
+        "card": "",
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set.",
+        "line": "The line of the sparkline. Forwarded from example-sparkline."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` mapeia cada nome de parte para um propósito curto. Use uma string vazia quando o nome já diz tudo. Declare também uma parte que aparece só em alguns estados, porque uma única renderização não a mostra.
+- `properties` mapeia cada propriedade customizada que o componente lê como gancho público de estilo para o que ela muda. Descreva aqui o conteúdo desenhado em um canvas, porque nenhuma parte o alcança.
+- Os nomes seguem o padrão Custom Elements Manifest (`cssParts`, `cssProperties`), então ferramentas que o conhecem podem ler o bloco.
+- O bloco descreve a API de estilo. Ele não muda nenhum comportamento em runtime.
+- Um componente sem o bloco continua funcionando. Ele não declara nenhuma parte.
+
+Limites:
+
+| Item | Limite |
+|---|---|
+| Partes | No máximo 32 |
+| Propriedades | No máximo 32 |
+| Nome de parte | No máximo 40 caracteres, um token, sem espaço em branco |
+| Nome de propriedade | Começa com `--` |
+| Texto de propósito | Uma string |
+
+Um bloco que quebra uma regra é descartado com um aviso. O componente ainda carrega.
+
+Uma entrada do registry pode sobrescrever o bloco em `meta.css`. Veja [Web Components (view.component)](../frontend-registry/view-component.md#bloco-css). Para saber como partes e propriedades declaradas se relacionam com variáveis de tema e CSS customizado da facade, veja [Tematização: Web Components](./web-component-theming.md#estilizando-um-componente-por-fora).
+
 ## Metadados e build
 
-Documente props e eventos tanto nos metadados do pacote quanto na entrada do registry, conforme exigido pelo schema selecionado. Invoque o target Make do repositório do módulo; a receita dele usa:
+Documente props e eventos tanto nos metadados do pacote quanto na entrada do registry, conforme exigido pelo schema selecionado. O bloco opcional `css` e a sobrescrita `meta.css` seguem a mesma regra. Invoque o target Make do repositório do módulo; a receita dele usa:
 
 ```text
 npm run build -- --outDir <target> --emptyOutDir

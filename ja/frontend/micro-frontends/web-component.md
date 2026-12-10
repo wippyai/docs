@@ -119,9 +119,81 @@ export default defineConfig({
 - 任意のファサードクラスは可搬な API ではありません。
 - オーバーレイの配置は実際のランタイムで検証しなければなりません。汎用的な配置レシピを押し付けないでください。
 
+## CSS パーツと `css` ブロック
+
+他者がスタイルを当てる可能性のあるコンポーネントは、CSS パーツを提供します。`package.json` の `wippy` ブロックにある任意の `css` ブロックが、`props` や `events` と並んでパーツを宣言します。
+
+### パーツ
+
+- 主要な内側の要素に、標準の `part` 属性を設定します。例: `<p part="value">`。
+- コンポーネントが別のコンポーネントを入れ子にする場合は、内側のパーツを `exportparts` で転送します。
+- 外側の CSS は `my-tag::part(value)` でパーツに到達します。現在のすべてのブラウザーがこれをサポートします。
+- パーツ名は公開 API です。パーツの名前変更や削除は、そのコンポーネントのバージョンにとって破壊的変更です。
+- クラス名は私有のままです。スタイルの API として使わないでください。
+
+```html
+<article part="card">
+  <p part="value">42</p>
+  <p part="delta">+3</p>
+  <example-sparkline exportparts="line"></example-sparkline>
+</article>
+```
+
+これで、ページはコンポーネントの1つの要素にスタイルを当てられます。
+
+```css
+example-kpi::part(value) {
+  font-size: 2rem;
+}
+```
+
+### ブロックを宣言する
+
+```json
+{
+  "wippy": {
+    "type": "component",
+    "tagName": "example-kpi",
+    "props": { "type": "object", "properties": {} },
+    "events": { "type": "object", "properties": {} },
+    "css": {
+      "parts": {
+        "card": "",
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set.",
+        "line": "The line of the sparkline. Forwarded from example-sparkline."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` は、各パーツ名を短い目的の説明に対応づけます。名前だけで十分に分かる場合は空文字列を使います。一部の状態でのみ現れるパーツも宣言してください。1回のレンダリングでは、そのパーツが見えないためです。
+- `properties` は、コンポーネントが公開のスタイルフックとして読み取る各カスタムプロパティを、それが何を変えるかに対応づけます。canvas に描画されるコンテンツはここに記述してください。どのパーツもそこには到達できないためです。
+- 名前は Custom Elements Manifest 標準（`cssParts`、`cssProperties`）に従うため、この標準を知るツールがこのブロックを読み取れます。
+- このブロックはスタイルの API を記述します。ランタイムの動作は変えません。
+- このブロックがないコンポーネントも動作します。その場合、パーツは宣言されません。
+
+制限:
+
+| 項目 | 制限 |
+|---|---|
+| パーツ | 最大 32 個 |
+| プロパティ | 最大 32 個 |
+| パーツ名 | 最大 40 文字、1つのトークン、空白なし |
+| プロパティ名 | `--` で始まる |
+| 目的の説明 | 文字列 |
+
+ルールに違反したブロックは、警告とともに破棄されます。コンポーネントはそのままロードされます。
+
+レジストリエントリは、`meta.css` でこのブロックをオーバーライドできます。[Web コンポーネント (view.component)](../frontend-registry/view-component.md#css-ブロック) を参照してください。パーツと宣言済みプロパティが、テーマ変数やファサードのカスタム CSS とどう関係するかは、[テーマ: Webコンポーネント](./web-component-theming.md#コンポーネントを外側からスタイルする) を参照してください。
+
 ## メタデータとビルド
 
-選択したスキーマが要求するとおり、props と events をパッケージのメタデータとレジストリエントリの両方に記載してください。モジュールリポジトリの Make ターゲットを呼び出します。そのレシピは次を使用します。
+選択したスキーマが要求するとおり、props と events をパッケージのメタデータとレジストリエントリの両方に記載してください。任意の `css` ブロックとその `meta.css` オーバーライドにも、同じルールが適用されます。モジュールリポジトリの Make ターゲットを呼び出します。そのレシピは次を使用します。
 
 ```text
 npm run build -- --outDir <target> --emptyOutDir

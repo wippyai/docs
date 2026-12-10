@@ -24,6 +24,15 @@ description: "标准前端规则及确定性检查器归属的简明索引。"
 | FE-STYLE-001 | [主题编写](./theming.md) | 拒绝私有 facade 类和模块本地的 `.p-*` 主题化 |
 | FE-A11Y-001 | [可移植 UI 契约](../portable-ui-contract.md) | 拒绝无效或不可访问的自定义控件 |
 
+## 组件与注册表元数据
+
+适用于他人可能设置样式的 `view.component` 的评审项。参见 [CSS part 与 `css` 块](./web-component.md#css-part-与-css-块)。
+
+- [ ] 他人可能设置样式的组件，在其主要内部元素上公开 part 名称，并在 `wippy.css.parts` 中声明它们。
+- [ ] 组件读取的、作为公开样式钩子的每个自定义属性，都在 `wippy.css.properties` 中声明。
+
+表中的规则保持不变：语义化主题变量、`hostCssKeys`，以及不使用私有 facade 类（FE-STYLE-001）。已声明的 part 为主题提供了私有类名之外的受支持替代方案。
+
 ## 必需的检查器组
 
 - 用 PostCSS 解析 token CSS；逐字节比对生成的 token 快照。

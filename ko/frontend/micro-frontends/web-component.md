@@ -124,9 +124,81 @@ export default defineConfig({
 - 임의의 파사드 클래스는 이식 가능한 API가 아닙니다.
 - 오버레이 배치는 실제 런타임에서 검증해야 합니다. 일반적인 배치 레시피를 강요하지 마세요.
 
+## CSS 파트와 `css` 블록
+
+다른 곳에서 스타일링할 수 있는 컴포넌트는 CSS 파트를 제공합니다. `package.json`의 `wippy` 블록에 있는 선택 항목 `css` 블록이 `props`, `events`와 나란히 파트를 선언합니다.
+
+### 파트
+
+- 주요 내부 엘리먼트에 표준 `part` 어트리뷰트를 지정하세요. 예: `<p part="value">`.
+- 컴포넌트가 다른 컴포넌트를 중첩한다면 `exportparts`로 내부 파트를 전달하세요.
+- 외부 CSS는 `my-tag::part(value)`로 파트에 접근합니다. 현재의 모든 브라우저가 이를 지원합니다.
+- 파트 이름은 공개 API입니다. 파트 이름을 바꾸거나 제거하는 것은 해당 컴포넌트 버전의 breaking change입니다.
+- 클래스 이름은 비공개로 유지됩니다. 스타일링 API로 사용하지 마세요.
+
+```html
+<article part="card">
+  <p part="value">42</p>
+  <p part="delta">+3</p>
+  <example-sparkline exportparts="line"></example-sparkline>
+</article>
+```
+
+그러면 페이지에서 컴포넌트의 엘리먼트 하나를 스타일링할 수 있습니다:
+
+```css
+example-kpi::part(value) {
+  font-size: 2rem;
+}
+```
+
+### 블록 선언
+
+```json
+{
+  "wippy": {
+    "type": "component",
+    "tagName": "example-kpi",
+    "props": { "type": "object", "properties": {} },
+    "events": { "type": "object", "properties": {} },
+    "css": {
+      "parts": {
+        "card": "",
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set.",
+        "line": "The line of the sparkline. Forwarded from example-sparkline."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts`는 각 파트 이름을 짧은 용도 설명에 매핑합니다. 이름만으로 충분하면 빈 문자열을 사용하세요. 일부 상태에서만 나타나는 파트도 선언하세요. 한 번의 렌더링에서는 그 파트가 보이지 않기 때문입니다.
+- `properties`는 컴포넌트가 공개 스타일링 훅으로 읽는 각 커스텀 프로퍼티를 그것이 바꾸는 대상에 매핑합니다. 캔버스에 그려지는 콘텐츠는 어떤 파트도 접근할 수 없으므로 여기에 설명하세요.
+- 이름은 Custom Elements Manifest 표준(`cssParts`, `cssProperties`)을 따르므로, 이를 아는 도구가 이 블록을 읽을 수 있습니다.
+- 이 블록은 스타일링 API를 기술합니다. 런타임 동작은 바꾸지 않습니다.
+- 블록이 없는 컴포넌트도 정상 동작합니다. 이 경우 파트를 선언하지 않은 것입니다.
+
+제한:
+
+| 항목 | 제한 |
+|---|---|
+| 파트 | 최대 32개 |
+| 프로퍼티 | 최대 32개 |
+| 파트 이름 | 최대 40자, 토큰 하나, 공백 없음 |
+| 프로퍼티 이름 | `--`로 시작 |
+| 용도 텍스트 | 문자열 |
+
+규칙을 어긴 블록은 경고와 함께 버려집니다. 컴포넌트는 그대로 로드됩니다.
+
+레지스트리 엔트리는 `meta.css`로 이 블록을 오버라이드할 수 있습니다. [웹 컴포넌트 (view.component)](../frontend-registry/view-component.md#css-블록)를 참고하세요. 파트와 선언된 프로퍼티가 테마 변수 및 파사드 커스텀 CSS와 어떤 관계인지는 [테마: 웹 컴포넌트](./web-component-theming.md#컴포넌트를-외부에서-스타일링하기)를 참고하세요.
+
 ## 메타데이터와 빌드
 
-선택된 스키마가 요구하는 대로 props와 이벤트를 패키지 메타데이터와 레지스트리 엔트리 양쪽에 문서화하세요. 모듈 저장소의 Make 타깃을 호출하세요. 그 레시피는 다음을 사용합니다:
+선택된 스키마가 요구하는 대로 props와 이벤트를 패키지 메타데이터와 레지스트리 엔트리 양쪽에 문서화하세요. 선택 항목인 `css` 블록과 그 `meta.css` 오버라이드도 같은 규칙을 따릅니다. 모듈 저장소의 Make 타깃을 호출하세요. 그 레시피는 다음을 사용합니다:
 
 ```text
 npm run build -- --outDir <target> --emptyOutDir

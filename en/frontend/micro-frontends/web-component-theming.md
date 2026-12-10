@@ -34,6 +34,68 @@ The configured-variable bridge is independent of the frontend `customCss` opt-ou
 
 ---
 
+## Styling a component from outside
+
+Theme variables and facade custom CSS change many components at once. To change one inner element of one component, use a CSS part or a declared custom property. A component lists both in the `css` block of its `wippy` block. See [CSS parts and the `css` block](./web-component.md#css-parts-and-the-css-block).
+
+### Parts
+
+A part is an inner element that the component marks with the `part` attribute. A rule reaches it with `::part()`:
+
+```css
+example-kpi::part(value) {
+  font-weight: 700;
+  color: var(--p-text-color);
+}
+```
+
+- A rule reaches a part when it applies in the tree that holds the element. For a component placed in a page, that is page CSS or facade custom CSS.
+- A part of a nested component is reachable only when the outer component forwards it with `exportparts`.
+- `::part()` selects the part itself. A pseudo-class such as `:hover` can follow it. A child selector or a structural pseudo-class such as `:first-child` cannot.
+- Use only the parts that the component declares in `css.parts`. A part name is public API, and renaming it is a breaking change. A class name can change in any release.
+
+### Declared properties
+
+A custom property that the component declares in `css.properties` is a public styling hook. It inherits into the shadow root, so set it on the element or on any ancestor:
+
+```css
+example-kpi {
+  --example-kpi-value-size: 2.5rem;
+}
+```
+
+Use a declared property for content that no part reaches, such as a chart drawn in a canvas.
+
+### Choose the tool
+
+| Need | Use |
+|---|---|
+| Change the palette or dark mode for every component | Theme variables (`--p-*`). See [Theming reference](./theming.md) |
+| Change one value that the component offers as a hook | A declared custom property |
+| Change the shape or spacing of one inner element | `::part()` on a declared part |
+| Style an inner class name | Do not. Class names are private and can change in any release |
+
+Theme variables, `hostCssKeys`, `inlineCss` and facade custom CSS work as before. Facade custom CSS is one place to put a `::part()` rule. It should name parts, not inner class names.
+
+### Offer parts and properties
+
+Read a public hook with a fallback to a theme variable. Then the component follows the theme until someone sets the hook:
+
+```css
+.value {
+  font-size: var(--example-kpi-value-size, 1.5rem);
+  color: var(--example-kpi-value-color, var(--p-text-color));
+}
+```
+
+```html
+<p class="value" part="value">42</p>
+```
+
+Declare every part and every hook in `wippy.css`. Treat a rename or removal as a breaking change for the version of the component.
+
+---
+
 ## Receiving theme CSS
 
 JavaScript externalization follows the complete pinned Web Host `import-map.json`, including for `@wippy-fe/theme`. CSS delivery is separate: a shadow root receives rule-based theme assets only through `hostCssKeys` or bundled/inline CSS.

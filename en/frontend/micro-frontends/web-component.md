@@ -139,6 +139,78 @@ utilities.
 - Arbitrary facade classes are not portable APIs.
 - Overlay placement must be verified in the real runtime; do not force a generic placement recipe.
 
+## CSS parts and the `css` block
+
+A component that others may style offers CSS parts. The optional `css` block in the `wippy` block of `package.json` declares them, next to `props` and `events`.
+
+### Parts
+
+- Set the standard `part` attribute on the main inner elements, for example `<p part="value">`.
+- If the component nests another component, forward the inner parts with `exportparts`.
+- Outside CSS reaches a part with `my-tag::part(value)`. All current browsers support this.
+- A part name is public API. Renaming or removing a part is a breaking change for the version of the component.
+- Class names stay private. Do not use them as a styling API.
+
+```html
+<article part="card">
+  <p part="value">42</p>
+  <p part="delta">+3</p>
+  <example-sparkline exportparts="line"></example-sparkline>
+</article>
+```
+
+A page can then style one element of the component:
+
+```css
+example-kpi::part(value) {
+  font-size: 2rem;
+}
+```
+
+### Declare the block
+
+```json
+{
+  "wippy": {
+    "type": "component",
+    "tagName": "example-kpi",
+    "props": { "type": "object", "properties": {} },
+    "events": { "type": "object", "properties": {} },
+    "css": {
+      "parts": {
+        "card": "",
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set.",
+        "line": "The line of the sparkline. Forwarded from example-sparkline."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` maps each part name to a short purpose. Use an empty string when the name says it all. Declare a part that appears only in some states too, because one rendering does not show it.
+- `properties` maps each custom property that the component reads as a public styling hook to what it changes. Describe content that is drawn in a canvas here, because no part can reach it.
+- The names follow the Custom Elements Manifest standard (`cssParts`, `cssProperties`), so tools that know it can read the block.
+- The block describes the styling API. It changes no runtime behavior.
+- A component without the block still works. It declares no parts.
+
+Limits:
+
+| Item | Limit |
+|---|---|
+| Parts | At most 32 |
+| Properties | At most 32 |
+| Part name | At most 40 characters, one token, no whitespace |
+| Property name | Starts with `--` |
+| Purpose text | A string |
+
+A block that breaks a rule is dropped with a warning. The component still loads.
+
+A registry entry may override the block in `meta.css`. See [Web Components (view.component)](../frontend-registry/view-component.md#css-block). For how parts and declared properties relate to theme variables and facade custom CSS, see [Theming: Web Components](./web-component-theming.md#styling-a-component-from-outside).
+
 ## Web component readiness
 
 "Ready" has four separate meanings for a web component. Each one has its own signal, and no signal stands in for another.
@@ -298,7 +370,8 @@ The starter's `vite.config.mjs` shows the complete configuration, including the 
 
 Document props and events in package metadata. A registry entry may repeat them
 as deployment-specific `meta.props` and `meta.events` overrides; when present,
-those overrides take precedence over the bundled metadata. Invoke the module
+those overrides take precedence over the bundled metadata. The optional `css`
+block and its `meta.css` override follow the same rule. Invoke the module
 repository's Make target; its recipe uses:
 
 ```text

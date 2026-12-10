@@ -13,7 +13,7 @@ description: "view.component 条目描述一个可复用的自定义元素（web
 
 这些字段由前端开发者在 `package.json` 的 `wippy` 块中编写。vite 插件在构建时把它们烘焙进 `wippy-meta.json`，`wippy/views` 从那里读取它们作为默认值。
 
-> **本节所有字段都可以由运维人员在 `_index.yaml` 中覆盖。YAML 始终优先。**
+> **本节所有字段都可以由运维人员在 `_index.yaml` 中覆盖。YAML 始终优先。** `css` 可以通过 `meta.css` 覆盖。
 
 | 字段 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -21,6 +21,7 @@ description: "view.component 条目描述一个可复用的自定义元素（web
 | `tagName` | string | — | 自定义元素名称；按 HTML 规范必须包含连字符 |
 | `props` | object | — | 描述组件所接受属性的 JSON Schema |
 | `events` | object | — | 描述组件所发出的自定义 DOM 事件的 JSON Schema |
+| `css` | object | — | 可选。组件向外部样式提供的 CSS part 和自定义属性。参见 [CSS 块](#css-块) |
 
 ### `package.json` 中的 `wippy.type`
 
@@ -95,6 +96,54 @@ Web 组件包在其 `wippy` 块内设置 `"type": "widget"` 或 `"type": "compon
 ```
 
 Web Host 的聊天消息清洗器会把 `wippy-meta.json` 中 `props.properties` 里的组件属性加入允许列表。事件 schema 为工具和消费方记录所发出的自定义事件；它们不用于让 DOM 事件监听器属性通过被清洗的聊天内容。
+
+### CSS 块
+
+可选的 `wippy.css` 键声明组件的 CSS API：外部 CSS 可以用 `::part()` 访问的 part，以及组件读取的、作为公开样式钩子的自定义属性。
+
+```json
+{
+  "wippy": {
+    "css": {
+      "parts": {
+        "value": "",
+        "delta": "The signed change. It shows only when a previous value is set."
+      },
+      "properties": {
+        "--example-kpi-value-size": "Font size of the value."
+      }
+    }
+  }
+}
+```
+
+- `parts` 把每个 part 名称映射到一句简短的用途。名称已经说明一切时，用途为空字符串。
+- `properties` 把每个自定义属性映射到它所改变的内容。
+- 限制：最多 32 个 part，最多 32 个属性，part 名称最多 40 个字符。
+- 违反规则的块会被丢弃并给出警告。组件仍然会加载。
+- 该块不改变任何运行时行为。没有它的组件仍然可以工作。
+
+关于如何在组件中公开 part，参见 [CSS part 与 `css` 块](../micro-frontends/web-component.md#css-part-与-css-块)。
+
+#### 注册表覆盖
+
+注册表条目可以带有 `meta.css`。与 `props` 和 `events` 一样，注册表逐字段优先。`meta.css` 中的 `parts` 或 `properties` 字段会替换打包块中的同名字段。`meta.css` 省略的字段沿用打包的值。
+
+包含多个标签的包只有一个 `wippy` 块，它描述一个标签。请在其他每个标签的注册表条目中为其提供自己的 `meta.css`。
+
+```yaml
+- name: example-kpi
+  kind: registry.entry
+  meta:
+    type: view.component
+    name: example-kpi
+    tag_name: example-kpi
+    css:
+      parts:
+        value: "The main value."
+```
+
+声明了有效的块时，Web Host 提供的组件描述符带有 `css`。否则它没有 `css` 字段。
 
 ## 运维配置（_index.yaml）
 
