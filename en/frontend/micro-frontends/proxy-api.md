@@ -101,7 +101,7 @@ const token = config.auth.token
 
 ```typescript
 interface ChildAppConfig {
-  $schema: 'wippy-context-2.2'
+  $schema: 'wippy-context-2.3'
   auth: {
     token: string
     expiresAt: string
