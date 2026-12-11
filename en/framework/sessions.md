@@ -437,7 +437,8 @@ Each history read writes one structured INFO record with logger `session.details
   apply to it. Give Keeper access only to people who may see full tool data.
 - Dataflow workflows, including the workflow view of a delegated call, do not
   apply the private tool rule, the display levels or the masks. In chat, a
-  delegation row keeps the agent change display.
+  delegation row keeps the agent change display. A delegation that has an
+  approval record shows as an approval row instead.
 - A tool cannot mark fields that an approval reviewer must always see. A
   sensitive field stays masked on the approval card too, and the preview limits
   can cut a long value. Keep consent information short and outside the
