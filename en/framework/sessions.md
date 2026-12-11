@@ -428,6 +428,23 @@ Live events carry descriptors only, even at `full` and `available`. `summary` an
 
 Each history read writes one structured INFO record with logger `session.details.audit` and message `history read`. It holds exactly `reader_id`, `session_id`, `details_revision`, `rows` and `at` (UTC RFC 3339). `rows` counts returned rows after private-row filtering, including zero. The record contains no content or part names and does not say which box the reader opened. A logging failure does not fail the read. With the check off, Session writes no record. A projected latest row alone is not a history-read audit.
 
+### Known limits of tool call details
+
+- Only trusted app code can change `config.call_details`. There is no owner
+  command for it.
+- The Keeper session debugger reads stored rows directly. It shows private calls
+  and unmasked values, and the display levels and masks of this section do not
+  apply to it. Give Keeper access only to people who may see full tool data.
+- Dataflow workflows, including the workflow view of a delegated call, do not
+  apply the private tool rule, the display levels or the masks. In chat, a
+  delegation row keeps the agent change display.
+- A tool cannot mark fields that an approval reviewer must always see. A
+  sensitive field stays masked on the approval card too, and the preview limits
+  can cut a long value. Keep consent information short and outside the
+  sensitive paths.
+- There is no "needs sign-in" tool state. A tool that needs the user to sign in
+  to an account returns an error, and its row shows Failed.
+
 ### Upgrade and rollback
 
 For Release 2, use Session 0.9.0, Web Host 1.0.75 (npm packages 0.0.75), `wippy/llm` 0.5.31 and `wippy/agent` 0.5.18. Deploy the Host that loads checked details before enabling `details_viewer_check`. Web Host 1.0.74 and older show permitted live tool content as unavailable until a history read when the check is on. A Host with an older Session keeps provider thinking off when `session_show_thinking` is missing.

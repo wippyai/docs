@@ -21,7 +21,7 @@ With iframe delivery, the host injects CSS through the proxy pipeline and puts
 custom variables and CSS in document-level adopted stylesheets. With Web
 Fragment delivery, the framework gateway supplies the platform CSS and the
 fragment adapter puts custom variables and CSS in the reflected head as
-ordinary `<style>` elements. The current runtime schema is `wippy-context-2.2`:
+ordinary `<style>` elements. The current runtime schema is `wippy-context-2.3`:
 facade theming is represented as `theming.global`, `theming.host`, and
 `theming.children`; either page engine receives its effective child-facing
 theme as `config.theming.global`.
