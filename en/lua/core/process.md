@@ -29,7 +29,7 @@ if err then return nil, err end
 
 ## Sending Messages
 
-Send one or more payload values to a process by PID or registered name:
+Send a topic with zero or more payload values to a PID or registered name. Check the send result before recording success. Use an application reply to confirm completion.
 
 ```lua
 local ok, err = process.send(destination, topic, ...)
@@ -117,8 +117,8 @@ local ok, err = process.set_options({trap_links = true})
 Use the inbox and event channels to receive messages and lifecycle events:
 
 ```lua
-local inbox = process.inbox()    -- Message objects from @inbox topic
-local events = process.events()  -- Lifecycle events from @events topic
+local inbox = process.inbox()    -- Unmatched application messages
+local events = process.events()  -- Runtime lifecycle events
 ```
 
 ### Event Types
@@ -145,32 +145,47 @@ local events = process.events()  -- Lifecycle events from @events topic
 
 ## Topic Subscription
 
-Subscribe to a custom message topic:
-
-```lua
-local ch, err = process.listen(topic, options)
-if err then return nil, err end
-
-local ok, err = process.unlisten(ch)
-if err then return nil, err end
-```
+An exact topic subscription receives matching application messages. The inbox receives unmatched application messages. A message goes to one of these routes. Register listeners before signaling readiness.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `topic` | string | Topic name (cannot start with `@`) |
-| `options.message` | boolean | If true, receive Message objects; if false, raw payloads |
+| `topic` | string | Nonempty application topic. The `@` prefix is reserved. |
+| `options.message` | boolean | Defaults to false for decoded values. Set true for Message objects. |
+| `options.type` | type value | Optional receiver type. Inputs that fail decoding or validation are filtered out. |
+
+Repeating a compatible subscription in a process returns the same channel. Readers compete for messages. A different message mode or incompatible type returns an error and preserves the original subscription.
+
+Call `process.unlisten(ch)` with the returned channel. It closes the channel for all its readers. They can still drain values already in its buffer. Unsubscribing again returns false and an error.
 
 ## Message Objects
 
-The inbox and listeners configured with `{message = true}` return message objects:
+The inbox and listeners configured with `{message = true}` return Message objects. Check the receive status before accessing one. Use `msg:topic()` for the original topic and `msg:from()` for the sender PID. An unknown sender produces an empty string.
+
+| Arguments after the topic | `msg:data()` | `msg:payload()` |
+|---|---|---|
+| None | `nil` | `nil` |
+| One Lua `nil` in local delivery | `nil` | One wrapper |
+| One boolean `false` | `false` | One wrapper |
+| One list | The decoded list | One wrapper |
+| Several values | Indexed table of decoded values | Ordered table of wrappers |
+
+This one-shot listener expects a single boolean. It preserves an explicit `false` and checks for a decoding error before using the value.
 
 ```lua
-local msg = inbox:receive()
-
-msg:topic()            -- string: topic name
-msg:from()             -- string: sender PID (empty string when unknown)
-msg:payload()          -- Payload: wrapper (call :data() to extract); nil when empty, table of wrappers for several values
-msg:payload():data()   -- any: actual payload value
+local ch, err = process.listen("switch", {message = true})
+if err then return nil, err end
+local msg, open = ch:receive()
+local removed, remove_err = process.unlisten(ch)
+if not removed then return nil, remove_err end
+if not open then return nil, "switch channel closed" end
+local body = msg:payload()
+if body == nil or type(body) == "table" then
+    return nil, "expected one payload"
+end
+local enabled, decode_err = body:data()
+if decode_err then return nil, decode_err end
+if type(enabled) ~= "boolean" then return nil, "expected boolean" end
+return {enabled = enabled, sender = msg:from()}
 ```
 
 ## Synchronous Call
@@ -201,7 +216,7 @@ process.upgrade(nil, preserved_state)
 
 `process.upgrade` is a terminal control transfer: it clears the current execution and starts the requested definition with the same PID. Code after the call does not run in the old execution.
 
-Unread messages from the inbox and listeners, and unread lifecycle events, survive in admission order. Consumed messages are not replayed. The replacement recreates its listeners and receives the original envelopes through its own handlers. Explicit `unlisten()` discards that listener's buffered messages.
+Unread messages from the inbox and listeners, and unread lifecycle events, survive in admission order. Consumed messages are not replayed. The replacement recreates its listeners and receives the original envelopes through its own handlers. Explicit `process.unlisten(ch)` excludes that listener's buffered messages from upgrade replay. Drain them from the old handle before upgrading if they are still needed.
 
 Process-owned context values survive, but coroutine state, application-created channels, timers, sockets, and their queued results belong to the old execution and must be recreated. A failed upgrade terminates the process; this handoff does not persist messages across process exit.
 
