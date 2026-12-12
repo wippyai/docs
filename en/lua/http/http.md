@@ -94,7 +94,7 @@ end
 
 ### `query`
 
-Return one query parameter:
+Return the first decoded value for a key. An absent key yields `nil, nil`. Both `?page` and `?page=` yield an empty string with no error.
 
 ```lua
 -- GET /search?q=hello&page=2&limit=10
@@ -104,12 +104,18 @@ if query_err then return nil, query_err end
 -- With defaults
 local page_text, page_err = req:query("page")
 if page_err then return nil, page_err end
-local page = tonumber(page_text) or 1
+local page = 1
+if page_text ~= nil then
+    if not page_text:match("^[1-9]%d*$") or #page_text > 4 then
+        return nil, errors.new({kind = errors.INVALID, message = "Expected a page from 1 to 9999"})
+    end
+    page = tonumber(page_text)
+end
 ```
 
 ### `query_params`
 
-Return all query parameters. Multiple values for one key are joined with commas.
+Return all query parameters. Multiple values for one key are joined with commas. Both `tag=a&tag=b` and `tag=a%2Cb` produce `"a,b"` in this table. Use a structured input when individual values can contain commas and their boundaries matter.
 
 ```lua
 -- GET /search?tags=lua&tags=go&active=true
@@ -193,7 +199,7 @@ if host_err then return nil, host_err end
 
 ### `param`
 
-Return one route parameter from a path pattern such as `/users/:id`:
+Return a named capture as a string. A missing key in a matched route yields `nil, nil`. If the request lacks route metadata, `param()` and `params()` return an error. Query fields are separate.
 
 ```lua
 -- Route: /users/:id/posts/:post_id
@@ -298,12 +304,17 @@ end
 
 ### `is_content_type`
 
-Check whether the request has the specified content type.
+Check a case-sensitive prefix of the Content-Type header. For example,
+`req:is_content_type("application/json")` also matches `application/json-seq`.
+For a handler that needs the exact base media type, compare the name before
+the first semicolon. Validate any required parameters separately.
 
 ```lua
-local is_json, type_check_err = req:is_content_type("application/json")
+local raw_type, type_check_err = req:content_type()
 if type_check_err then return nil, type_check_err end
-if not is_json then
+local base = (raw_type or ""):match("^[^;]*")
+local media_type = base:match("^%s*(.-)%s*$")
+if media_type:lower() ~= http.CONTENT.JSON then
     local type_err = res:set_content_type(http.CONTENT.JSON)
     if type_err then return nil, type_err end
     local status_err = res:set_status(415)
@@ -455,7 +466,10 @@ if close_err then return nil, close_err end
 
 Set the response status code.
 
-`set_status()` writes the status and commits the response headers immediately. Call `set_header()`, `set_content_type()`, or `set_transfer()` first; later header changes return `errors.INVALID`.
+`set_status()` selects the status and marks the response handled. You can still
+set headers before the first write or flush. For a status-only response, the
+handler commits the selected status on return. Changes to status and headers
+after output starts return `errors.INVALID` on the same response object.
 
 ```lua
 local status_err = res:set_status(http.STATUS.CREATED)
@@ -519,7 +533,7 @@ end
 
 ### `write_json`
 
-Encode a value as JSON and write it to the response:
+Encode a value as JSON and write it to the response. Choose one of these outcomes per request.
 
 ```lua
 -- Success response
@@ -529,7 +543,9 @@ local write_err = res:write_json({
     page = page
 })
 if write_err then return nil, write_err end
+```
 
+```lua
 -- Error response
 local type_err = res:set_content_type(http.CONTENT.JSON)
 if type_err then return nil, type_err end
@@ -545,7 +561,7 @@ local error_write_err = res:write_json({
 if error_write_err then return nil, error_write_err end
 ```
 
-`write()`, `write_json()`, `flush()`, and `write_event()` also commit headers. `write_json()` sets `Content-Type: application/json` only when headers have not already been committed.
+`write()`, `write_json()`, `flush()`, and `write_event()` commit headers. `write_json()` sets `Content-Type: application/json` only when headers have not already been committed.
 
 ### `flush`
 
