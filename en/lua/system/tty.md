@@ -344,11 +344,12 @@ Return the local viewer handle for `tty.attach`. The creating process retains cr
 Read the current dimensions, rows, cursor, and revision. With `after_revision`, return `nil` when the revision is unchanged.
 
 ```lua
+-- revision is the integer from the last applied frame.
 local frame, err = view:snapshot(revision)
 if err then return nil, err end
 if frame then
-    revision = frame.revision
     canvas:put_rows(2, 2, frame.rows, inner_width)
+    revision = frame.revision
 end
 ```
 
@@ -363,7 +364,7 @@ end
 | `cursor` | table | `{x, y, visible}` in one-based coordinates, absent until the producer publishes explicit cursor state |
 | `images` | table[] | Retained image placement metadata |
 | `layers` | string[] | Ordered presentation layers |
-| `images_omitted` | boolean | Image resources exist but are not retained by this plain snapshot |
+| `images_omitted` | boolean | Image metadata was omitted, for example when remote peers lack shared graphics support. Even a false value does not pin image bytes. |
 
 A page resolves terminal-default cells and omitted rows to explicit colors. The
 creator can change it with `viewport:set_page(page)`; passing `nil` restores the
@@ -419,6 +420,8 @@ local observer = assert(tty.attach(observation))
 local controller = assert(tty.attach(control))
 ```
 
+Request at least one right. The creator needs `tty.mount` and permission for each requested action (`tty.observe`, `tty.input`, `tty.resize`) on the viewport handle. An input-only mount cannot take a snapshot. A resize-only mount can call `resize` directly.
+
 A mount is bound to the recipient's full PID and can be redeemed only once.
 Mounted viewers cannot create producer grants or delegate further mounts.
 Remote mounts use a renewable lease; reconnecting requires a fresh mount and
@@ -431,10 +434,20 @@ its mounts.
 Atomically pin a viewport revision and its retained image resources:
 
 ```lua
-local capture = assert(view:capture())
+local capture, err = view:capture()
+if err then return nil, err end
 local snapshot = capture:snapshot()
-local image = assert(capture:image(snapshot.images[1].image_id))
-assert(capture:close())
+local first = snapshot.images[1]
+if not first then
+    capture:close()
+    return nil, "no image in this frame"
+end
+local image, image_err = capture:image(first.image_id)
+capture:close()
+if image_err then return nil, image_err end
+local data, read_err = image:read()
+image:close()
+return data, read_err
 ```
 
 A plain `snapshot()` does not retain image bytes. A capture does until closed;
