@@ -57,7 +57,7 @@ if err then
 end
 local meeting = time.date(2024, time.JANUARY, 15, 14, 0, 0, 0, ny)
 
--- Defaults to local timezone if not specified
+-- Defaults to UTC when the location is omitted
 local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 ```
 
@@ -70,7 +70,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 | `minute` | number | Minute (0-59) |
 | `second` | number | Second (0-59) |
 | `nanosecond` | number | Nanosecond (0-999999999) |
-| `location` | Location | Timezone (optional, defaults to local) |
+| `location` | Location | Time zone (optional, defaults to UTC) |
 
 **Returns:** `Time`
 
@@ -110,10 +110,11 @@ end
 -- Parse custom format
 local t, err = time.parse("2006-01-02", "2024-12-29")
 local t, err = time.parse("15:04:05", "14:30:00")
-local t, err = time.parse("2006-01-02 15:04:05 MST", "2024-12-29 14:30:00 EST")
+local t, err = time.parse("2006-01-02 15:04:05 -0700", "2024-12-29 14:30:00 -0500")
 
 -- Parse in specific timezone
-local ny, _ = time.load_location("America/New_York")
+local ny, err = time.load_location("America/New_York")
+if err then return nil, err end
 local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 ```
 
@@ -121,7 +122,7 @@ local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 |-----------|------|-------------|
 | `layout` | string | Go time format layout |
 | `value` | string | String to parse |
-| `location` | Location | Default time zone (optional) |
+| `location` | Location | Time zone for values without a zone (optional, defaults to UTC) |
 
 **Returns:** `Time, error`
 
@@ -133,16 +134,16 @@ local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 local t = time.now()
 
 -- Add duration (accepts number, string, or Duration)
-local tomorrow = t:add("24h")
+local later_24h = t:add("24h")
 local later = t:add(5 * time.MINUTE)
 local d, _ = time.parse_duration("1h30m")
 local future = t:add(d)
 
 -- Subtract time to get duration
-local diff = tomorrow:sub(t)  -- returns Duration
+local diff = later_24h:sub(t)  -- returns Duration
 print(diff:hours())           -- 24
 
--- Add calendar units (handles month boundaries correctly)
+-- Add calendar units in the current location
 local next_month = t:add_date(0, 1, 0)   -- add 1 month
 local next_year = t:add_date(1, 0, 0)    -- add 1 year
 local last_week = t:add_date(0, 0, -7)   -- subtract 7 days
@@ -153,6 +154,18 @@ local last_week = t:add_date(0, 0, -7)   -- subtract 7 days
 | `add(duration)` | number/string/Duration | Time | Add duration |
 | `sub(time)` | Time | Duration | Difference between times |
 | `add_date(years, months, days)` | numbers | Time | Add calendar units |
+
+A calendar day can be shorter or longer than 24 hours. In New York, the clock moves forward on March 10, 2024.
+
+```lua
+local ny, err = time.load_location("America/New_York")
+if err then return nil, err end
+local start = time.date(2024, 3, 9, 12, 0, 0, 0, ny)
+local next_noon = start:add_date(0, 0, 1)
+assert(next_noon:hour() == 12)
+assert(next_noon:sub(start):hours() == 23)
+assert(start:add("24h"):hour() == 13)
+```
 
 ### Comparison
 
@@ -222,11 +235,15 @@ t:is_zero()     -- true if zero value
 
 ### Time-Zone Conversion
 
+A conversion changes the calendar representation while preserving the instant. Use an explicit location for a user's local time. The compatibility names `time.localtz`, `time.load_location("Local")` and `t:in_local()` all refer to UTC regardless of the host time zone.
+
 ```lua
+local ny, err = time.load_location("America/New_York")
+if err then return nil, err end
 local t = time.now()
 
 t:utc()                    -- convert to UTC
-t:in_local()               -- convert to local timezone
+t:in_local()               -- convert to UTC (compatibility alias)
 t:in_location(ny)          -- convert to specific timezone
 t:location()               -- get current Location
 t:location():string()      -- get timezone name
@@ -235,7 +252,7 @@ t:location():string()      -- get timezone name
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
 | `utc()` | - | Time | Convert to UTC |
-| `in_local()` | - | Time | Convert to the local time zone |
+| `in_local()` | - | Time | Convert to UTC (compatibility alias) |
 | `in_location(loc)` | Location | Time | Convert to a specified time zone |
 | `location()` | - | Location | Return the current time zone |
 
@@ -346,7 +363,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0, ist)
 
 ```lua
 time.utc      -- UTC timezone
-time.localtz  -- Local system timezone
+time.localtz  -- UTC (compatibility alias)
 ```
 
 ## Scheduling
