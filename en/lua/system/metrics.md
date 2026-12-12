@@ -16,7 +16,9 @@ Every function returns `true, nil` after passing the observation to the active c
 
 Labels are optional. Only entries with both a string key and a string value are recorded; other entries are silently ignored. A non-table labels argument is treated as if no labels were supplied.
 
-Metric names are forwarded without local validation.
+Metric names are forwarded without local validation. Keep one metric type, unit and set of label keys per name. Use bounded values such as `stage = "parse"` rather than individual request IDs. A numeric label like `status = 200` is dropped. Use an explicit string such as `status = "200"` if that dimension is part of the metric.
+
+The standard collector exports asynchronously. It can drop observations when its queue is full or closed. Exporter errors do not reach the Lua caller. Use an independent check at the exporter when delivery matters.
 
 ## Loading
 
@@ -61,13 +63,13 @@ return recorded
 
 **Returns:** `boolean, error`
 
-The runtime forwards the value unchanged and does not require it to be positive.
+The Lua binding forwards the numeric delta. For a cumulative counter use finite, nonnegative increments. The Prometheus exporter rejects negative and nonfinite counter deltas. For a quantity that can decrease, use a gauge.
 
 ## Gauges
 
 ### `metrics.gauge_set`
 
-Set a gauge to the current value.
+Set a gauge to the current value. Setting 12 twice leaves the value at 12. Use the same label values when incrementing or decrementing that series.
 
 ```lua
 local recorded, err = metrics.gauge_set("queue_depth", 42, {queue = "emails"})
@@ -121,7 +123,7 @@ return recorded
 
 ### `metrics.histogram`
 
-Record a histogram observation.
+Record a single sample in the unit named by the metric. For example, record 123 milliseconds as 0.123 seconds for `duration_seconds`. Percentiles are computed downstream.
 
 ```lua
 local recorded, err = metrics.histogram("duration_seconds", 0.123, {method = "GET"})
