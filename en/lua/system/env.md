@@ -25,14 +25,9 @@ local env = require("env")
 Retrieve an environment variable.
 
 ```lua
--- Get database connection string
-local db_url = env.get("DATABASE_URL")
-if not db_url then
-    return nil, errors.new({ kind = errors.INVALID, message = "DATABASE_URL not configured" })
-end
-
-local port, port_err = get_or("PORT", "8080")
-if port_err then return nil, port_err end
+local page_size, err = env.get("PAGE_SIZE")
+if err then return nil, err end
+return page_size
 ```
 
 | Parameter | Type | Description |
@@ -41,11 +36,13 @@ if port_err then return nil, port_err end
 
 **Returns:** `string, error`
 
-The function returns `nil, error` when the variable does not exist.
+The result is a string. For a registered variable, the standard environment registry treats a missing or empty stored value as unset. It returns the variable's nonempty default when configured. Without a usable default, the lookup returns `nil, error`. A missing variable definition also returns `nil, error`.
+
+For example, a variable with default `"25"` returns that string when its storage has no value. A stored `"0"` is present. Validate the text before using it as a number.
 
 ## `set`
 
-Set an environment variable.
+Update a registered variable. The caller needs permission, the variable must allow changes and its storage must support writes. A successful write returns `true, nil`.
 
 ```lua
 -- Set runtime configuration
@@ -63,30 +60,20 @@ return updated
 
 ## `get_all`
 
-Retrieve all environment variables accessible to the caller.
+Read a filtered inventory of stored values.
 
 ```lua
-local logger = require("logger")
-
-local vars, vars_err = env.get_all()
-if vars_err then return nil, vars_err end
-
--- Log names only. Values such as connection URLs may contain credentials even
--- when their keys do not include words like SECRET or KEY.
-local accessible_keys = {}
-for key in pairs(vars) do table.insert(accessible_keys, key) end
-logger:debug("accessible environment variables", {keys = accessible_keys})
-
--- Check required variables
-local required = {"DATABASE_URL", "REDIS_URL", "API_KEY"}
-for _, key in ipairs(required) do
-    if not vars[key] then
-        return nil, errors.new({ kind = errors.INVALID, message = "Missing required env var: " .. key })
-    end
-end
+local vars, err = env.get_all()
+if err then return nil, err end
+local has_stored_page_size = vars["PAGE_SIZE"] ~= nil
+return has_stored_page_size
 ```
 
 **Returns:** `table, error`
+
+The standard registry merges storage listings and skips storages whose listing fails. The binding filters the resulting map by read permission. A successful inventory can be incomplete. Avoid logging configuration values.
+
+Use `env.get("PAGE_SIZE")` to check the effective setting. A variable default of `"25"` can make that call succeed even when the inventory has no `PAGE_SIZE` key. The inventory also cannot establish which value a particular variable uses when several storages contain the same key.
 
 ## Permissions
 
@@ -107,7 +94,9 @@ Security policy evaluation applies to environment access.
 local security = require("security")
 
 if security.can("env.get", "DATABASE_URL") then
-    local url = env.get("DATABASE_URL")
+    local url, err = env.get("DATABASE_URL")
+    if err then return nil, err end
+    -- Use the value only after checking the read result.
 end
 ```
 
@@ -119,7 +108,8 @@ See [Security Model](system/security.md) for policy configuration.
 |-----------|------|-----------|
 | Empty key | `errors.INVALID` | no |
 | Variable not found | `errors.NOT_FOUND` | no |
-| Permission denied | `errors.PERMISSION_DENIED` | no |
+| Permission denied or read-only write | `errors.PERMISSION_DENIED` | no |
+| Missing runtime context or environment registry | `errors.INTERNAL` | no |
 
 See [Error Handling](lua/core/errors.md) for working with errors.
 

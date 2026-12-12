@@ -20,10 +20,9 @@ Variables can be referenced by:
 - **Public name** - The `variable` field value
 - **Entry ID** - Full `namespace:name` reference
 
-Omit the `variable` field when a variable should be accessible only by entry ID.
-The first variable to claim a public name keeps that shortcut. A later variable
-with the same public name is still registered and remains accessible by entry ID,
-but does not replace the existing shortcut.
+Omit `variable` to avoid publishing a separate public name. Use the full entry ID to reference the variable unambiguously. For unqualified keys the runtime checks public names first and can resolve a local entry ID using the calling frame's namespace.
+
+Keep public names unique. The first declaration keeps the shortcut. A duplicate remains accessible by ID, but removing the owner does not automatically transfer the shortcut.
 
 ## Entry Kinds
 
@@ -51,7 +50,7 @@ Volatile in-memory storage.
 
 Persistent storage using a simple `KEY=VALUE` format. Blank lines and lines that
 start with `#` are ignored; text after `#` on a value line is treated as a comment.
-Quoted values and escape sequences are not parsed specially.
+Quoted values and escape sequences are not parsed specially. The first `=` separates the key and value. Use one line per key. For duplicate keys the first occurrence wins, including an empty value.
 
 ```yaml
 - name: app_config
@@ -101,7 +100,7 @@ Always read-only. Set operations return `PERMISSION_DENIED`.
 
 ### Router Storage
 
-A router chains several storages. On a cache miss, reads search them in order until a value is found; a successful value is cached by the router, so direct changes in a backing storage are not visible through that router afterward. An error other than `NOT_FOUND` stops the fallback search. Writes target only the first storage.
+A router chains several storages. On a cache miss, reads search them in order until a value is found; a successful value is cached by the router, so direct changes in a backing storage are not visible through that router afterward. An error other than `NOT_FOUND` stops the fallback search. Writes target only the first storage. A successful write updates the cache. An empty string returned by a storage ends the router search. The variable layer then treats that string as unset and applies its own default if configured.
 
 ```yaml
 - name: config
@@ -118,7 +117,7 @@ A router chains several storages. On a cache miss, reads search them in order un
 
 ## Variables
 
-Variables map public names or entry IDs to values in a storage backend.
+Variables map public names or entry IDs to values in a storage backend. A missing or empty stored value uses the nonempty variable default, if present. Other storage errors propagate.
 
 ```yaml
 - name: DATABASE_URL
@@ -181,7 +180,9 @@ Registered variables are pulled into entry configuration with `${env:NAME}` plac
 
 A field whose entire value is a single placeholder takes the type of its inline default. For example, `${env:PORT|8080}` produces an integer and coerces a stored value to an integer, while `${env:PORT|"8080"}` remains a string. A placeholder mixed with surrounding text always produces a string. A variable's own `default` is honored before the placeholder's inline `|default`. A reference that resolves to nothing and has no default fails decoding.
 
-Resolution happens at decode time only: the stored registry entry keeps the raw placeholders, so resolved secrets never appear in `registry.get` results or persisted state. Entries referencing a variable by entry ID (`${env:ns:name}`) automatically order after that variable at boot; a reference by public name creates no dependency edge.
+Resolution happens at decode time. Stored registry data keeps the original placeholders. An already decoded configuration needs a fresh decode to pick up changed values.
+
+The registry tracks references in entry data by explicit entry ID and by declared public name. For example, a consumer of `${env:PAGE_SIZE}` depends on the variable declaring `PAGE_SIZE`. An unresolved public name has no matching provider edge. If declarations collide, the dependency graph conservatively includes all matching providers.
 
 <note>
 Older configurations use a sibling <code>&lt;field&gt;_env</code> directive (for example <code>cert_env: app.env:tls_cert</code>) that resolves the same way. This form is <b>deprecated</b> — migrate it to the <code>${env:NAME}</code> placeholder. A <code>&lt;field&gt;_env</code> key naming an unregistered variable is not treated as a directive and is left as-is; one naming a registered but empty variable keeps the inline <code>&lt;field&gt;</code> value. Only an explicit <code>${env:NAME}</code> without a default hard-fails on a missing variable.
