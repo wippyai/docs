@@ -262,7 +262,7 @@ local result, err = future:result()
 
 ### `is_canceled`
 
-Returns `true` after cancellation is requested. This does not mean the operation has finished. See the cancellation limitation below.
+Returns `true` after cancellation is requested. This does not mean the operation has finished.
 
 ```lua
 if future:is_canceled() then
@@ -309,15 +309,11 @@ This method returns a non-retryable `INTERNAL` wrapper for a failed operation. U
 Requests cancellation of the asynchronous operation.
 
 ```lua
-local canceled, err = future:cancel()
+local acknowledged, err = future:cancel()
 if err then return nil, err end
 ```
 
-**Returns:** `boolean, error`
-
-<warning>
-Function and contract futures share one process-global cancellation callback. When both providers are loaded, <code>cancel()</code> is not a stable cross-provider contract. Do not use cancellation for application correctness; time out locally and ignore a late result until the runtime separates provider cancellation.
-</warning>
+Each Future routes cancellation to its own function or contract provider. A successful request returns `true, nil`. A dispatch failure returns `nil, error`. The request flag can already be set on failure. Check the eventual outcome separately and reconcile external writes before retrying.
 
 ## Parallel Operations
 
