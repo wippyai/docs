@@ -9,7 +9,9 @@ description: "Cryptographic operations including encryption, HMAC, JWT, and key 
 <secondary-label ref="workflow"/>
 <secondary-label ref="io"/>
 
-The `crypto` module generates random values, computes HMACs, encrypts and decrypts data, encodes and verifies JWTs, and derives keys. In deterministic workflows, random generation and encryption (which creates a random nonce) run as recorded side effects; replay returns the recorded bytes. Other operations, including HMAC, decryption, JWT processing, PBKDF2, and comparison, run directly.
+The `crypto` module generates random values, computes HMACs, encrypts and decrypts data, encodes and verifies JWTs, and derives keys.
+
+In deterministic workflows, Wippy records the results of random generation, encryption and ES256 signing as side effects. Replay returns the recorded values. HMAC, decryption, other signing algorithms, JWT verification, PBKDF2 and comparison run directly. ES256 verification uses workflow time. For other algorithms, move time-dependent verification into an activity before branching on the result.
 
 This page is an API reference. Each code block is an isolated call, not a complete key-management or authentication system. Names such as `data`, `key`, `aad`, `payload`, and `token` are application-provided values. Load keys and passwords through the application's secret-management boundary; do not hard-code, log, or return them in diagnostics. Before consuming any `value, error` result shown here, propagate or handle the error.
 
@@ -192,7 +194,7 @@ local claims, err = crypto.jwt.verify(token, ec_public_key_pem, "ES256")
 
 Whenever present, `exp` and `nbf` are validated. ES256 verification in a workflow uses the workflow time reference; other algorithms retain wall-clock validation. For those algorithms, perform time-dependent checks in an activity before using the result for workflow control. Setting `require_exp = false` permits a missing `exp` claim; it does not disable validation of a claim that is present.
 
-ES256 signing in a workflow records the generated signature as a side effect so replay returns the same token.
+ES256 signing in a workflow records the signed token as a side effect so replay returns the same token.
 
 Always pass the algorithm expected by the issuer; verification restricts the token to that exact method. Treat returned claims as authenticated data, not automatically authorized application input, and still validate issuer, audience, subject, and application-specific constraints.
 
