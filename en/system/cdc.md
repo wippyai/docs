@@ -27,7 +27,6 @@ Both kinds expose the same Lua API, the same source info record and the same cha
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ Both kinds expose the same Lua API, the same source info record and the same cha
 | `username` | string | required | Replication user (must have `REPLICATION` privilege) |
 | `password` | string | required | Password (inline or `${env:NAME}`) |
 | `slot_name` | string | required | Logical replication slot name |
-| `publication` | string | - | Postgres publication; required when `tables` is empty |
-| `tables` | []string | - | Tables to capture (`schema.table`); omit to use the publication's tables |
+| `publication` | string | - | Existing PostgreSQL publication. Its membership takes precedence when specified. |
+| `tables` | []string | - | Tables for a generated publication when `publication` is omitted. Prefer `schema.table`. |
 | `snapshot` | bool | false | Entry default for the per-subscriber snapshot handoff |
 | `streaming` | bool | false | Use the streaming `pgoutput` protocol version |
 | `temporary` | bool | false | Use a temporary replication slot (removed on disconnect) |
 | `failover` | bool | false | Enable failover slot mode (mutually exclusive with `temporary`) |
 | `standby_interval` | duration | `10s` | Standby status message interval (e.g. `10s`) |
-| `status_interval` | duration | `30s` | Status update interval to the server |
+| `status_interval` | duration | `30s` | Interval for sampling retained WAL lag |
 | `snapshot_fetch_size` | int | 1000 | Rows fetched per snapshot batch (must be >= 0) |
 | `max_transaction_changes` | int | 1000000 | Maximum changes buffered while decoding one transaction |
 | `max_transaction_bytes` | int | 268435456 | Maximum logical bytes buffered while decoding one transaction (256 MiB) |
@@ -64,13 +63,22 @@ Both kinds expose the same Lua API, the same source info record and the same cha
 | `options` | map | - | Extra connection options |
 | `lifecycle` | object | - | Lifecycle configuration |
 
+Choose one publication strategy.
+
+- Set `publication` to use an existing publication. Check its actual membership and published operations. A simultaneous `tables` list does not narrow that publication. Startup rejects a missing named publication.
+- Omit `publication` and provide `tables` to let Wippy manage `<slot_name>_pub`. Reserve that name for this source. Wippy creates the publication or reconciles its membership on startup, including a restart of the same source. Avoid using a name already owned by another service.
+
+Use lowercase ASCII letters, digits and underscores for the slot name. The slot and publication identifiers each have a 63-byte limit. Allow four bytes for the generated `_pub` suffix.
+
+The `streaming` option selects pgoutput protocol version 2 with streaming enabled. Without it the driver uses version 1. Streamed transaction fragments still wait for commit before delivery. The `standby_interval` controls standby updates using the safe replication position. These updates do not confirm a subscriber's application effects.
+
 Zero on any `max_*` field selects the default; the decoder is never unbounded. Negative values are rejected.
 
 Credentials resolve `${env:NAME}` placeholders through the [environment registry](system/env.md) at decode time.
 
 ## SQLite Configuration
 
-A SQLite source does not open its own database. It borrows an existing [`db.sql.sqlite`](system/database.md) resource and subscribes to that resource's committed-mutation observer, so it captures exactly the writes made through that Wippy SQL resource — writes by another process, another connection or an external tool are not observed.
+A SQLite source does not open its own database. It borrows an existing [`db.sql.sqlite`](system/database.md) resource and subscribes to that resource's committed-mutation observer, so coverage follows that resource generation. Multiple Wippy processes can write through the same resource. A separate resource or an external connection to the same file is outside its live observation boundary.
 
 ```yaml
 - name: cdcdb
@@ -97,9 +105,13 @@ A SQLite source does not open its own database. It borrows an existing [`db.sql.
 | `name` | string | - | Accepted; the source name is always the entry ID |
 | `tables` | []string | - | Tables to capture; omit for all tables |
 | `snapshot` | bool | false | Entry default for the per-subscriber snapshot handoff |
-| `status_interval` | duration | `30s` | Status update interval |
+| `status_interval` | duration | `30s` | Passive lifecycle tick. Does not poll the database for changes. |
 | `subscriptions` | object | - | Subscription admission limits, see [Subscription Limits](#subscription-limits) |
 | `lifecycle` | object | - | Lifecycle configuration |
+
+SQLite can coalesce repeated edits within one transaction. Verify the final committed row when maintaining current state. Rolled-back changes are excluded. If an ambiguous partial statement causes the observer to close, reconcile the database before assuming that no rows were committed.
+
+SQLite capture requires supported tables. Check for virtual tables, TEMP tables and tables declared WITHOUT ROWID before selecting the capture set.
 
 The source declares the SQL resource as a lifecycle requirement, so the supervisor starts the database first and restarts the source when the database generation is replaced.
 
