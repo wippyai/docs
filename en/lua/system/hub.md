@@ -23,9 +23,9 @@ Network-backed catalog and artifact calls accept an optional options table with 
 |-----|------|-------------|
 | `registry` | string | Registry URL override |
 | `token` | string | API token override |
-| `timeout` | duration/number | Request timeout (e.g. `"3m"` or seconds) |
+| `timeout` | duration/number | Request timeout as a duration string or numeric seconds. Both `"250ms"` and `0.25` request a quarter second. |
 
-Pagination-aware calls also accept `page` and `page_size`.
+Pagination-aware calls accept `page` and `page_size` as whole numbers in signed 32-bit range. Use positive values for explicit paging or omit them for service defaults. Inspect the returned page and page size before requesting the next page.
 
 Authentication calls take a registry URL directly. Cache calls and package-handle methods use their own options described below.
 
@@ -50,7 +50,9 @@ local result, err = hub.modules.list({
 | `hub.modules.get(module, opts?)` | Fetch module by `org/name` or module id |
 | `hub.modules.readme(module, opts?)` | Fetch README; returns `{content, filename, version}` |
 
-### List/Search Options
+A string containing `org/name` selects a named module. A bare string selects a module ID. You can also pass a table with `id`, an `org` and `name` pair, or `full_name`. Choose one form per request.
+
+### List Options
 
 | Option | Values |
 |--------|--------|
@@ -58,9 +60,16 @@ local result, err = hub.modules.list({
 | `visibility` | `public`, `private`, `internal` |
 | `type` | `library`, `application`, `agent`, `plugin` |
 | `sort_order` | `name_asc`, `name_desc`, `created_desc`, `updated_desc`, `downloads_desc` |
-| `keywords` (search) | array of strings |
-| `license` (search) | string |
-| `include_deprecated` (search) | boolean |
+
+### Search Options
+
+Pass a nonempty query to `hub.modules.search(query, opts)`. List filters such as `org` and `sort_order` do not carry over to search.
+
+| Option | Values |
+|--------|--------|
+| `keywords` | array of strings |
+| `license` | string |
+| `include_deprecated` | boolean |
 
 ### README
 
@@ -69,10 +78,10 @@ local readme, err = hub.modules.readme("wippy/terminal", {
     version = "1.2.3"
 })
 if err then return nil, err end
-print(readme.content)
+return readme.content
 ```
 
-The `version` option accepts either a version string or a table like `{id, version, label}`.
+Use a version string or a table with one selector, such as `{id="ver_3"}`, `{version="1.2.3"}` or `{label="stable"}`. A plain string selects a version, even when it looks like a label.
 
 ## Versions
 
@@ -121,29 +130,9 @@ return entries
 
 Entry `data` is returned without resolving `${env:...}` references.
 
-## Local Artifact Cache
-
-```lua
-local entries, err = hub.cache.list()
-
-local removed, err = hub.cache.remove("wippy/terminal", "1.2.3", {
-    force = false,
-})
-
-local candidates, err = hub.cache.prune({
-    dry_run = true,
-})
-```
-
-| Function | Description |
-|----------|-------------|
-| `hub.cache.list()` | List cached artifacts as `{module, version, size, pinned}` records |
-| `hub.cache.remove(module, version, opts?)` | Remove one cached artifact; `opts.force = true` permits removal when the lock file pins it |
-| `hub.cache.prune(opts?)` | Remove artifacts not referenced by the lock file; `opts.dry_run = true` only reports candidates |
-
-`hub.cache.remove` and `hub.cache.prune` delete files from the lock-resolved vendor directory unless their dry-run or pin protections apply.
-
 ## Dependencies
+
+To use options without specifying a version, pass `nil` in the second slot, as in `hub.dependencies.get("wippy/terminal", nil, {timeout="2s"})`. The result contains `items`. Reverse lookups through `hub.dependents.get` take options directly in the second slot and return a paginated result.
 
 ```lua
 local deps, err = hub.dependencies.get("wippy/terminal", "1.0.0")
@@ -171,8 +160,10 @@ local files, err = hub.files.list("wippy/terminal", "1.0.0")
 local cached, err = hub.cache.list()
 -- each entry: { module, version, size, pinned }
 
-local ok, err = hub.cache.remove("wippy/terminal", "1.2.3", { force = true })
-local pruned, err = hub.cache.prune({ dry_run = true })
+if err then return nil, err end
+local candidates, preview_err = hub.cache.prune({ dry_run = true })
+if preview_err then return nil, preview_err end
+return cached, candidates
 ```
 
 | Function | Description |
