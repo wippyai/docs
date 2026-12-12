@@ -81,6 +81,34 @@ local raw = hash.sha512("data", true)
 
 **Returns:** `string, error`
 
+## Streaming digests
+
+Use `hash.new(algorithm)` to hash successive chunks as one byte stream. It returns a Hasher and `nil` on success. Supported names are `"sha256"`, `"sha512"`, `"md5"` and `"sha1"`. Reserve MD5 and SHA-1 for legacy compatibility. A non-string or unsupported algorithm returns `nil` and a non-retryable `errors.INVALID` error.
+
+| Method | Returns | Effect |
+|--------|---------|--------|
+| `hasher:update(chunk)` | `boolean, error` | Appends a string without a separator. A non-string returns `false` and `errors.INVALID`. |
+| `hasher:sum(raw?)` | `string, error` | Reads the current digest as lowercase hex or as bytes when `raw` is true. Retains the accumulated state. |
+| `hasher:reset()` | No values | Clears the accumulated state and keeps the selected algorithm. |
+
+```lua
+local hash = require("hash")
+
+local function digest(chunks: {string})
+    local hasher, err = hash.new("sha256")
+    if err then return nil, err end
+    for _, chunk in ipairs(chunks) do
+        local ok, update_err = hasher:update(chunk)
+        if not ok then return nil, update_err end
+    end
+    return hasher:sum()
+end
+
+return {digest = digest}
+```
+
+For chunks `{"hel", "", "lo"}`, the result matches `hash.sha256("hello")`. Calling `sum()` and then appending `"!"` gives the digest of `"hello!"` on the next call to `sum()`. Reset the hasher before reusing it for a separate document. For near-duplicate text matching, use [MinHash](#minhash).
+
 ## HMACs
 
 ### HMAC-MD5
