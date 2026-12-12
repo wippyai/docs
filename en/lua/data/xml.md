@@ -245,7 +245,7 @@ The reader reads ahead. Until it is closed, nothing else may read the stream. Cl
 
 ### Records
 
-Most large documents are a wrapper around many repeated elements. `select` delivers those elements whole, in batches, and keeps nothing else:
+Call `select` on a fresh reader before advancing the cursor. Process each batch before reading the next one. In this example the application supplies `import_item`, which returns a result and an optional error.
 
 ```lua
 local records, err = reader:select("s:catalog/s:item", {ns = {s = "urn:shop"}})
@@ -257,7 +257,8 @@ while true do
     if not batch then break end
 
     for _, item in ipairs(batch) do
-        import_item(item.attrs and item.attrs.id, xml.child(item, "title", "urn:shop"))
+        local _, import_err = import_item(item.attrs and item.attrs.id, xml.child(item, "title", "urn:shop"))
+        if import_err then records:close() return nil, import_err end
     end
 end
 
@@ -272,8 +273,9 @@ records:close()
 
 - Records arrive in document order across all paths.
 - Matches do not nest: an element inside a delivered record is not delivered again.
-- A batch also ends once its records span `max_node_bytes` of source.
-- An error is sticky: every later `read` returns it.
+- Pass a positive integer count or omit it for 64. An invalid count returns an argument error before consuming input. Correct the count and read again on the same open selection.
+- A batch can end early. After each complete record the reader checks the source span from the first match plus the namespace bindings carried by the detached roots against `max_node_bytes`. Each individual record must fit. A short batch can be followed by more records.
+- Check the error first. Only `nil, nil` marks the end of input. A parsing failure returns no batch for that call and persists on later reads. Previously returned batches may already have been processed.
 
 ### Cursor
 
