@@ -452,7 +452,7 @@ for _, capture in ipairs(captures) do
     -- capture.node is the Node object
 end
 
--- Get matches (grouped by pattern)
+-- Get each match with its own group of captures
 local matches, matches_err = query:matches(root, source_code)
 if matches_err then
     query:close()
@@ -480,25 +480,26 @@ Passing userdata of the wrong type instead of a Tree-sitter `Node` returns `nil,
 
 ### Query Control
 
+This fragment borrows a live query, root and source. The caller owns cleanup. The limit applies to in-progress matches. It does not cap the length of the result array. Read the overflow flag immediately after the operation it describes.
+
 ```lua
--- Limit query scope
-query:set_byte_range(0, 1000)
-query:set_point_range({row = 0, column = 0}, {row = 10, column = 0})
-
--- Limit matches
 query:set_match_limit(100)
-if query:did_exceed_match_limit() then
-    -- More matches exist
-end
-
--- Timeout (string duration or nanoseconds)
 query:set_timeout("500ms")
-query:set_timeout(1000000000)  -- 1 second in nanoseconds
-
--- Disable patterns/captures
-query:disable_pattern(0)
-query:disable_capture("func_name")
+local matches, err = query:matches(root, source_code)
+if err then
+    return nil, err
+end
+if query:did_exceed_match_limit() then
+    return nil, "Match limit exceeded"
+end
+return matches
 ```
+
+Numeric durations use nanoseconds. The query cursor stores whole microseconds, so a positive duration below 1000 nanoseconds becomes zero and disables the timeout. A timeout can stop a search early. The match-limit flag alone cannot establish completeness.
+
+- `query:set_byte_range(start_byte, end_byte)` and `query:set_point_range(start_point, end_point)` restrict the search. A grouped match can include captures outside the interval. Check individual spans when strict containment matters.
+- `query:set_max_start_depth(n)` bounds where matches can start. A pattern starting within the limit may still inspect deeper children.
+- `query:disable_pattern(0)` disables the first pattern. `query:disable_capture("func_name")` suppresses that capture by name. Compile a fresh query to restore the full definition.
 
 ### Query Inspection
 
@@ -509,7 +510,11 @@ local name = query:capture_name_for_id(0)
 local id = query:capture_index_for_name("func_name")
 ```
 
-Further inspection methods: `string_count()`, `start_byte_for_pattern(i)`, `end_byte_for_pattern(i)`, `get_match_limit()`, `get_timeout()`, `is_pattern_rooted(i)`, `is_pattern_non_local(i)`, `is_pattern_guaranteed(i)`, `capture_quantifier(pattern, capture)`, `set_max_start_depth(n)`, `get_property_predicates(i)`, `get_property_settings(i)`, `get_text_predicates(i)`.
+Pattern and capture IDs are zero-based. The Lua arrays of results start at one. Lookups for unknown capture names or IDs return `nil`. `string_count()` counts distinct predicate operators and literal operands. The capture names have a separate count.
+
+Use `start_byte_for_pattern` and `end_byte_for_pattern` to slice the **query source**. `is_pattern_guaranteed` takes a byte offset into that same source. `capture_quantifier(pattern, capture)` reports 0 for absent, 1 for optional, 2 for zero or more, 3 for exactly one and 4 for one or more.
+
+Further inspection methods: `string_count()`, `start_byte_for_pattern(i)`, `end_byte_for_pattern(i)`, `get_match_limit()`, `get_timeout()`, `is_pattern_rooted(i)`, `is_pattern_non_local(i)`, `is_pattern_guaranteed(byte_offset)`, `capture_quantifier(pattern, capture)`, `set_max_start_depth(n)`, `get_property_predicates(i)`, `get_property_settings(i)`, `get_text_predicates(i)`.
 
 ## Tree Cursor
 
