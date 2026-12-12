@@ -52,7 +52,7 @@ local pid, err = process.spawn(id, host, ...)
 -- With monitoring (receive EXIT events)
 local pid, err = process.spawn_monitored(id, host, ...)
 
--- With linking (receive LINK_DOWN on abnormal exit)
+-- Couple abnormal failure with the child
 local pid, err = process.spawn_linked(id, host, ...)
 
 -- Both linked and monitored
@@ -93,24 +93,33 @@ Add or remove monitoring and links for an existing process:
 local ok, err = process.monitor(destination)
 local ok, err = process.unmonitor(destination)
 
--- Linking: bidirectional, receive LINK_DOWN on abnormal exit
+-- Link and unlink are bidirectional
 local ok, err = process.link(destination)
 local ok, err = process.unlink(destination)
 ```
 
 **Permissions:** `process.monitor`, `process.unmonitor`, `process.link`, `process.unlink` on target PID
 
+Monitoring is directional. Check the result of `process.monitor` before waiting for `EXIT`. A duplicate local monitor request returns an error. Removing a monitor leaves the target running. Keep the original PID for cleanup because a name can move to a new owner.
+
+Links couple abnormal failures in both directions. By default a linked failure can terminate the observing process. To handle `LINK_DOWN` in Lua, enable `trap_links` on that process before establishing the link. A normal return does not trigger `LINK_DOWN`. Use a monitor for ordinary completion. Removing a link leaves a separate monitor intact.
+
+All four operations require a working topology service. A remote request can be accepted for routing before the peer checks the target. Handle an error-bearing lifecycle event for a missing remote target and distinguish node loss from a worker result.
+
 ## Process Options
 
 ```lua
-local options = process.get_options()
 local ok, err = process.set_options({trap_links = true})
+if not ok then return nil, err end
+local options = process.get_options()
 ```
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `trap_links` | boolean | Whether LINK_DOWN events are delivered to events channel |
 | `upgradable` | boolean | Opt in to OUTDATED events when the process's code is invalidated |
+
+Supply either or both booleans. Omitted flags retain their values. A failed update leaves both flags unchanged. These settings apply to the current process. Use a spawn builder for child launch options.
 
 ## Inbox and Events
 
@@ -240,7 +249,7 @@ local child = assert(process.with_options({terminal = assert(view:grant())})
     :spawn_monitored("app:child", "app:workers"))
 ```
 
-The grant is one-shot and is consumed at admission: a rejected start leaves it unresolved and reusable, a child that resolves the port consumes it permanently, and a host that does not support terminal attachments rejects the spawn rather than dropping the option. The spawning process keeps reading the child's frames through the viewport it created. See [Terminal](system/terminal.md#composable-terminals).
+Admission reserves the grant. A host that cannot accept terminal attachments rejects the launch. Rolling back an unresolved binding restores the grant on a live viewport. Resolving the child port consumes it, even if the child presents no frames. After the producer retires, call `view:grant()` again for a fresh grant. The spawning process keeps reading the child's frames through the viewport it created. See [Terminal](system/terminal.md#composable-terminals).
 
 ### SpawnBuilder Methods
 
