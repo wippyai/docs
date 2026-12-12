@@ -25,17 +25,17 @@ tostring(value)     -- Convert to string, calls __tostring metamethod
 ### Assertions and Errors
 
 ```lua
-assert(v [,msg])    -- Raises error if v is false/nil, returns v otherwise
+assert(v, ...)      -- Raises on false or nil, otherwise returns all arguments
 error(msg [,level]) -- Raises error at specified stack level (default 1)
-pcall(fn, ...)      -- Protected call, returns ok, result_or_error
-xpcall(fn, errh)    -- Protected call with error handler function
+pcall(fn, ...)      -- Returns true and all results, or false and the raised error
+xpcall(fn, errh, ...) -- Passes extra arguments to fn and handles raised errors with errh
 ```
 
 ### Table Iteration
 
 ```lua
 pairs(t)            -- Iterate all key-value pairs
-ipairs(t)           -- Iterate array portion (1, 2, 3, ...)
+ipairs(t)           -- Read consecutive raw integer slots from 1 until the first nil
 next(t [,index])    -- Get next key-value pair after index
 ```
 
@@ -52,7 +52,7 @@ Bypass metamethods for direct table access:
 
 ```lua
 rawget(t, k)        -- Get t[k] without __index
-rawset(t, k, v)     -- Set t[k]=v without __newindex
+rawset(t, k, v)     -- Set t[k]=v without __newindex and return t
 rawequal(a, b)      -- Compare without __eq
 ```
 
@@ -83,7 +83,7 @@ table.concat(t [,sep [,i [,j]]]) -- Concatenate array elements with separator
 table.sort(t [,comp])          -- Sort in place, comp(a,b) returns true if a < b
 table.unpack(t [,i [,j]])      -- Unpack table elements as multiple values
 table.create(narr, nhash)      -- Preallocate table with array and hash capacity
-table.freeze(t)                -- Make table immutable, returns t
+table.freeze(t)                -- Freeze t in place and return it. Nested tables remain unchanged
 table.isfrozen(t)              -- true if table is immutable
 ```
 
@@ -109,9 +109,9 @@ String functions are also available as methods on string values.
 
 ```lua
 string.find(s, pattern [,init [,plain]])   -- Find pattern, returns start, end, captures
-string.match(s, pattern [,init])           -- Extract matching substring
+string.match(s, pattern [,init])           -- Return captures or the whole match when there are no captures
 string.gmatch(s, pattern)                  -- Iterator over all matches
-string.gsub(s, pattern, repl [,n])         -- Replace matches, returns string, count
+string.gsub(s, pattern, repl [,n])         -- Return the resulting string and number of matches processed
 ```
 
 ### Case Conversion
@@ -124,12 +124,22 @@ string.lower(s)   -- Convert to lowercase
 ### Substrings and Characters
 
 ```lua
-string.sub(s, i [,j])      -- Substring from i to j (negative indexes from end)
-string.len(s)              -- String length (or use #s)
-string.byte(s [,i [,j]])   -- Numeric codes of characters
-string.char(...)           -- Create string from character codes
-string.rep(s, n)           -- Repeat string n times
-string.reverse(s)          -- Reverse string
+string.sub(s, i [,j])      -- Inclusive byte range (negative indexes from the end)
+string.len(s)              -- Byte length (also #s)
+string.byte(s [,i [,j]])   -- Return bytes i through j. Defaults are i=1 and j=i
+string.char(...)           -- Build a string from byte values 0 through 255
+string.rep(s, n [,sep])    -- Join n copies with an optional separator
+string.reverse(s)          -- Reverse bytes, which can break UTF-8 text
+```
+
+Use the built-in [UTF-8 library](lua/text/utf8.md) to locate codepoint boundaries before slicing text.
+
+```lua
+local label = "Aé界"
+local first = utf8.offset(label, 2)
+local next_start = utf8.offset(label, 3)
+local second = string.sub(label, first, next_start - 1) -- "é"
+local a, b = string.byte(second, 1, 2)                  -- 195, 169
 ```
 
 ### Formatting
@@ -138,8 +148,10 @@ string.reverse(s)          -- Reverse string
 string.format(fmt, ...)    -- Printf-style formatting
 string.pack(fmt, ...)      -- Pack values into a binary string
 string.unpack(fmt, s [,pos]) -- Unpack binary string, returns values and next position
-string.packsize(fmt)       -- Size in bytes of a packed format
+string.packsize(fmt)       -- Byte size of a fixed-width format
 ```
+
+For binary string fields, `c3` pads short values to three bytes and rejects longer values. Use `z` for zero-terminated text without embedded zeros. Use `s1` for up to 255 bytes of arbitrary data, including zeros. The length prefix adds one byte.
 
 Format specifiers: `%d` (integer), `%f` (float), `%s` (string), `%q` (quoted), `%x` (hex), `%o` (octal), `%e` (scientific), `%%` (literal %)
 
@@ -192,7 +204,7 @@ The `math` library provides numeric constants and common mathematical operations
 
 ```lua
 math.pi       -- 3.14159...
-math.huge     -- Largest representable float
+math.huge     -- Positive infinity
 math.mininteger  -- Minimum integer
 math.maxinteger  -- Maximum integer
 ```
@@ -236,7 +248,8 @@ math.rad(d)   -- Degrees to radians
 
 ```lua
 math.random()         -- Random float [0,1)
-math.random(n)        -- Random integer [1,n]
+math.random(n)        -- Random integer [1,n] for positive n
+math.random(0)        -- Random integer across the full signed integer range
 math.random(m, n)     -- Random integer [m,n]
 math.randomseed(x)    -- No effect; the generator is auto-seeded
 ```
@@ -356,9 +369,8 @@ The following standard Lua features are unavailable in Wippy processes:
 | `rawlen` | Use `#` operator |
 | Standard `io.*` file library | Use [File System](lua/storage/filesystem.md) module; the `io` module in Wippy is [Terminal I/O](lua/system/io.md) |
 | `os.execute`, `os.exit`, `os.getenv`, `os.remove`, `os.rename`, `os.tmpname` | Use [Command Execution](lua/dynamic/exec.md), [Environment](lua/system/env.md) modules |
-| `string.dump` | Not available |
+| `string.dump` | Calling this function raises an error |
 | `debug.*` | Not available |
-| `utf8.*` | Not available |
 | `package.loadlib` | Native libraries not supported |
 
 ## See Also
