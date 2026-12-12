@@ -414,7 +414,9 @@ return result, err
 
 Limits must be at least 1; `max_bytes` may be 0.
 
-`whitespace = "strip"` suits data documents. It removes a run of text only when the whole run is literal whitespace between two pieces of markup (tags, comments, processing instructions) and no longer than `max_token_bytes`. Whitespace next to other text, inside CDATA, written as a character reference, or under `xml:space="preserve"` is kept.
+`whitespace = "strip"` suits data documents. It removes a run of text only when the whole run is literal whitespace between two pieces of markup (tags, comments, processing instructions) and no longer than `max_token_bytes`. Whitespace within ordinary text, inside CDATA, written as a character reference, or under `xml:space="preserve"` is kept.
+
+Use the default `whitespace = "preserve"` when spaces next to CDATA matter. For example, some versions in strip mode read `<a> <![CDATA[x]]> </a>` as `"x"` even though `<a> x </a>` yields `" x "`.
 
 ### Writer options
 
