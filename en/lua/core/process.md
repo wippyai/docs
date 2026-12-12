@@ -244,7 +244,9 @@ The grant is one-shot and is consumed at admission: a rejected start leaves it u
 
 ### SpawnBuilder Methods
 
-`SpawnBuilder` is immutable; each configuration method returns a new instance:
+Each configuration method returns a new builder. Keep the returned value to use the change. Both constructors capture the caller's context values and any current actor and scope. Build within the intended request frame.
+
+Use string keys for context and option tables. Context overlays replace whole values at matching keys. Supplying a new nested record replaces the previous record, so include every field you need to retain. Launch options merge separately.
 
 ```lua
 spawner:with_context(values)      -- Add context values
@@ -267,6 +269,25 @@ spawner:spawn_linked_monitored(id, host, ...)
 ```
 
 All `SpawnBuilder` spawn methods require `process.host` on the host ID in addition to the applicable `process.spawn`, `process.spawn.monitored`, and `process.spawn.linked` permissions.
+
+### Start or signal a named worker
+
+On the standard local process host, a named launch can select a running worker. Put stable initialization data in the spawn arguments and each work request in a queued message.
+
+```lua
+local base = process.with_context({trace = "T4"})
+local importer = base:with_name("import.tenant7")
+local request = importer:with_message("import", {job = "J7", file = "F7"})
+local pid, err = request:spawn("app:importer", "app:workers", "tenant7")
+if err then return nil, err end
+return pid
+```
+
+A new importer starts with `"tenant7"` and the host then attempts to deliver the import command. If a local owner already holds the name, the host can return its PID and route the command to it. The existing owner keeps its original arguments and context. A name hit can skip the new process lifecycle entirely, so do not assume it establishes a new monitor or link.
+
+Each `:with_message()` appends one command. Ordinary Lua table values are captured when the command is configured. Reusing the builder sends the configured work again. Use a stable job key to reconcile retries.
+
+The selected PID alone cannot confirm readiness, message delivery or completion. Initial messages from this host have an empty sender PID. If the caller needs a receipt, arrange an explicit reply path or a shared job record.
 
 ### Spawner Exec
 
