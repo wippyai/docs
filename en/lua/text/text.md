@@ -63,7 +63,7 @@ local match = re:find_string("abc123def")
 
 **Returns:** `string | nil`
 
-At this runtime pin, an empty-string match is also represented as `nil`; use a pattern that consumes at least one character when an empty match must be distinguished from no match.
+A zero-width match returns `""`. Only a missing match returns `nil`. For example, the end anchor `$` matches the empty string after the last byte.
 
 ### `re:find_all_string`
 
@@ -109,7 +109,7 @@ local matches = re:find_all_string_submatch("a=1 b=2")
 
 ### `re:find_string_index`
 
-Find the 1-based bounds of the first match.
+Return one-based inclusive byte positions for use with `string.sub`. For a zero-width match, the end is one less than the start. The end anchor on `"é"` yields `{3, 2}`.
 
 ```lua
 local pos = re:find_string_index("abc123")
@@ -123,7 +123,7 @@ local pos = re:find_string_index("abc123")
 
 ### `re:find_all_string_index`
 
-Find the bounds of all matches.
+Return one-based inclusive byte positions for all nonoverlapping matches. On a miss this method returns `nil`, while `find_all_string` and `find_all_string_submatch` return empty arrays.
 
 ```lua
 local positions = re:find_all_string_index("a1b2c3")
@@ -137,7 +137,7 @@ local positions = re:find_all_string_index("a1b2c3")
 
 ### `re:replace_all_string`
 
-Replace every matching substring.
+Replace every matching substring. Use `$0` for the whole match, `$1` for the first capture, `${1}x` to append a literal x to that capture, and `$$` for a literal dollar sign.
 
 ```lua
 local result = re:replace_all_string("a1b2", "X")
@@ -161,7 +161,7 @@ local parts = re:split("a,b,c", -1)
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `s` | string | String to split |
-| `n` | integer | Max parts, -1 for all |
+| `n` | integer | Maximum fields. Omit or use a negative value for all fields. Zero returns an empty array. |
 
 **Returns:** `string[]`
 
@@ -177,7 +177,7 @@ local count = re:num_subexp()
 
 ### `re:subexp_names`
 
-Return the names of capturing subexpressions.
+Return the capture names in the same positions as the submatch values. The whole match occupies index 1 with an empty name. Unnamed captures also have empty names.
 
 ```lua
 local names = re:subexp_names()
@@ -214,11 +214,11 @@ local diff, err = text.diff.new(options)
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `diff_timeout` | number | 1.0 | Timeout in seconds |
-| `diff_edit_cost` | integer | 4 | Cost of an empty edit |
+| `diff_timeout` | number | 1.0 | Diff search timeout in seconds. Zero disables the deadline. |
+| `diff_edit_cost` | integer | 4 | Edit cost used by efficiency cleanup during patch creation |
 | `match_threshold` | number | 0.5 | Match tolerance 0-1 |
-| `match_distance` | integer | 1000 | Distance to search for match |
-| `patch_delete_threshold` | number | 0.5 | Delete threshold |
+| `match_distance` | integer | 1000 | Distance scale for penalizing displaced matches |
+| `patch_delete_threshold` | number | 0.5 | Tolerance for changes inside a large deletion |
 | `patch_margin` | integer | 4 | Context margin |
 
 ### `diff:compare`
@@ -237,8 +237,11 @@ end
 
 -- diffs contains:
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | Parameter | Type | Description |
@@ -258,9 +261,9 @@ Count the unchanged, inserted, and deleted UTF-8 bytes. For non-ASCII text, thes
 -- `diffs` is the checked result from diff:compare.
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6 (bytes unchanged)
--- summary.deletions = 5 (bytes removed)
--- summary.insertions = 5 (bytes added)
+-- summary.equals = 7 (bytes unchanged)
+-- summary.deletions = 4 (bytes removed)
+-- summary.insertions = 4 (bytes added)
 ```
 
 | Parameter | Type | Description |
@@ -336,7 +339,9 @@ local result, success = diff:patch_apply(patches, text1)
 -- success = true
 ```
 
-Check `success` before treating `result` as the requested transformation. Pass patch tables produced by `patch_make`; at this runtime pin, malformed serialized patch text inside a hand-built table can be skipped rather than reported separately.
+Pass the dense array of `{text = ...}` records from `patch_make`. An empty sequence succeeds unchanged. A malformed row or a patch that fails to decode returns the original input and `false`.
+
+If only some decoded patches apply, `result` can contain partial edits even when `success` is false. Keep the original input until you accept the result. Check the base revision separately when applying changes to versioned data.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -351,7 +356,7 @@ Split documents into chunks while preserving semantic boundaries. The splitters 
 
 ### `text.splitter.recursive`
 
-The recursive splitter tries double newlines, single newlines, spaces, and then individual characters. It moves to the next separator when a chunk exceeds the size limit.
+The recursive splitter tries double newlines, single newlines, spaces and then individual Unicode code points. Custom separators are literal strings in priority order. End the list with `""` to split long runs without a delimiter. Without that fallback, a chunk can exceed the requested size. Overlap depends on the available boundaries.
 
 ```lua
 local splitter, err = text.splitter.recursive({
@@ -375,14 +380,16 @@ end
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `chunk_size` | integer | 4000 | Max characters per chunk |
-| `chunk_overlap` | integer | 200 | Characters repeated between adjacent chunks |
+| `chunk_size` | integer | 512 | Target size in Unicode code points |
+| `chunk_overlap` | integer | 100 | Target overlap in Unicode code points |
 | `keep_separator` | boolean | false | Keep separators in output |
 | `separators` | string[] | nil | Custom separator list |
 
 ### `text.splitter.markdown`
 
-The Markdown splitter can keep headings with their content, preserve code blocks, and group table rows.
+The Markdown splitter can repeat heading context, include code blocks and group table rows. By default it omits fenced and indented code blocks.
+
+A paragraph can remain intact through `chunk_size + chunk_overlap` code points. Longer paragraphs use a recursive splitter. Headings can add more text afterward. Measure the final chunks separately for any strict byte or token budget.
 
 ```lua
 local splitter, err = text.splitter.markdown({
@@ -394,11 +401,14 @@ if err then
     return nil, err
 end
 
-local readme = fs.get("app:docs"):readfile("README.md")
-local chunks, err = splitter:split_text(readme)
+local readme = "# Notes\n\n## Example\n\n~~~lua\nreturn 1\n~~~"
+local chunks, split_err = splitter:split_text(readme)
+if split_err then
+    return nil, split_err
+end
 ```
 
-This partial recipe requires the entry to enable both `text` and `fs`, a configured `app:docs` filesystem resource, and a readable `README.md` within that resource.
+The example chunk includes the ancestor heading and the Lua example.
 
 **Returns:** `Splitter, error`
 
@@ -406,12 +416,12 @@ This partial recipe requires the entry to enable both `text` and `fs`, a configu
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `chunk_size` | integer | 4000 | Max characters per chunk |
-| `chunk_overlap` | integer | 200 | Characters repeated between adjacent chunks |
-| `code_blocks` | boolean | false | Keep code blocks together |
-| `reference_links` | boolean | false | Preserve reference links |
-| `heading_hierarchy` | boolean | false | Respect heading levels |
-| `join_table_rows` | boolean | false | Keep table rows together |
+| `chunk_size` | integer | 512 | Target size in Unicode code points |
+| `chunk_overlap` | integer | 100 | Target overlap in Unicode code points |
+| `code_blocks` | boolean | false | Include code blocks in the output |
+| `reference_links` | boolean | false | Expand resolved reference links into inline links |
+| `heading_hierarchy` | boolean | false | Prepend ancestor headings along with the current heading |
+| `join_table_rows` | boolean | false | Group table rows when space permits |
 | `separators` | string[] | nil | Custom separator list |
 
 ### `splitter:split_text`
@@ -466,13 +476,15 @@ end
 
 **Returns:** `table, error` (array of {content, metadata})
 
-`split_batch` silently skips an item when the item is not a table, its `content` field is missing, empty, or not a string, or splitting that item fails. It still returns the remaining chunks with a `nil` error. Validate every input item before the call and verify any cardinality requirements in application code; do not treat a successful call as proof that every input was represented.
+Pass a dense array of page tables with string `content` and optional table `metadata`. Empty content produces no chunks. Supplied metadata tables are shared by reference across chunks from the same page.
+
+Malformed pages return `nil` and an `errors.INVALID` error. A splitter failure returns `nil` and an `errors.INTERNAL` error. Both errors identify the one-based page position. Neither returns a partial list.
 
 ## Errors
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
-| Invalid pattern syntax | `errors.INVALID` | no |
+| Invalid pattern syntax or malformed batch page | `errors.INVALID` | no |
 | Internal error | `errors.INTERNAL` | no |
 
 See [Error Handling](lua/core/errors.md) for working with errors.
