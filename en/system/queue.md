@@ -134,7 +134,46 @@ For AWS SQS and SQS-compatible endpoints (LocalStack, ElasticMQ). Credentials, r
 | `use_fips` | bool | `false` | Use FIPS-compliant endpoints |
 | `use_dual_stack` | bool | `false` | Use dual-stack (IPv4 + IPv6) endpoints |
 
-Queues are auto-created by the driver on first use. Use SQS-prefixed headers to address SQS-specific fields on publish: `sqs.delay_seconds`, `sqs.message_group_id`, and `sqs.message_deduplication_id` map to typed SQS message fields. All other headers (neutral keys like `correlation_id` and `content_type`, plus any `sqs.message_attributes.*` keys) are carried verbatim as SQS message attributes.
+At declaration the driver looks up the physical queue by name. Only a missing queue triggers creation. Changing the driver defaults does not update attributes on an existing queue.
+
+#### SQS timing
+
+For example, set a 90-second visibility default on a new queue and let one consumer request 120 seconds for its deliveries. The driver and handler in this example are defined separately.
+
+```yaml
+- name: invoices
+  kind: queue.queue
+  driver: app:sqs_driver
+  driver_options:
+    sqs:
+      default_visibility_timeout: 90
+
+- name: invoice_worker
+  kind: queue.consumer
+  queue: app:invoices
+  func: app:record_invoice
+  prefetch: 3
+  driver_options:
+    sqs:
+      visibility_timeout: 120
+      wait_time: 5
+```
+
+Use whole seconds. Positive visibility settings range from 1 to 43200. Zero or omission leaves the queue creation attribute or receive override unset. Visibility starts on receipt, so include time spent waiting for a worker. Acknowledgment deletes that delivery using its receipt handle. Negative acknowledgment requests visibility zero to make it eligible again.
+
+`wait_time` controls long polling. Use 1 to 20 seconds. Zero or omission selects the driver's 20-second wait. Each receive requests at most 10 messages, or fewer when positive `prefetch` is smaller. A receive can return fewer than requested.
+
+#### SQS publication headers
+
+| Header | Meaning |
+|--------|---------|
+| `sqs.delay_seconds` | Per-message delay in whole seconds for standard queues (1–900). The SDK omits zero, leaving the queue default in effect. |
+| `sqs.message_group_id` | Required nonempty string for FIFO publication. Standard queues can use group IDs for fair queuing without FIFO ordering. |
+| `sqs.message_deduplication_id` | FIFO deduplication ID. Supply one unless the FIFO queue has content-based deduplication enabled. |
+
+Use a physical name ending in `.fifo` to create a FIFO queue. Configure its delay at queue creation with `default_delay_seconds`. A positive per-message delay is invalid for FIFO. The driver sets `FifoQueue` on creation and leaves content-based deduplication to the service configuration.
+
+Other headers keep their full keys as message attributes, including `correlation_id`, `content_type` and `sqs.message_attributes.tenant`. The adapter uses `Number` for numeric values and `String.bool` for booleans. A string such as `"007"` remains a string. The send delay is not a delivered attribute.
 
 ## Queue Configuration
 
