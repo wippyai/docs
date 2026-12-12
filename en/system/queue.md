@@ -290,15 +290,15 @@ return { main = main }
 
 ### Acknowledgment
 
-Unless the handler settles explicitly, the consumer settles from the function invocation result:
+For a delivery that remains unsettled when the handler returns, the consumer uses the invocation result to choose a settlement attempt.
 
 | Handler Result | Action |
 |----------------|--------|
 | Any plain return value (including `false`) | Ack |
-| `nil, err` return | Nack (redeliver per driver) |
+| `nil, err` return | Nack (driver-specific handling) |
 | Raised error | Nack |
 
-Ordinary return values, including `false`, do not select acknowledgment behavior. Call `msg:ack()` or `msg:nack()` to settle explicitly. Settlement is single-shot: whichever call lands first wins.
+Ordinary return values, including `false`, do not select acknowledgment behavior. Call `msg:ack()` or `msg:nack()` to settle explicitly. The first attempt claims settlement even if the driver callback fails. With AMQP `auto_ack: true`, the broker has already acknowledged the message before invocation. Neither manual nor post-handler settlement can request redelivery. See [Queue Consumers](guides/queue-consumers.md#acknowledgment).
 
 ### Dead-Letter Routing
 
