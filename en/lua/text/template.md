@@ -41,7 +41,9 @@ return set:release()
 
 ## `set:render`
 
-Render a template by name with data:
+Use the exact name registered in the set, including any suffix. If the entry has a `meta.name` override, use that name. A missing top-level name returns `errors.NOT_FOUND`. If an existing template includes a missing dependency, rendering returns `errors.INTERNAL`.
+
+Pass named variables in a table with string keys. Wrap lists in a field, for example `{items = {"tea", "coffee"}}`. Jet sees `items[0]` as the first element. Lua reads the same element at `data.items[1]` before rendering. A variable supplied for one render can override a set global without changing subsequent renders.
 
 ```lua
 local set, get_err = templates.get("app.views:emails")
@@ -62,7 +64,7 @@ end
 return html
 ```
 
-The caller owns every acquired set until `release()` is called. Release it after the final render, including checked error paths; repeated releases are safe. Rendering does not make application-provided values safe for every output context. Keep secrets and one-time URLs out of logs, and apply the escaping or sanitization required where the rendered string is consumed.
+The caller owns every acquired set until `release()` is called. Release it after the final render, including checked error paths; repeated releases are safe. The set defaults to HTML escaping of interpolated values. Configure `engine.escape` on a separate set for plain text. Review the requirements of each output context. Keep secrets and one-time URLs out of logs, and apply the escaping or sanitization required where the rendered string is consumed.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -144,6 +146,7 @@ Jet uses `{{ }}` for expressions and control structures and `{* *}` for comments
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
 | Empty ID | `errors.INVALID` | no |
+| Non-string key at the root of the data table | `errors.INVALID` | no |
 | Empty template name | `errors.INVALID` | no |
 | Permission denied | `errors.PERMISSION_DENIED` | no |
 | Template set missing, unavailable, or wrong resource type | `errors.INTERNAL` | no |

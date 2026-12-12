@@ -31,19 +31,32 @@ All template-set configuration is optional:
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `engine.development_mode` | bool | false | Disable template caching |
+| `engine.escape` | string | `html` | Escape interpolated values for HTML or use `none` for plain text |
 | `engine.delimiters.left` | string | `{{` | Variable opening delimiter |
 | `engine.delimiters.right` | string | `}}` | Variable closing delimiter |
-| `engine.delimiters.comment_left` | string | `{*` | Validated only; comments always use Jet's `{*` |
-| `engine.delimiters.comment_right` | string | `*}` | Validated only; comments always use Jet's `*}` |
-| `engine.extensions` | string[] | `[.jet, .html.jet, .jet.html]` | Validated only; name lookup always tries Jet's built-in `.jet`, `.html.jet`, `.jet.html` |
+| `engine.delimiters.comment_left` | string | `{*` | Opening comment delimiter |
+| `engine.delimiters.comment_right` | string | `*}` | Closing comment delimiter |
+| `engine.extensions` | string[] | `[.jet, .html.jet, .jet.html]` | Suffixes Jet tries when resolving dependencies |
 | `engine.globals` | map | - | Variables available to all templates |
 
-At runtime `development_mode`, the left and right expression delimiters, and
-`globals` configure the Jet set. The comment-delimiter and extension fields are
-accepted and validated in this release, but are not applied by the in-memory
-Jet loader. Changing them does not alter parsing or discover templates.
+### Output and syntax
 
-Adding, updating, or removing a template invalidates the set's compiled cache, including when `development_mode` is false. Subsequent renders use the updated sources.
+For HTML, keep the default escaping. Interpolating `R&D` produces `R&amp;D`. If the same application needs a plain-text subject, use a separate set with `escape: none` so the result remains `R&D`. The setting applies to the entire set.
+
+```yaml
+- name: subjects
+  kind: template.set
+  engine:
+    escape: none
+    delimiters:
+      left: "<<"
+      right: ">>"
+      comment_left: "<#"
+      comment_right: "#>"
+    extensions: [".view"]
+```
+
+In this set, `A<# hidden #><< name >>` produces `AB` for `name = "B"`. A dependency such as `<< include "card" >>` can resolve `card.view`. Include the suffix explicitly to disambiguate similar names. For a direct Lua render, pass the exact registered name, such as `set:render("card.view")`.
 
 ## Templates
 
