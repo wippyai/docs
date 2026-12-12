@@ -96,16 +96,16 @@ return user
 
 **Returns:** `any, error`
 
-The method returns `nil` and an `errors.NOT_FOUND` error when the key does not exist or has expired.
+A missing key returns `nil` and `errors.NOT_FOUND`. Memory and SQL hide expired values on read. Replicated stores may still return a value until lease removal takes effect. See [TTL behavior](system/store.md#ttl-behavior). A cached `false` with no error is a hit.
 
 ## Checking Existence
 
 Check whether a key exists without retrieving its value:
 
 ```lua
-if cache:has("lock:" .. resource_id) then
-    return nil, errors.new({ kind = errors.CONFLICT, message = "Resource is locked" })
-end
+local exists, err = cache:has("report:" .. report_id)
+if err then return nil, err end
+return exists
 ```
 
 | Parameter | Type | Description |
@@ -113,6 +113,8 @@ end
 | `key` | string | Key to check |
 
 **Returns:** `boolean, error`
+
+Existence is a point-in-time observation. For an atomic claim use `put` with `only_if_absent` on a supporting store. A later unconditional delete can remove a newer claim.
 
 ## Deleting Keys
 
@@ -163,7 +165,7 @@ end
 
 -- next page
 if page.has_more then
-    local next_page, next_err = cache:list({ prefix = "session:", after = page.cursor })
+    local next_page, next_err = cache:list({ prefix = "session:", after = page.cursor, limit = 100 })
     if next_err then return nil, next_err end
     page = next_page
 end
@@ -173,9 +175,11 @@ end
 |--------|------|-------------|
 | `prefix` | string | Only keys with this prefix |
 | `after` | string | Continue after this cursor (from a previous page) |
-| `limit` | integer | Max items per page |
+| `limit` | integer | Non-negative page size. Omitted or zero uses 100. Values above 1000 are capped at 1000 within the supported integer range |
 
 **Returns:** `Page, error` — `{items: Entry[], cursor: string, has_more: boolean}`
+
+Keep the prefix and page size stable, pass the returned cursor as `after`, and stop when `has_more` is false. Concurrent changes can affect later pages.
 
 ## Conditional Writes
 
@@ -187,7 +191,7 @@ local errors = require("errors")
 -- create only if the key does not exist
 local e, err = cache:put("lock:job-1", owner, { only_if_absent = true })
 if err and err:kind() == errors.ALREADY_EXISTS then
-    -- someone else holds it
+    return nil, err  -- another writer already created the key
 elseif err then
     return nil, err
 end
@@ -197,7 +201,7 @@ local cur, read_err = cache:entry("config")
 if read_err then return nil, read_err end
 local e2, err2 = cache:put("config", new_value, { if_version = cur.version })
 if err2 and err2:kind() == errors.CONFLICT then
-    -- a concurrent writer changed it; re-read and retry
+    return nil, err2  -- the caller can reread and recompute within its retry budget
 elseif err2 then
     return nil, err2
 end
@@ -216,6 +220,10 @@ end
 <warning>
 Conditional writes require a store whose <code>info().conditional_put</code> is true (the memory and <code>store.kv.raft</code> stores). On <code>store.kv.crdt</code> and <code>store.sql</code> they return an <code>errors.INVALID</code> error — use <code>store.kv.raft</code> when you need conditional writes.
 </warning>
+
+A stale version returns `errors.CONFLICT`. If the key disappeared, memory and Raft return `errors.NOT_FOUND` instead. Pass the version string unchanged. Raft rejects a positive `ttl` combined with `if_version`. Memory accepts that combination and applies the new TTL.
+
+For both `set` and `put`, TTL is measured in seconds. Omitted or zero means no requested expiry. Use finite positive values that fit a duration of at least one nanosecond and less than 2^63 nanoseconds. Backend expiry resolution can be coarser.
 
 ## Store Capabilities
 
@@ -241,8 +249,8 @@ if err then return nil, err end
 ```lua
 local info, err = cache:info()
 if err then return nil, err end
-if info.consistency == store.consistency.LINEARIZABLE then
-    -- safe to use compare-and-set
+if info.conditional_put and info.versioned then
+    -- check consistency separately when coordinating across nodes
 end
 ```
 
