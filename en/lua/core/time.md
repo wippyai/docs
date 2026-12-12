@@ -57,7 +57,7 @@ if err then
 end
 local meeting = time.date(2024, time.JANUARY, 15, 14, 0, 0, 0, ny)
 
--- Defaults to local timezone if not specified
+-- Omitting the location uses UTC
 local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 ```
 
@@ -70,9 +70,11 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 | `minute` | number | Minute (0-59) |
 | `second` | number | Second (0-59) |
 | `nanosecond` | number | Nanosecond (0-999999999) |
-| `location` | Location | Timezone (optional, defaults to local) |
+| `location` | Location | Optional Location, defaults to UTC |
 
 **Returns:** `Time`
+
+Use whole numbers for the seven components. Omit the location or pass a Location object. An explicit `nil` in position eight raises an argument error. Calendar overflow normalizes, so February 30 of 2024 becomes March 1. For strict input compare the returned components with the requested ones.
 
 ### Create from a Unix Timestamp
 
@@ -96,6 +98,8 @@ local t = time.unix(js_timestamp // 1000, (js_timestamp % 1000) * 1000000)
 
 **Returns:** `Time`
 
+Both Unix arguments are required and must be whole numbers. The result uses UTC. The offset can cross a second boundary. For example, `time.unix(0, -1)` represents one nanosecond before the epoch.
+
 ### Parse from a String
 
 Parse time strings using Go's reference time format: `Mon Jan 2 15:04:05 MST 2006`.
@@ -110,10 +114,11 @@ end
 -- Parse custom format
 local t, err = time.parse("2006-01-02", "2024-12-29")
 local t, err = time.parse("15:04:05", "14:30:00")
-local t, err = time.parse("2006-01-02 15:04:05 MST", "2024-12-29 14:30:00 EST")
+local t, err = time.parse("2006-01-02 15:04:05 -0700", "2024-12-29 14:30:00 -0500")
 
 -- Parse in specific timezone
-local ny, _ = time.load_location("America/New_York")
+local ny, err = time.load_location("America/New_York")
+if err then return nil, err end
 local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 ```
 
@@ -121,9 +126,11 @@ local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 |-----------|------|-------------|
 | `layout` | string | Go time format layout |
 | `value` | string | String to parse |
-| `location` | Location | Default time zone (optional) |
+| `location` | Location | Optional Location for zone-free input, defaults to UTC |
 
 **Returns:** `Time, error`
+
+Check the location lookup before parsing. An invalid location argument raises. Malformed date text returns `nil, err`. Prefer a numeric offset or an explicit region when the instant matters. A zone abbreviation alone can be ambiguous.
 
 ## Time Methods
 
@@ -133,16 +140,16 @@ local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 local t = time.now()
 
 -- Add duration (accepts number, string, or Duration)
-local tomorrow = t:add("24h")
+local later_by_day = t:add("24h")
 local later = t:add(5 * time.MINUTE)
 local d, _ = time.parse_duration("1h30m")
 local future = t:add(d)
 
 -- Subtract time to get duration
-local diff = tomorrow:sub(t)  -- returns Duration
+local diff = later_by_day:sub(t)  -- returns Duration
 print(diff:hours())           -- 24
 
--- Add calendar units (handles month boundaries correctly)
+-- Calendar additions normalize overflow, including short months
 local next_month = t:add_date(0, 1, 0)   -- add 1 month
 local next_year = t:add_date(1, 0, 0)    -- add 1 year
 local last_week = t:add_date(0, 0, -7)   -- subtract 7 days
@@ -153,6 +160,8 @@ local last_week = t:add_date(0, 0, -7)   -- subtract 7 days
 | `add(duration)` | number/string/Duration | Time | Add duration |
 | `sub(time)` | Time | Duration | Difference between times |
 | `add_date(years, months, days)` | numbers | Time | Add calendar units |
+
+For a daily appointment use `t:add_date(0, 0, 1)` in its intended region. The elapsed time between local noons can be 23 or 25 hours across daylight saving changes. For a fixed elapsed interval use `t:add("24h")`. Adding a month to January 31 can normalize into March.
 
 ### Comparison
 
@@ -187,6 +196,8 @@ t:format("Mon Jan 2, 2006")     -- "Sun Dec 29, 2024"
 | `format(layout)` | string | string | Format using Go layout |
 | `format_rfc3339()` | - | string | Format as RFC3339 |
 
+Use `t:format(time.RFC3339NANO)` to retain fractional seconds. The output trims trailing zeros. For a fixed millisecond field, use `t:format("2006-01-02T15:04:05.000Z07:00")`.
+
 ### Unix Timestamps
 
 ```lua
@@ -195,6 +206,8 @@ local t = time.now()
 t:unix()       -- seconds since epoch
 t:unix_nano()  -- nanoseconds since epoch
 ```
+
+Both epoch getters return integers. Use `:unix_nano()` only for instants that fit a signed 64-bit nanosecond count. Keep seconds and nanosecond components separate when a peer converts large numbers to floating point.
 
 ### Components
 
@@ -226,7 +239,7 @@ t:is_zero()     -- true if zero value
 local t = time.now()
 
 t:utc()                    -- convert to UTC
-t:in_local()               -- convert to local timezone
+t:in_local()               -- UTC compatibility view
 t:in_location(ny)          -- convert to specific timezone
 t:location()               -- get current Location
 t:location():string()      -- get timezone name
@@ -235,7 +248,7 @@ t:location():string()      -- get timezone name
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
 | `utc()` | - | Time | Convert to UTC |
-| `in_local()` | - | Time | Convert to the local time zone |
+| `in_local()` | - | Time | Return the UTC view |
 | `in_location(loc)` | Location | Time | Convert to a specified time zone |
 | `location()` | - | Location | Return the current time zone |
 
@@ -256,6 +269,8 @@ t:truncate(minute_duration)  -- truncate to 15-minute boundary
 |--------|------------|---------|-------------|
 | `round(duration)` | Duration | Time | Round to nearest multiple |
 | `truncate(duration)` | Duration | Time | Truncate to multiple |
+
+Rounding uses absolute elapsed boundaries. In a fixed +05:30 location, truncating 10:15 to a multiple of an hour produces 09:30. For a local calendar hour, construct the boundary in the reporting location and account for repeated hours.
 
 ## Duration
 
@@ -279,6 +294,8 @@ local d, err = time.parse_duration(5 * time.MINUTE)
 | `value` | number/string/Duration | Duration to parse |
 
 **Returns:** `Duration, error`
+
+Numeric durations count nanoseconds and must be finite and within the signed 64-bit range. Fractions of a nanosecond truncate toward zero. The integer getters for microseconds and milliseconds also truncate toward zero. Use `:nanoseconds()` to check the sign of a very short interval.
 
 ### Duration Methods
 
@@ -346,14 +363,18 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0, ist)
 
 ```lua
 time.utc      -- UTC timezone
-time.localtz  -- Local system timezone
+time.localtz  -- UTC compatibility alias
 ```
+
+Wippy also resolves `time.load_location("Local")` to UTC. Load the intended IANA name for regional calendar rules.
 
 ## Scheduling
 
+Use `after`, `timer` and `ticker` in a scheduled process with a positive duration. Check the constructor error before using the result. A missing process context can raise even when the duration is valid.
+
 ### `sleep`
 
-Suspend execution for the specified duration. Workflow execution records the sleep for deterministic replay.
+Suspend the current caller for the specified duration. In a process, nonpositive delays complete immediately. Malformed duration input returns `nil, err`. Validate dynamic polling periods before entering a loop. Workflow execution records the sleep for deterministic replay.
 
 ```lua
 time.sleep("5s")
@@ -363,7 +384,7 @@ time.sleep(500 * time.MILLISECOND)
 for attempt = 1, 3 do
     local ok = try_operation()
     if ok then break end
-    time.sleep(tostring(attempt) .. "s")
+    if attempt < 3 then time.sleep(tostring(attempt) .. "s") end
 end
 ```
 
@@ -373,7 +394,7 @@ end
 
 ### `after`
 
-Returns a channel that receives one value after the duration. The channel can be used with `channel.select`.
+Returns a channel that delivers one UTC Time and then closes. Retire the case after delivery and check the receive status before using the timestamp. The channel can be used with `channel.select`.
 
 ```lua
 -- Simple timeout
@@ -391,6 +412,9 @@ local result = channel.select{
     timeout_ch:case_receive()
 }
 
+if not result.ok then
+    return nil, errors.new("input closed")
+end
 if result.channel == timeout_ch then
     return nil, errors.new({message = "Request timed out", kind = errors.TIMEOUT})
 end
@@ -413,8 +437,8 @@ if err then
 end
 
 -- Wait for timer
-timer:response():receive()
-send_reminder()
+local fired_at, ok = timer:response():receive()
+if ok then send_reminder() end
 
 -- Reset on activity
 local idle_timer, err = time.timer("5m")
@@ -427,15 +451,22 @@ while true do
         user_activity:case_receive(),
         idle_ch:case_receive()
     }
+    if not r.ok then
+        idle_timer:stop()
+        break
+    end
     if r.channel == idle_ch then
         logout_user()
         break
     end
-    idle_timer:reset("5m")
+    if not idle_timer:reset("5m") then
+        -- Activity wins under this policy. Replace the uncertain timer.
+        idle_timer:stop()
+        idle_timer, err = time.timer("5m")
+        if err then return nil, err end
+        idle_ch = idle_timer:response()
+    end
 end
-
--- Stop timer
-timer:stop()
 ```
 
 | Parameter | Type | Description |
@@ -451,9 +482,11 @@ timer:stop()
 | `stop()` | - | boolean | Cancel timer |
 | `reset(duration)` | number/string/Duration | boolean | Reset with new duration |
 
+A reset requires a positive duration. Invalid reset input raises an error. A true result indicates that the timer was active. A false result alone cannot establish which operation won a race. After consuming a one-shot, use a new timer for a new deadline. Keep the handle for cancellation and use its response channel for selection.
+
 ### `ticker`
 
-Creates a repeating timer that fires at regular intervals.
+Creates a ticker that fires at regular intervals. Slow consumers can miss ticks. Track required work separately when every interval matters. To change the interval, create a replacement and retire the old handle.
 
 ```lua
 -- Periodic task
@@ -464,21 +497,24 @@ end
 local ch = ticker:response()
 
 while true do
-    local tick_time = ch:receive()
+    local tick_time, ok = ch:receive()
+    if not ok then break end
     check_health()
 end
+ticker:stop()
 ```
 
-The loop above is intended for a long-running process. A separate finite rate-limiting pattern is:
+The loop above is intended for a long-running process. For finite work, stop the ticker when the loop exits. Buffered ticks can arrive close together. Use a fresh delay after each item if the contract requires minimum spacing.
 
 ```lua
--- Rate limiting
+-- Periodic item processing
 local ticker, err = time.ticker("100ms")
 if err then
     return nil, err
 end
 for _, item in ipairs(items) do
-    ticker:response():receive()
+    local _, ok = ticker:response():receive()
+    if not ok then break end
     process(item)
 end
 ticker:stop()
@@ -573,7 +609,7 @@ time.SATURDAY   -- 6
 | Parse failed | `errors.INVALID` | no |
 | Empty location name | `errors.INVALID` | no |
 | Location not found | `errors.NOT_FOUND` | no |
-| Duration <= 0 (timer/ticker) | `errors.INVALID` | no |
+| Duration <= 0 (after/timer/ticker) | `errors.INVALID` | no |
 
 ```lua
 local t, err = time.parse(time.RFC3339, "invalid")
