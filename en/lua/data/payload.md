@@ -69,6 +69,8 @@ local err_p = payload.new(errors.new("something failed"))
 
 **Returns:** `Payload`
 
+Wrapping a table keeps a reference to it. Later mutations are visible through `p:data()`. A string containing JSON also stays a Lua value. Transcoding that string to JSON encodes a string. To produce a JSON object, start with a table or explicitly decode and check the input first.
+
 ## Getting Format
 
 Read the payload's format identifier:
@@ -143,6 +145,10 @@ end
 
 **Returns:** `Payload, error`
 
+The result is another payload. The original keeps its format. Use `get_format()` to inspect the representation and `data()` to obtain the Lua value. For a sink that requires JSON text, use [JSON encoding](lua/data/json.md) on the original value. Calling `json_p:data()` converts back to Lua.
+
+A same-format conversion passes the underlying payload through without decoding it. For example, a received MessagePack payload can pass a conversion to `payload.format.MSGPACK` and still fail during extraction. Each MessagePack payload must contain exactly one value. Frame streams before handing individual values to the decoder.
+
 ## Unmarshalling
 
 Decode a payload to a Lua value regardless of its source format:
@@ -157,6 +163,8 @@ end
 `unmarshal()` behaves like `data()`: both transcode non-Lua payloads to the Lua format and return the resulting Lua value. The only difference is that `unmarshal()` returns an error when the transcoded data is not a valid Lua value, whereas `data()` returns `nil`.
 
 **Returns:** `any, error`
+
+Check the error first. A successful extraction can yield `false` or `nil`. Check the application schema separately, even after `unmarshal()` succeeds.
 
 ## Async Results
 
@@ -201,6 +209,8 @@ print(result.computed_value)
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
 | Transcoding failure | `errors.INTERNAL` | no |
-| Result not valid Lua value | `errors.INTERNAL` | no |
+| Invalid converted Lua value in `unmarshal()` | `errors.INTERNAL` | no |
+
+Extraction and transcoding require an execution context. A missing context or a missing required transcoder raises a Lua error. With a transcoder installed, an unsupported conversion returns `nil, err`. An identifier such as `payload.format.ERROR` describes a representation without guaranteeing a conversion route.
 
 See [Error Handling](lua/core/errors.md) for working with errors.
