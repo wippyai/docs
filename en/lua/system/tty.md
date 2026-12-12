@@ -329,29 +329,30 @@ local child = assert(process.with_options({terminal = grant})
     :spawn_monitored("app:child", "app:workers"))
 ```
 
-Admission consumes the grant transactionally: a rejected start restores an unresolved grant, while a process that has resolved the port consumes it permanently. A host that does not support terminal attachments rejects the spawn instead of dropping the option. See [Processes](lua/core/process.md#spawner-with-options).
+Admission consumes the grant transactionally: a rejected start restores an unresolved grant, while a process that has resolved the port consumes that grant permanently. While admission is pending or a producer holds the port, `grant()` returns nil and an error. Once the producer retires, the creator can request a fresh grant on the surviving viewport. Closing a surface alone leaves the port attached. A host that does not support terminal attachments rejects the spawn instead of dropping the option. See [Processes](lua/core/process.md#spawner-with-options).
 
 **Returns:** `string, error`
 
 ### viewport:handle()
 
-Return the local viewer handle for `tty.attach`.
+Return the local viewer handle for `tty.attach`. The creating process retains creator authority when it reattaches its own live handle.
 
-**Returns:** `string`
+**Returns:** A handle string on success, or nil and an error on access failure.
 
 ### viewport:snapshot(after_revision?)
 
 Read the current dimensions, rows, cursor, and revision. With `after_revision`, return `nil` when the revision is unchanged.
 
 ```lua
-local frame = view:snapshot(revision)
+local frame, err = view:snapshot(revision)
+if err then return nil, err end
 if frame then
     revision = frame.revision
     canvas:put_rows(2, 2, frame.rows, inner_width)
 end
 ```
 
-**Returns:** `snapshot` or `nil`
+**Returns:** A snapshot when the supplied integer differs from the current revision, nil on equality, or nil and an error on access failure. For the first sample call `view:snapshot()` without an argument.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -361,29 +362,29 @@ end
 | `rows` | string[] | Rows last published by the producer |
 | `cursor` | table | `{x, y, visible}` in one-based coordinates, absent until the producer publishes explicit cursor state |
 | `images` | table[] | Retained image placement metadata |
-| `layers` | table[] | Ordered presentation layers |
+| `layers` | string[] | Ordered presentation layers |
 | `images_omitted` | boolean | Image resources exist but are not retained by this plain snapshot |
 
 A page resolves terminal-default cells and omitted rows to explicit colors. The
 creator can change it with `viewport:set_page(page)`; passing `nil` restores the
 producer's original rows. Page changes advance the revision without requiring
-the producer to repaint.
+the producer to repaint. Reapplying the same colors with different hex letter case leaves the revision unchanged.
 
 ### viewport:updates()
 
-Return a channel of coalesced revision watermarks. `receive()` yields the revision number; `case_receive()` composes with `channel.select`.
+Return a channel of coalesced revision watermarks. `receive()` yields a revision and true while open, or nil and false on closure. `case_receive()` composes with `channel.select`.
 
 ```lua
 local updates = assert(view:updates())
 ```
 
-Updates are bounded hints, not an event log. A slow viewer receives only the newest watermark and must call `snapshot()` for state. Presentation and resize never block on a slow viewer.
+Updates are bounded hints, not an event log. Subscribe before reading the initial snapshot. Intermediate revisions can be skipped and a received hint can already be stale. Read `snapshot(last_applied)` and track the revision of the frame actually rendered. Repeated `updates()` calls on one view share the same channel. Check `selected.ok` before using a selected value. Presentation and resize never block on a slow viewer.
 
 **Returns:** `ViewportUpdateChannel, error`
 
 ### viewport:send(event)
 
-Forward a validated event record to the producer. The producer must have called `tty.start()`; otherwise the call fails rather than dropping the event.
+Forward a validated event record to the producer. For ordinary input, the producer must have called `tty.start()`. Use `resize` for geometry changes.
 
 ```lua
 assert(view:send(event))
@@ -394,7 +395,7 @@ assert(view:send({type = "close"}))
 
 ### viewport:resize(width, height)
 
-Update the viewport geometry. When the size changes, viewers get a new revision and the producer receives a `resize` event.
+Update the viewport geometry. When the size changes, viewers get a new revision. You can resize before a producer attaches. The local broker also sends a `resize` event to an attached producer, even if the dimensions are unchanged.
 
 **Returns:** `boolean, error`
 
