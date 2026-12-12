@@ -81,7 +81,7 @@ if content_encoding == "gzip" then
     if body_err then return nil, body_err end
     local decompressed, err = compress.gzip.decode(body)
     if err then
-        return nil, errors.new("Invalid gzip data"):kind(errors.INVALID)
+        return nil, err
     end
     body = decompressed
 end
