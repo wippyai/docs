@@ -216,7 +216,7 @@ process.upgrade(nil, preserved_state)
 
 `process.upgrade` is a terminal control transfer: it clears the current execution and starts the requested definition with the same PID. Code after the call does not run in the old execution.
 
-Unread messages from the inbox and listeners, and unread lifecycle events, survive in admission order. Consumed messages are not replayed. The replacement recreates its listeners and receives the original envelopes through its own handlers. Explicit `unlisten()` discards that listener's buffered messages.
+Unread messages from the inbox and listeners, and unread lifecycle events, survive in admission order. Consumed messages are not replayed. The replacement recreates its listeners and receives the original envelopes through its own handlers. Explicit `process.unlisten(ch)` excludes that listener's buffered messages from upgrade replay. Drain them from the old handle before upgrading if they are still needed.
 
 Process-owned context values survive, but coroutine state, application-created channels, timers, sockets, and their queued results belong to the old execution and must be recreated. A failed upgrade terminates the process; this handoff does not persist messages across process exit.
 
