@@ -87,13 +87,13 @@ This function is available only while a queue consumer is processing a message.
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `id()` | `string, error` | Unique message identifier |
+| `id()` | `string, error` | Transport message identifier |
 | `header(key)` | `string, error` | Single header value as a string (nil if missing) |
 | `headers()` | `table, error` | All message headers |
 | `ack()` | `boolean, error` | Acknowledge processing (single-shot) |
 | `nack()` | `boolean, error` | Signal failure for redelivery or dead-letter (single-shot) |
 
-The runtime auto-acks on handler success and auto-nacks on handler error. Call `ack`/`nack` only to settle early. Settlement is single-shot, and a `Message` is invalid after its consumer handler returns.
+For an unsettled delivery the runtime attempts ack on handler success and nack on invocation error. Call `ack` or `nack` only to settle early. The first attempt consumes the settlement claim even if its callback fails. With AMQP `auto_ack: true`, both methods return `nil, error` of kind `errors.INVALID` because the broker has already acknowledged delivery. Metadata remains readable until the handler returns. The message handle is then invalid.
 
 ## Queue Info
 

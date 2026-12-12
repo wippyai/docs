@@ -60,8 +60,11 @@ local function main(order)
         return nil, msg_err
     end
 
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
+
     logger:info("processing order", {
-        message_id = msg:id(),
+        message_id = message_id,
         order_id = order.id
     })
 
@@ -83,16 +86,20 @@ return {main = main}
 
 ## Acknowledgment
 
-Unless the handler explicitly settles the delivery, the consumer uses the function invocation result:
+For an unsettled delivery, the consumer uses the function invocation result.
 
-| Handler outcome | Action | Effect |
-|-----------------|--------|--------|
-| Completes without an invocation error | Ack | Message removed from queue |
-| Returns or raises an invocation error | Nack | Redelivery is driver-dependent |
+| Handler outcome | Action |
+|-----------------|--------|
+| Normal return, including `false` | Attempt to acknowledge |
+| Invocation error, including a raised error | Attempt to reject the delivery according to the driver’s policy |
 
-Ordinary return values, including `false`, do not select acknowledgment behavior. Call `msg:ack()` or `msg:nack()` to settle explicitly. Settlement is single-shot: the first settlement wins. With AMQP `auto_ack: true`, the broker acknowledges on delivery, so a later handler failure cannot cause broker redelivery.
+Return an invocation error when required work fails. A plain `false` can represent a valid business decision and still leads to acknowledgment.
 
-The handler can settle the message itself with `queue.message()` and `msg:ack()` / `msg:nack()`; the consumer then skips its own ack/nack.
+Use `msg:ack()` or `msg:nack()` for an early decision only. Check both return values. The first call claims the delivery before invoking the driver. If the driver reports an error, the claim remains spent. The consumer skips automatic settlement, and a second call returns an error of kind `errors.INVALID`. Reconcile uncertain effects using a stable application key.
+
+With AMQP `auto_ack: true`, the broker acknowledges on delivery. The handler can read metadata, but both settlement methods return an error of kind `errors.INVALID`. A handler failure cannot request broker redelivery. Keep `auto_ack: false` when acknowledgment must depend on processing. The memory driver ignores this option.
+
+Read the metadata you need before returning. A retained message handle becomes invalid after the handler finishes.
 
 ## Worker Pool
 
