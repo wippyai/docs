@@ -1,6 +1,6 @@
 ---
 title: "Expression Language"
-description: "Evaluate dynamic expressions using expr-lang syntax. Compile and execute safe expressions for filtering, validation, and rule evaluation without full…"
+description: "Evaluate formulas, filters and validation rules with expr-lang. Compile reusable programs and supply fresh inputs for each run."
 ---
 
 # Expression Language
@@ -18,7 +18,7 @@ local expr = require("expr")
 
 ## Caching
 
-`expr.eval` keeps an internal LRU cache of compiled expressions (default capacity 1000). The cache is built into the module and requires no configuration.
+`expr.eval` keeps an internal LRU cache of compiled expressions (default capacity 1000). The expression text is the cache key. Each call evaluates the compiled expression with the supplied environment. Keep the text stable and pass changing data through the environment.
 
 ## Evaluating Expressions
 
@@ -92,16 +92,26 @@ end
 
 ## Running Compiled Programs
 
+The optional environment passed to `expr.compile` helps check names and types. Supply the actual values again to `program:run`. For example, a misspelling of `quantity` can be caught at compile time with this sample environment.
+
+```lua
+local program, err = expr.compile("price * quantity", {price = 0, quantity = 0})
+if err then return nil, err end
+local amount, run_err = program:run({price = 12, quantity = 3})
+if run_err then return nil, run_err end
+-- amount == 36
+```
+
 Run a compiled expression with the provided environment:
 
 ```lua
 -- Validation rule
-local validator, compile_err = expr.compile("len(password) >= 8 and len(password) <= 128")
+local validator, compile_err = expr.compile("len(title) >= 8 and len(title) <= 128")
 if compile_err then
     return nil, compile_err
 end
 
-local valid, run_err = validator:run({password = "securepass123"})
+local valid, run_err = validator:run({title = "June report"})
 if run_err then
     return nil, run_err
 end
@@ -148,11 +158,27 @@ if upper_err then
     return nil, upper_err
 end
 
-local total, sum_err = expr.eval("sum(values)", {values = {1, 2, 3, 4}})
+local total, sum_err = expr.eval("sum(amounts)", {amounts = {1, 2, 3, 4}})
 if sum_err then
     return nil, sum_err
 end
 -- maximum == 5, uppercase == "HELLO", and total == 10
+```
+
+When a field shares a name with a built-in, use `$env` to select it explicitly. In `expr.eval`, the bare name `values` resolves to a built-in function.
+
+```lua
+local total, err = expr.eval("sum($env.values)", {values = {1, 2, 3, 4}})
+if err then return nil, err end
+-- total == 10
+```
+
+Array indices in the expression start at zero. A result array converted back to Lua starts at one.
+
+```lua
+local doubled, err = expr.eval("map(items, {# * 2})", {items = {3, 5}})
+if err then return nil, err end
+-- doubled[1] == 6 and doubled[2] == 10
 ```
 
 Other built-ins include `min`, `abs`, `ceil`, `floor`, `len`, `lower`, and
@@ -160,6 +186,8 @@ Other built-ins include `min`, `abs`, `ceil`, `floor`, `len`, `lower`, and
 `in` for membership tests.
 
 ## Errors
+
+Check the error before interpreting the result. A predicate can successfully return `false, nil` and the expression `"nil"` returns `nil, nil`. Validate the result type separately when your application requires a number or a boolean.
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
