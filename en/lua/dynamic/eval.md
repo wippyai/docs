@@ -72,7 +72,9 @@ expr.eval("'hello' + ' ' + 'world'")
 
 ## eval_runner Module
 
-Full Lua execution with security controls.
+Declare `eval_runner` in the calling entry's `modules` and load it with `require("eval_runner")`. The examples below use fixed source and assume the required permissions. Keep variable inputs in `args` or `context`.
+
+With a nonempty `method`, the source returns a table exporting the requested function. The function receives the positional arguments. With an omitted or empty `method`, the chunk itself receives them through `...`.
 
 ```lua
 local runner = require("eval_runner")
@@ -87,6 +89,7 @@ local result, err = runner.run({
     method = "double",
     args = {21}
 })
+if err then return nil, err end
 -- result = 42
 ```
 
@@ -96,17 +99,17 @@ local result, err = runner.run({
 |-----------|------|-------------|
 | `source` | string | Lua source code (required) |
 | `method` | string | Function to call in returned table |
-| `args` | any[] | Arguments passed to function |
+| `args` | any[] | Dense sequence of positional arguments. Wrap one record in an outer array. |
 | `modules` | string[] | Allowed builtin modules |
 | `imports` | table | Registry entries to import |
-| `context` | table | Values available as `ctx` |
+| `context` | table | Named values read through the `ctx` module |
 | `allow_classes` | string[] | Additional module classes |
-| `custom_modules` | table | Custom tables as modules |
+| `custom_modules` | table | Named data tables injected as globals |
 | `limits` | table | Execution limits for this run |
 
 ### Step Limit
 
-`limits.max_steps` bounds how long one `runner.run` may execute:
+`limits.max_steps` bounds the scheduler turns of one `runner.run`:
 
 ```lua
 local result, err = runner.run({
@@ -146,7 +149,7 @@ runner.run({
 })
 ```
 
-Modules not in the list cannot be required.
+A nonempty list selects the requested builtins. An omitted or empty list selects host defaults subject to class filtering. Use an explicit nonempty list when the application needs a specific set. Registry imports and custom tables are separate configuration fields.
 
 ### Registry Imports
 
@@ -195,27 +198,33 @@ runner.run({
         return sdk.version
     ]],
     custom_modules = {
-        sdk = {version = "1.0.0", api_key = "xxx"}
+        sdk = {version = "1.0.0"}
     }
 })
 ```
 
 ### Context Values
 
-Pass data accessible as `ctx`:
+Read named values through the `ctx` module. Check the inner lookup independently of the outer execution result.
 
 ```lua
-runner.run({
+local result, err = runner.run({
     source = [[
-        return "Hello, " .. ctx.get("user")
+        local ctx = require("ctx")
+        local name, lookup_err = ctx.get("user")
+        if lookup_err then return "missing" end
+        return "Hello, " .. name
     ]],
+    modules = {"ctx"},
     context = {user = "Alice"}
 })
+if err then return nil, err end
+-- result = "Hello, Alice"
 ```
 
 ### Compiling Programs
 
-`runner.compile` validates source and reports its entrypoint and modules without running it:
+`runner.compile` compiles the source and reports the requested method and selected builtin modules. The method can still be absent from the returned table. Only execution resolves that export.
 
 ```lua
 local program, err = runner.compile([[
@@ -225,11 +234,12 @@ local program, err = runner.compile([[
     return { process = process }
 ]], "process", {modules = {"json"}})
 
+if err then return nil, err end
 program:method()   -- "process"  (string)
 program:modules()  -- {"json"}    (string[])
 ```
 
-The options table accepts the same `modules` and `imports` fields as `runner.run`, and the same `eval.module` and `eval.import` permission checks apply. The compiled program is informational; execute by calling `runner.run` with the source and method.
+The compile options table accepts the same `modules` and `imports` fields as `runner.run`, and the same `eval.module` and `eval.import` permission checks apply. The compiled program is informational; execute by calling `runner.run` with the source and method.
 
 ## Security Model
 
@@ -292,53 +302,45 @@ if err then
     if err:kind() == errors.PERMISSION_DENIED then
         -- Access denied by security policy
     elseif err:kind() == errors.INVALID then
-        -- Invalid source or configuration
+        -- Missing or empty run source, or invalid limits
     elseif err:kind() == errors.INTERNAL then
-        -- Execution or compilation error
+        -- Execution or compilation failure, including a syntax error
     end
 end
 ```
 
 ## Use Cases
 
-### Plugin System
+### Plugin preflight
+
+For a reviewed plugin, compile its source with the intended method and module list. Check the returned metadata, then run the same source against a known input before accepting it. A successful compile cannot establish the result shape, import availability or behavior of the exported method. Keep the plugin revision and expected fixture result together.
+
+### Repeated calculations
+
+For a fixed expression, use the executable program returned by `expr.compile`. The `eval_runner` Program has only `method()` and `modules()`.
 
 ```lua
-local plugins = registry.find({meta = {type = "plugin"}})
-
-for _, plugin in ipairs(plugins) do
-    local source = plugin:data().source
-    runner.run({
-        source = source,
-        method = "init",
-        modules = {"json", "time"},
-        context = {config = app_config}
-    })
-end
+local expr = require("expr")
+local program, err = expr.compile("price * quantity")
+if err then return nil, err end
+return program:run({price = 10, quantity = 5})
 ```
 
-### Template Evaluation
+### Positional inputs
+
+A direct chunk can operate on a record supplied by the caller. Pass the record as one argument and check the run error before using the result. A boolean `false` can be a successful result.
 
 ```lua
-local template = "Hello, {{name}}! You have {{count}} messages."
-local compiled = expr.compile("name")
-
--- Fast repeated evaluation
-for _, user in ipairs(users) do
-    local greeting = compiled:run({name = user.name})
-end
-```
-
-### User Scripts
-
-```lua
-local user_code = request:body()
-
 local result, err = runner.run({
-    source = user_code,
-    modules = {"json", "text"},  -- Safe modules only
-    context = {data = input_data}
+    source = [[
+        local item = ...
+        return item.quantity > 0
+    ]],
+    args = {{quantity = 0}},
+    limits = {max_steps = 10}
 })
+if err then return nil, err end
+return result
 ```
 
 ## See Also
