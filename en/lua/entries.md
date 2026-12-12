@@ -7,7 +7,7 @@ description: "Configuration for Lua-based entries: functions, processes, workflo
 
 Lua entry kinds define how source code is loaded and executed as a function, process, workflow, or library.
 
-This page is a configuration reference. YAML blocks are partial entry definitions intended to be placed under an `entries:` mapping in a Wippy index; they are not complete applications by themselves. Referenced source files, imports, dependencies, process hosts, and security policies must exist in the surrounding project.
+This page is a configuration reference. YAML blocks are partial entry definitions intended to be placed in an `entries:` sequence in a Wippy index; they are not complete applications by themselves. Referenced source files, imports, dependencies, process hosts, and security policies must exist in the surrounding project.
 
 ## Entry Kinds
 
@@ -37,6 +37,28 @@ All Lua entries share these fields:
 | `meta` | no | Searchable metadata |
 
 `pool` applies only to `function.lua`. `security` applies to `function.lua` and `process.lua`.
+
+### From YAML to a registry entry
+
+For a single entry, place the namespace, name and kind at the document root. In a batch, keep the namespace at the document root and put each entry in the `entries` sequence. For example, this single entry exports a function named `run`.
+
+```yaml
+namespace: app.reports
+name: count
+kind: function.lua
+meta:
+  type: report
+method: run
+source: |
+  local function run(rows)
+      return #rows
+  end
+  return { run = run }
+```
+
+The Lua registry view has `id = "app.reports:count"`, `kind = "function.lua"`, `meta.type = "report"`, `data.method = "run"` and the Lua text in `data.source`. When you use an explicit `data` mapping, put every kind-specific field inside it. Sibling fields such as `method` will otherwise be left out of the payload.
+
+A relative `file://count.lua` resolves from the definition file's directory. The loaded entry carries the source text. Moving that file can require updating the reference while keeping the entry ID stable.
 
 ## `function.lua`
 
@@ -182,12 +204,12 @@ Use `pool` to configure how a function entry executes:
 
 | Type | Behavior |
 |------|----------|
-| `inline` | Synchronous execution in the caller's goroutine. No isolation between calls. |
-| `lazy` | Zero idle workers, spawn on demand, tear down when idle. |
+| `inline` | Synchronous execution in the caller's goroutine. Calls sharing the inline pool are serialized. |
+| `lazy` | Starts with no workers, creates them on demand and reclaims idle workers. |
 | `static` | Fixed-size channel-based pool. Predictable under steady load. |
 | `adaptive` | Auto-scaling pool — grows under load, shrinks when idle. |
 
-When `type` is omitted, the pool is auto-selected from the other fields: a lazy pool by default, a static pool if `workers` is set, an inline pool if only `size` is set.
+With `type` omitted and nonnegative settings, positive `workers` selects static. Otherwise a positive `max_size` selects lazy even when `size` is also set. With neither, positive `size` selects inline and zero or omitted `size` selects lazy. For example, `pool: {size: 4}` serializes calls while `pool: {type: static, size: 4}` runs four workers. The static buffer counts queued tasks separately from workers.
 
 ## Metadata
 
