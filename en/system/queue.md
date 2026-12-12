@@ -177,9 +177,23 @@ Keys under `driver_options` are scoped by driver name. A driver reads only its o
 |-----|-------------|
 | `durable` | Survive broker restart |
 | `auto_delete` | Delete when last consumer detaches |
-| `message_ttl` | Per-queue message TTL override |
-| `queue_expiry` | Unused-queue expiration |
-| `max_length` | Max messages retained |
+| `message_ttl` | Duration overriding `default_queue_ttl` for messages waiting in this queue |
+| `queue_expiry` | Duration overriding `default_queue_expiry` for an unused queue |
+| `max_length` | Maximum ready messages (nonnegative integer, zero omits the argument) |
+
+For example, to discard stale work after 15 seconds and expire an unused queue after 10 minutes, set these fields on the `queue.queue` entry.
+
+```yaml
+driver_options:
+  amqp:
+    message_ttl: "15s"
+    queue_expiry: "10m"
+    max_length: 500
+```
+
+Use nonnegative durations in whole milliseconds. Write `"15s"` or `"15000ms"`. A bare `"15000"` has no duration unit and fails declaration. Omitting an override inherits its driver default. An explicit `"0s"` suppresses the corresponding declaration argument. Broker policies may still apply.
+
+RabbitMQ applies the shorter of the queue's message TTL and an individual message's expiration. Neither limits handler execution time. Changing a local entry does not rewrite the arguments of an existing broker queue. Check the broker declaration before switching traffic.
 
 ### Codecs
 
@@ -226,9 +240,9 @@ The AMQP driver sets a matching `content-type` (`application/json` or `applicati
 | Key | Description |
 |-----|-------------|
 | `exclusive` | Single-consumer queue access |
-| `no_local` | Reject messages published on the same connection |
-| `no_wait` | Don't wait for broker confirmation on subscribe |
-| `consumer_tag` | Identifier for this subscription |
+| `no_local` | RabbitMQ ignores this AMQP flag. Use separate input and output queues to prevent feedback loops. |
+| `no_wait` | Skip the broker reply to the subscription request. Verify the consumer appears at the broker before declaring readiness. |
+| `consumer_tag` | Subscription tag prefix. The driver appends a hyphen and eight UUID characters on each subscribe. |
 
 <tip>
 Consumers respect call context and can be subject to security policies. Configure actor and policies at the lifecycle level. See <a href="./security.md">Security</a>.
