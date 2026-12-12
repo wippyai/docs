@@ -200,18 +200,30 @@ Import a PNG into bounded runtime storage, then place its handle in a complete
 surface frame:
 
 ```lua
-local image = assert(tty.image(png_bytes))
-local info = image:info() -- id, format, width, height, bytes
+local image, import_err = tty.image(png_bytes)
+if import_err then return nil, import_err end
+local info, info_err = image:info()
+if info_err then
+    image:close()
+    return nil, info_err
+end
 
-assert(surface:present(rows, {images = {{
+local stats, present_err = surface:present(rows, {images = {{
     placement_id = "preview",
     image = image,
     x = 1, y = 1, cols = 40, rows = 12,
     src = {x = 0, y = 0, width = info.width, height = info.height},
     z = 1,
     alt = "Preview",
-}}}))
+}}})
+image:close() -- This example submits the image once.
+if present_err then return nil, present_err end
+return stats
 ```
+
+`image:info()` returns an immutable record with `id`, `format`, `width`, `height` and `bytes`, or nil and an error. Pass a live handle to `present`. Keep your handle open if you plan to submit the image again.
+
+Omit `src` for the full image. An explicit crop needs positive width and height and must fit within the PNG. Use unique nonempty placement IDs of at most 128 bytes, with up to 256 placements per frame. The optional `alt` accepts up to 256 bytes and `z` is a signed 32-bit integer.
 
 `tty.image()` validates PNG bytes asynchronously. `image:read()` explicitly
 exports the encoded bytes and `image:close()` releases the reference. Source
