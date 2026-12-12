@@ -202,9 +202,10 @@ The executor versions of `call` and `async` use its configured context and optio
 
 ```lua
 -- Build reusable executor with context
-local exec = funcs.new()
-    :with_context({trace_id = "abc-123"})
-    :with_options({retry = {max_attempts = 3}})
+local scoped, context_err = funcs.new():with_context({trace_id = "abc-123"})
+if context_err then return nil, context_err end
+local exec, options_err = scoped:with_options({retry = {max_attempts = 3}})
+if options_err then return nil, options_err end
 
 -- Make multiple calls with same context
 local users, users_err = exec:call("app.api:list_users")
