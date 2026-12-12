@@ -34,13 +34,13 @@ Sources the caller lacks `cdc.source` on are omitted rather than reported as an 
 
 ## `source`
 
-Retrieve one source by its registry entry ID or replication slot name:
+Use the configured entry ID. The runtime registry indexes sources by entry ID. A PostgreSQL replication slot name is driver metadata and does not create an alias in that registry.
 
 ```lua
 local info, err = cdc.source("app:pg_cdc")
 if err then return nil, err end
 if info == nil then
-    -- no such source
+    return nil, "source is not registered"
 end
 ```
 
@@ -85,7 +85,7 @@ The Lua delivery channel has a separate fixed capacity of 64. The `buffer` optio
 
 ### `channel`
 
-Return the channel that receives change events. The first call subscribes to the source and yields; subsequent calls return the same channel. The first call can return a subscription error. Channel `:receive()` returns `value, true` for a change or `nil, false` when the stream ends:
+Return the channel that receives change events. The first call subscribes to the source and yields; subsequent calls return the same channel. The first call can return a subscription error. Channel `:receive()` returns `value, true` for a change table or a terminal error, and `nil, false` after closure. Check for a table before treating the value as a change. The cast below supplies the type after the runtime check.
 
 ```lua
 local stream, stream_err = cdc.stream("app:pg_cdc")
@@ -97,8 +97,13 @@ if subscribe_err then
 end
 
 while true do
-    local change, ok = ch:receive()
+    local item, ok = ch:receive()
     if not ok then break end
+    if type(item) ~= "table" then
+        stream:close()
+        return nil, item
+    end
+    local change = item :: cdc.Change
 
     if change.op == "snapshot" then
         seed_row(change.table, change.after)
@@ -130,7 +135,7 @@ if err then return nil, err end
 
 ## Change Event
 
-Each message received on the channel is a change table:
+After checking for a terminal error, read the following fields from the change table.
 
 | Field | Description |
 |-------|-------------|
@@ -170,7 +175,7 @@ Each message received on the channel is a change table:
 | `slot` | Replication slot name (`db.cdc.postgres`) |
 | `publication` | Postgres publication, when configured |
 | `tables` | Captured tables, when configured |
-| `streaming` | `db.cdc.sqlite`: whether the source is running; `db.cdc.postgres`: the entry's `streaming` protocol setting |
+| `streaming` | Whether the managed source is running. Read `state` to distinguish lifecycle states. The PostgreSQL entry's `streaming` setting configures the replication protocol. |
 | `failover` | Failover slot mode (`db.cdc.postgres`) |
 | `temporary` | Temporary slot (`db.cdc.postgres`) |
 | `snapshot` | Entry-level snapshot default |
@@ -182,7 +187,9 @@ Each message received on the channel is a change table:
 Branch on `capabilities` rather than on `kind`:
 
 ```lua
-local info = cdc.source("app:changes")
+local info, err = cdc.source("app:changes")
+if err then return nil, err end
+if not info then return nil, "source is not registered" end
 if not info.capabilities.before_images then
     -- before is not a guaranteed full row image; keep your own last-known state
 end
@@ -197,7 +204,7 @@ See [CDC sources](system/cdc.md#source-info) for field semantics.
 | `cdc.source` | Source entry ID | `cdc.source`; also filters `cdc.list_sources` |
 | `cdc.subscribe` | Source entry ID | `cdc.stream`, checked again when the subscription is established |
 
-A denied action returns `errors.PERMISSION_DENIED`.
+A denied direct lookup or subscription returns `errors.PERMISSION_DENIED`. An authorized `cdc.source` lookup that finds no entry returns `nil, nil`. Constructing a stream does not establish that the source exists. Check the acquisition error from `stream:channel()`.
 
 ## Errors
 
@@ -206,9 +213,9 @@ A denied action returns `errors.PERMISSION_DENIED`.
 | No context | `errors.INTERNAL` |
 | Source name required | `errors.INVALID` |
 | Invalid or unknown stream option | `errors.INVALID` |
-| `after` on a source without `capture_resume` | `errors.INVALID` |
-| Source not registered | `errors.NOT_FOUND` |
-| Source not started or replacing | `errors.UNAVAILABLE` |
+| `after` on either built-in source | `errors.INVALID` |
+| Subscription to an unregistered source | `errors.NOT_FOUND` |
+| Source unable to accept a subscription yet, stopped or replacing | `errors.UNAVAILABLE` |
 | Subscription capacity exhausted | `errors.UNAVAILABLE` |
 | Permission denied | `errors.PERMISSION_DENIED` |
 
