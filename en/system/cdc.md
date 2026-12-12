@@ -134,6 +134,14 @@ Zero selects the default; negative values are rejected. Exhausting a limit fails
 4. A Postgres source periodically acknowledges the LSN so the server can release WAL segments (`standby_interval`).
 5. The source registers under its entry ID; Lua code subscribes with [`cdc.stream`](lua/storage/cdc.md).
 
+### Snapshot recovery
+
+PostgreSQL exports a consistent snapshot using a temporary replication slot and reads the publication in a read-only repeatable-read transaction. The driver holds matching live changes during the scan and forwards those committed after the snapshot position. Snapshot scans reject publications with row filters or restricted column lists. Check the actual publication before relying on a snapshot, even when the subscriber selects only a subset of its tables.
+
+SQLite fixes a read view and registers the live observer before releasing the write fence. Changes committed during the scan can wait behind the initial rows. Both drivers have finite subscriber budgets, so check for errors throughout the handoff.
+
+After interruption, a new snapshot can help rebuild a current-state view. It cannot recover every intermediate transition or prove which application commands were issued. Keep a partially rebuilt projection separate until you can verify its coverage and reconcile concurrent writes.
+
 ## Capabilities
 
 Every source publishes what it guarantees, so consumers branch on capabilities rather than on the entry kind.

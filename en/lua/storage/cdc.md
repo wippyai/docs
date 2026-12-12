@@ -137,21 +137,25 @@ Each message received on the channel is a change table:
 | `op` | Operation: `insert`, `update`, `delete`, `snapshot` or `truncate` |
 | `schema` | Table schema |
 | `table` | Table name |
-| `relation` | Qualified relation name |
+| `relation` | PostgreSQL uses a qualified name. SQLite reports the bare table name and supplies the schema separately. |
 | `before` | Row state before the change (`update`, `delete`). A full row image is guaranteed only when the source has the `before_images` capability; `db.cdc.postgres` fills it from whatever old tuple the WAL carries, which the table's `REPLICA IDENTITY` controls |
 | `after` | Row state after the change (`insert`, `update`, `snapshot`; absent for `delete`) |
 | `source` | Source entry ID |
-| `source_id` | Source entry ID, as a registry ID |
+| `source_id` | Source entry ID string, when supplied |
 | `generation` | Source generation that produced the event |
-| `cursor` | Opaque per-event position within the source |
+| `cursor` | Opaque position when supplied. Keep it with its source and generation. Neither built-in driver accepts it for subscriber replay. |
 | `transaction` | Transaction identifier, when the driver reports one |
-| `lsn` | Log sequence number of the change (`db.cdc.postgres`) |
-| `commit_lsn` | LSN of the committing transaction (when applicable) |
+| `lsn` | PostgreSQL change position. Can be an empty string, including for SQLite. |
+| `commit_lsn` | PostgreSQL commit position for live records or the consistent snapshot position for initial rows, when provided |
 | `xid` | Transaction ID (when applicable) |
 | `unchanged` | Columns whose value was not transmitted (unchanged TOAST values) |
 | `error` | Driver-reported error description carried on the event |
 
-`before` and `after` are row maps keyed by column name.
+`before` and `after` are row maps keyed by column name. PostgreSQL sends non-null column values as strings in this adapter. Validate them against the application schema. SQLite can deliver numeric values directly. A Lua `nil` lookup alone cannot distinguish a SQL null from an absent field.
+
+On PostgreSQL updates, inspect `unchanged` before merging large columns. A listed value was omitted. Preserve a verified previous value or reconcile with the database if it is unavailable. The literal text `"<unchanged-toast>"` is ordinary column data.
+
+A snapshot initializes existing state. Its rows can share a position or transaction identifier. Use the source, relation and verified row key to identify projection records. The Lua stream has no separate snapshot-complete operation. An empty read window cannot establish completeness, especially for an empty table. Require independent evidence before removing stale records during a rebuild.
 
 ## Source Info
 
