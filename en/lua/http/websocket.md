@@ -67,9 +67,9 @@ end
 | `read_timeout` | number/string | Read timeout |
 | `write_timeout` | number/string | Write timeout |
 | `compression` | number/string | Compression mode (see Constants), or `"disabled"`, `"context_takeover"`, `"no_context_takeover"` |
-| `compression_threshold` | number | Min size to compress (0-100MB) |
-| `read_limit` | number | Max message size (0-128MB) |
-| `channel_capacity` | number | Receive channel buffer (1-10000) |
+| `compression_threshold` | number | Outbound threshold in bytes (0–100 MiB). Zero uses the negotiated mode's default. |
+| `read_limit` | number | Incoming message limit in bytes (0–128 MiB). Zero uses 16 MiB. |
+| `channel_capacity` | number | Service receive queue (1–10000, default 16). The Lua channel has a separate buffer. |
 
 **Timeout format:** Numbers are milliseconds. Strings use Go duration syntax such as `"5s"` or `"1m"`.
 
@@ -199,7 +199,12 @@ while true do
     }
 
     if r.channel == timeout then
-        client:ping()  -- Keep-alive
+        if not r.ok then break end
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         timeout, timeout_err = time.after("30s")
         if timeout_err then
             client:close()
@@ -242,10 +247,10 @@ if close_err then return nil, close_err end
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `code` | number | Close code (1000-4999), default 1000 |
-| `reason` | string | Close reason (optional) |
+| `code` | number | Wire status (1000–1003, 1007–1014 or 3000–4999), default 1000 |
+| `reason` | string | Optional valid UTF-8 reason up to 123 bytes |
 
-The call yields until the close command completes. Success returns no values; a close failure returns `nil, error`. Capture two results when checking it, because the error is the second result. Values outside the accepted numeric range are ignored and the default code `1000` is used.
+The call yields until the close command completes. Success returns no values; a close failure returns `nil, error`. Capture two results when checking it, because the error is the second result. An invalid code or malformed or oversized reason returns `nil, error` before dispatch. The owner still needs to close the connection with valid arguments. Reserved status constants such as `ABNORMAL_CLOSURE` describe observed conditions and cannot be sent.
 
 The receive channel is owned by the client; do not close it directly. A remote terminal event closes the channel. Calling `client:close()` unsubscribes the receive channel and stops the client-side producer, so use it promptly rather than relying on process shutdown cleanup.
 
@@ -375,7 +380,11 @@ if encode_err then
     client:close()
     return nil, encode_err
 end
-client:send(subscribe_payload)
+local sent, send_err = client:send(subscribe_payload)
+if not sent then
+    client:close()
+    return nil, send_err
+end
 
 local ch, channel_err = client:channel()
 if channel_err then
@@ -396,7 +405,12 @@ while true do
     }
 
     if r.channel == heartbeat then
-        client:ping()
+        if not r.ok then break end
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         heartbeat, heartbeat_err = time.after("30s")
         if heartbeat_err then
             client:close()
@@ -405,10 +419,18 @@ while true do
     elseif not r.ok then
         break  -- Connection closed
     else
+        if r.value.type ~= websocket.TYPE_TEXT or r.value.data == nil then
+            client:close()
+            return nil, errors.new({kind = errors.INVALID, message = "expected a price text message"})
+        end
         local price, decode_err = json.decode(r.value.data)
         if decode_err then
             client:close()
             return nil, decode_err
+        end
+        if type(price) ~= "table" or type(price.symbol) ~= "string" or type(price.value) ~= "number" then
+            client:close()
+            return nil, errors.new({kind = errors.INVALID, message = "invalid price record"})
         end
         update_price(price.symbol, price.value)
     end
