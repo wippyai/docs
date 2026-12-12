@@ -165,6 +165,10 @@ entries:
         dark_mode: true
 ```
 
+The same payload rule applies to a single entry with top-level `namespace`, `name` and `kind`. See [Lua entry kinds](lua/entries.md) for a complete single-entry example and the corresponding registry fields.
+
+In a batch, document-level `meta` supplies defaults. Entry metadata replaces matching top-level keys. If both provide a nested `options` mapping, the entry supplies the entire mapping for that key.
+
 ### Metadata
 
 Use `meta` for UI-friendly information:
