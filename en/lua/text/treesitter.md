@@ -288,7 +288,7 @@ if edit_err then
     return nil, edit_err
 end
 
--- Re-parse with edited tree (faster than full parse)
+-- Supply the entire new source and the edited tree.
 local parser, parser_err = treesitter.parser()
 if parser_err then
     tree:close()
@@ -307,10 +307,17 @@ if new_tree_err then
     return nil, new_tree_err
 end
 
+local changes = tree:changed_ranges(new_tree)
+-- A changed literal can keep the same syntax structure.
+print(#changes)
 new_tree:close()
 parser:close()
 tree:close()
 ```
+
+An edit describes coordinates in the old and new sources. It does not write the replacement text. Both end positions are exclusive. For insertion the old end equals the start. For deletion the new end equals the start. Check the result of `edit` before passing the tree to the parser. Keep a copy before editing if the old revision must remain readable.
+
+`changed_ranges` reports structural changes. Track the actual edited text separately when invalidating results that depend on literal values.
 
 ## Nodes
 
@@ -550,12 +557,16 @@ cursor:close()
 | `goto_next_sibling()` | `boolean` | Move to next sibling |
 | `goto_previous_sibling()` | `boolean` | Move to previous sibling |
 | `goto_descendant(index)` | - | Move to descendant by index |
-| `goto_first_child_for_byte(n)` | `integer?` | Move to child containing byte |
-| `goto_first_child_for_point(pt)` | `integer?` | Move to child containing point |
+| `goto_first_child_for_byte(n)` | `integer?` | Move to the first child ending after this byte |
+| `goto_first_child_for_point(pt)` | `integer?` | Move to the first child ending after this point |
 | `reset(node)` | - | Reset cursor to node |
 | `reset_to(cursor)` | - | Reset cursor to another cursor's position |
 | `copy()` | `Cursor` | Create copy of cursor |
 | `close()` | - | Release resources |
+
+Both child seeks return a zero-based child index or `nil`. A position in whitespace can select the next child. For strict containment compare the selected span with the requested position.
+
+`reset(node)` makes that node the traversal root. `reset_to(other)` adopts the other cursor’s path, including its depth. A copy moves independently and still requires a live owning tree.
 
 ## Language Metadata
 
