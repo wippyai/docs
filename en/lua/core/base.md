@@ -135,10 +135,10 @@ string.lower(s)   -- Convert to lowercase
 ```lua
 string.sub(s, i [,j])      -- Substring from i to j (negative indexes from end)
 string.len(s)              -- Length in bytes (or use #s)
-string.byte(s [,i [,j]])   -- Numeric codes of characters
+string.byte(s [,i [,j]])   -- Numeric byte values. Use string.byte(s, 1) for the first byte.
 string.char(...)           -- Create string from character codes
 string.rep(s, n)           -- Repeat string n times
-string.reverse(s)          -- Reverse string
+string.reverse(s)          -- Reverse bytes. This can break multibyte UTF-8 text.
 ```
 
 ### Formatting
@@ -201,7 +201,7 @@ The `math` library provides numeric constants and common mathematical operations
 
 ```lua
 math.pi       -- 3.14159...
-math.huge     -- Largest representable float
+math.huge     -- Positive infinity
 math.mininteger  -- Minimum integer
 math.maxinteger  -- Maximum integer
 ```
@@ -245,7 +245,7 @@ math.rad(d)   -- Degrees to radians
 
 ```lua
 math.random()         -- Random float [0,1)
-math.random(n)        -- Random integer [1,n]
+math.random(n)        -- Random integer [1,n] for positive n
 math.random(m, n)     -- Random integer [m,n]
 math.randomseed(x)    -- No effect; the generator is auto-seeded
 ```
