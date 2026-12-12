@@ -44,6 +44,8 @@ end
 
 The first argument supplies the cause. A string cause has no structured classification to preserve. The second argument supplies context. If it is an error object, the wrapper uses its message for context. For an error created with `errors.new("missing row")` and wrapped with `"load profile"`, both `wrapped:message()` and `tostring(wrapped)` return `"missing row"`. Inspect `wrapped:stack()` for the context.
 
+A subsequent wrapper can include earlier context in its message. Choose public response fields explicitly and keep internal diagnostics separate. Avoid routing errors by parsing message text.
+
 ## Error Methods
 
 | Method | Returns | Description |
