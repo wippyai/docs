@@ -1,6 +1,6 @@
 ---
 title: "Channels and Coroutines"
-description: "Go-style channels for inter-coroutine communication. Create buffered or unbuffered channels, send and receive values, and coordinate between…"
+description: "Go-style channels for inter-coroutine communication. Coordinate local workers with buffered or unbuffered channels, select cases, and explicit stream closure."
 ---
 
 # Channels and Coroutines
@@ -10,7 +10,7 @@ description: "Go-style channels for inter-coroutine communication. Create buffer
 
 Channels exchange values between concurrent tasks. They can be buffered or unbuffered and can be combined with `channel.select` to coordinate multiple operations.
 
-This is an API reference. The basic blocks are isolated snippets; the timeout, fan-in, and non-blocking sections are partial patterns whose named channels and callbacks come from the surrounding application. The worker-pool block is a complete in-process example.
+This is an API reference. The basic blocks are isolated snippets; the timeout and non-blocking sections use application-provided values. The fan-in example defines a helper that accepts input channels and a callback. The worker-pool block is a complete in-process example.
 
 The `channel` and `coroutine` globals are always available. Channels coordinate coroutines within one Lua process; use process messaging, functions, or queues across process boundaries.
 
@@ -32,6 +32,8 @@ local work_queue = channel.new(10)
 
 **Returns:** `channel`
 
+Omitting the capacity or passing `nil` selects zero. A negative, fractional, nonfinite or unrepresentable capacity raises an argument error. A buffer bounds queued items. Limit producer concurrency separately to bound the work retained by blocked senders.
+
 ## Sending Values
 
 Sending blocks until a receiver is ready on an unbuffered channel or until buffer space is available on a buffered channel.
@@ -50,9 +52,9 @@ jobs:close()  -- Signal no more work
 |-----------|------|-------------|
 | `value` | any | Value to send |
 
-**Returns:** `boolean`
+A successful send returns `true` once the channel accepts the value. Use a separate acknowledgment when you need to know the work completed. Tables retain their identity within the process. Hand off ownership or copy mutable fields before reusing a record.
 
-Sending to a closed channel raises an error.
+A direct send to an already closed channel raises. A sender that was blocked when the channel closed resumes with `nil, err`. Arrange for a single owner to close the output after producers finish.
 
 ## Receiving Values
 
@@ -76,9 +78,11 @@ Here, `jobs` is the application-provided queue and `process` is its task-process
 - `value, true` — a value was received
 - `nil, false` — the channel is closed and empty
 
+A received `false` or `nil` can be a valid payload. Check the second result to distinguish `nil, true` from `nil, false`.
+
 ## Closing Channels
 
-Closing a channel causes pending senders to receive an error and pending receivers to receive `nil, false`. Closing an already closed channel is a no-op.
+Buffered values remain readable in order after close. Waiting receivers on an empty channel wake with `nil, false`. Closing an already closed channel is a no-op in Lua. Report producer failures separately when readers need to distinguish successful completion from a partial stream.
 
 ```lua
 local results = channel.new(10)
@@ -97,18 +101,20 @@ This isolated producer snippet assumes `data` and the `process` callback are pro
 `channel.select` waits on multiple channel operations at the same time. It can coordinate event sources, timeouts, and non-blocking checks.
 
 ```lua
-local result = channel.select(cases)
+local result = channel.select(cases, true)  -- use a default if no case is ready
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `cases` | table | Array of select cases |
-| `default` | boolean | If true, returns immediately when no case ready |
+| `cases` | table | Table of case descriptors |
+| `default` | boolean | Optional second argument. A true value here or in `cases.default` enables fallback |
 
 **Returns:** `table`
 
-- For a channel case: `{channel, value, ok}` — `channel` is the case's channel, `value` is the received/sent value, `ok` is false for a closed-channel receive.
+- For a channel case: `{channel, value, ok}` — `channel` is the case's channel, `value` is the received/sent value, `ok` is false for a drained closed receive or a send rejected by closure. In both cases `value` is nil.
 - For the default branch (when no case is ready and `default = true`): `{default = true, ok = true}`.
+
+Check `r.default` first, then `r.channel` and `r.ok`. A closed case is ready even with a default. A successful send case returns the accepted payload in `r.value`. A default performs no transfer. Retain the item if it must be retried.
 
 ### Timeout Pattern
 
@@ -128,6 +134,9 @@ local r = channel.select {
     timeout:case_receive()
 }
 
+if not r.ok then
+    return nil, errors.new("Input closed")
+end
 if r.channel == timeout then
     return nil, errors.new({ kind = errors.TIMEOUT, message = "Operation timed out" })
 end
@@ -138,31 +147,32 @@ This partial pattern assumes the entry lists `time` in `modules:` and the applic
 
 ### Fan-in Pattern
 
-Handle values from multiple sources in one loop.
-
-This process-entry pattern uses ambient `process`, while the application supplies the shutdown signal and the two handler functions.
+Retire only the input that closed. This helper takes two distinct channels. The callback receives the source channel and the original value, including `false` or `nil`.
 
 ```lua
-local events = process.events()
-local inbox = process.inbox()
-local shutdown = channel.new()
-
-while true do
-    local r = channel.select {
-        events:case_receive(),
-        inbox:case_receive(),
-        shutdown:case_receive()
-    }
-
-    if r.channel == shutdown then
-        break
-    elseif r.channel == events then
-        handle_event(r.value)
-    else
-        handle_message(r.value)
+local function drain(left, right, consume)
+    local active = {left, right}
+    while #active > 0 do
+        local cases = {}
+        for i, ch in ipairs(active) do
+            cases[i] = ch:case_receive()
+        end
+        local r = channel.select(cases)
+        if r.ok then
+            consume(r.channel, r.value)
+        else
+            for i, ch in ipairs(active) do
+                if r.channel == ch then
+                    table.remove(active, i)
+                    break
+                end
+            end
+        end
     end
 end
 ```
+
+If several inputs remain continuously ready, use an explicit service policy such as rotating the first case. Selection alone provides no fairness guarantee.
 
 ### Non-Blocking Check
 
@@ -197,7 +207,9 @@ ch:case_send(value)
 ch:case_receive()
 ```
 
-Values in the cases table that are not send or receive cases are ignored. Make sure the table contains at least one valid case unless it also has a default branch.
+Creating a case describes an operation. It performs no transfer. Arguments to `case_send` are evaluated immediately. A send and a receive in the same select cannot satisfy each other. The result does not identify a case index or direction, so use distinct handles when the direction matters.
+
+Non-case entries are ignored. The key `default` is reserved. With no valid case and no default, the call raises an argument error. Losing a case ends that wait only. A separate sender may still need a cancellation path.
 
 ## Worker Pool Pattern
 
@@ -240,13 +252,15 @@ while #processed < #items do
 end
 ```
 
-After the loop, `processed` contains `2`, `4`, `6`, and `8`; result order depends on coroutine scheduling. The workers share channels because they are coroutines in the same Lua process.
+After the loop, `processed` contains `2`, `4`, `6`, and `8`; result order depends on coroutine scheduling. The workers share channels because they are coroutines in the same Lua process. This example assumes exactly one numeric result per item and enough buffer space for the entire batch. For small buffers, feed work in a separate coroutine while draining results. For fallible jobs, send a keyed outcome for each accepted job and track worker exits separately. Only a coordinator that knows all senders are finished should close the result stream.
 
 ## Errors
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
-| Send on closed channel | runtime error | no |
+| Direct send to an already closed channel | runtime error | no |
+| Invalid buffer capacity | argument error | no |
+| No valid select case or default | argument error | no |
 | `cases` argument to select is not a table | runtime error | no |
 
 ## See Also
