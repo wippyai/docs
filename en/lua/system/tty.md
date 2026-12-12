@@ -577,13 +577,13 @@ Create an empty style.
 
 ### Style Methods
 
-All methods return a new `Style` and can be chained.
+Setters and `copy()` return a new `Style`. Keep the returned value. `render(...)` joins its string arguments with spaces and returns a string.
 
 #### Text Decoration
 
 | Method | Parameter | Description |
 |--------|-----------|-------------|
-| `foreground(color)` | string | Text color (hex `"#FF0000"`, ANSI `"9"`, or name) |
+| `foreground(color)` | string | Text color as `"#RGB"`, `"#RRGGBB"` or a palette index string from `"0"` to `"255"`. Unknown values, including color names, select the terminal default. |
 | `background(color)` | string | Background color |
 | `bold(enable?)` | boolean | Bold text (default: true) |
 | `italic(enable?)` | boolean | Italic text |
@@ -597,15 +597,15 @@ All methods return a new `Style` and can be chained.
 
 | Method | Parameter | Description |
 |--------|-----------|-------------|
-| `width(n)` | number | Fixed width |
-| `height(n)` | number | Fixed height |
-| `max_width(n)` | number | Maximum width |
-| `max_height(n)` | number | Maximum height |
+| `width(n)` | integer | Wrap and align within this width including padding, before border and margin |
+| `height(n)` | integer | Minimum height including padding, before border and margin |
+| `max_width(n)` | integer | Truncate each final line, including border and margin, to this many cells |
+| `max_height(n)` | integer | Keep this many lines from the top of the final output |
 | `padding(...)` | numbers | Padding (CSS-style: top, right, bottom, left) |
 | `margin(...)` | numbers | Margin (CSS-style) |
 | `align(pos)` | number | Horizontal alignment |
 | `align_vertical(pos)` | number | Vertical alignment |
-| `inline(enable?)` | boolean | Inline rendering mode |
+| `inline(enable?)` | boolean | Remove input line breaks and skip wrapping, padding, borders and margins. An explicit height can still add rows. |
 
 #### Borders
 
@@ -621,6 +621,8 @@ All methods return a new `Style` and can be chained.
 |--------|-------------|
 | `render(...)` | Render strings with this style applied |
 | `copy()` | Create a copy of this style |
+
+Spacing and border options accept one value for all sides, two for vertical and horizontal, three for top, horizontal and bottom, or four for top, right, bottom and left. With no side flags, `border` draws all sides. A hidden border reserves space.
 
 ### Border Constants
 
@@ -664,6 +666,8 @@ local middle = tty.text.cut(line, 10, 30)
 ```
 
 Both preserve ANSI state and grapheme boundaries, so styled text can be clipped and spliced without breaking escape sequences. `truncate` returns an empty string for a width of zero or less; `cut` returns an empty string when `right` is not greater than `left`.
+
+Use `tty.text.plain(s)` to extract text without terminal formatting. It keeps tabs and line feeds and strips other control characters. For a selection, cut the styled row first, then extract the plain text. Cell offsets in `cut` start at zero. A grapheme that crosses a cut boundary is omitted. The tail in `truncate` counts toward the cell budget.
 
 ### Joining
 
