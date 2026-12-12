@@ -21,6 +21,12 @@ local compress = require("compress")
 
 Add `compress` to the executable entry's `modules:` list before requiring it.
 
+## Input and output limits
+
+Each codec takes a nonempty Lua string. Omit the options table or individual fields to use their defaults. Supply integer values within the documented bounds. A fractional number, a numeric string or a value outside the accepted range for a numeric setting returns `nil, err` with kind `errors.INVALID`.
+
+All five decoders accept `max_size` from 1 through 1,073,741,824 bytes, inclusive. The default is 134,217,728 bytes (128 MiB). A result exactly at the limit succeeds. If the decoded data exceeds it, the call returns an error and no partial output. This bounds the decoded byte count. Account separately for input buffers, codec memory and concurrent calls.
+
 ## GZIP
 
 Gzip is defined by RFC 1952.
@@ -75,7 +81,7 @@ if content_encoding == "gzip" then
     if body_err then return nil, body_err end
     local decompressed, err = compress.gzip.decode(body)
     if err then
-        return nil, errors.new("Invalid gzip data"):kind(errors.INVALID)
+        return nil, err
     end
     body = decompressed
 end
@@ -83,7 +89,7 @@ end
 -- Decompress with size limit (prevent zip bombs)
 local decompressed, err = compress.gzip.decode(data, {max_size = 10 * 1024 * 1024})
 if err then
-    return nil, errors.new("Decompressed size exceeds 10MB limit"):kind(errors.INVALID)
+    return nil, err
 end
 ```
 
@@ -96,7 +102,7 @@ end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 
 **Returns:** `string, error`
 
@@ -153,7 +159,7 @@ if err then return nil, err end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 
 **Returns:** `string, error`
 
@@ -209,10 +215,12 @@ end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 | `dict` | string? | Zstd dictionary bytes (must match the dict used to encode) |
 
 **Returns:** `string, error`
+
+The Zstandard encoder maps levels 1–3, 4–6, 7–9 and 10–22 to four speed presets. Compare settings across preset boundaries when benchmarking. The same mapping applies to explicit dictionary training levels.
 
 ### Dictionaries {id="zstd-dictionaries"}
 
@@ -231,10 +239,12 @@ if decode_err then return nil, decode_err end
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `samples` | string[] | Training samples (at least one >= 8 bytes) |
-| `options` | table? | `size` (integer, target dict bytes, 256-1048576, default 114688), `id` (integer, default 0), `level` (integer, 1-22) |
+| `samples` | string[] | Dense array of nonempty strings with at least one sample of 8 bytes or more |
+| `options` | table? | `size` (integer, target dict bytes, 256-1048576, default 114688), `id` (integer, 0–4294967295, default 0), `level` (integer, 1-22) |
 
 **Returns:** `string, error` (the dictionary bytes)
+
+Omitting `id` or setting it to zero lets the trainer choose an ID. The resulting ID can vary between builds. Supply a nonzero ID to select it explicitly. Store the actual dictionary bytes with a versioned reference for as long as compressed records depend on them.
 
 #### inspect_dict(dict)
 
@@ -243,6 +253,8 @@ if decode_err then return nil, decode_err end
 | `dict` | string | Dictionary bytes |
 
 **Returns:** `table, error` — `{id: integer, content_size: integer}`
+
+Use `info.id` to read the ID stored in the dictionary. The `content_size` field measures dictionary content. Use `#dict` for the complete serialized length, including metadata. The requested training size is a target.
 
 ## Deflate
 
@@ -284,7 +296,7 @@ if err then return nil, err end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 
 **Returns:** `string, error`
 
@@ -328,7 +340,7 @@ if err then return nil, err end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 
 **Returns:** `string, error`
 
@@ -421,8 +433,11 @@ This partial handler parses exact coding tokens and RFC q-values, honors explici
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
 | Empty input | `errors.INVALID` | no |
-| Level out of range | `errors.INVALID` | no |
-| Invalid compressed data | `errors.INVALID` | no |
+| Invalid integer option or non-table options argument | `errors.INVALID` | no |
+| Gzip or zlib reader rejects the header | `errors.INVALID` | no |
+| Read failure after decoder initialization | `errors.INTERNAL` (gzip, zlib, zstd) / `errors.INVALID` (deflate, brotli) | no |
 | Decompressed size exceeds limit | `errors.INTERNAL` (gzip, zlib, zstd) / `errors.INVALID` (deflate, brotli) | no |
+
+A damaged stream and an exceeded output limit can share an error kind. Preserve the original error and check the input format and configured limit separately.
 
 See [Error Handling](lua/core/errors.md) for working with errors.
