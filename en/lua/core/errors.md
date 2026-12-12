@@ -49,9 +49,21 @@ end
 | `err:retryable()` | boolean/nil | Whether operation can be retried |
 | `err:details()` | table/nil | Structured metadata |
 | `err:stack()` | string | Lua stack trace |
-| `tostring(err)` | string | Full representation |
+| `tostring(err)` | string | Message text. Use `err:stack()` for wrapping context. |
+
+Wrapping retains the cause and adds context to the diagnostic stack. For a single wrap of a newly created error, the message remains the original text.
+
+```lua
+local cause = errors.new({message = "missing row", kind = errors.NOT_FOUND})
+local err = errors.wrap(cause, "load invoice")
+assert(tostring(err) == "missing row")
+assert(string.find(err:stack(), "load invoice", 1, true))
+assert(errors.is(err, errors.NOT_FOUND))
+```
 
 ## Checking Kind
+
+Compare kinds with the constants in `errors`. Their Lua field names can differ from the strings returned by `err:kind()`.
 
 ```lua
 if errors.is(err, errors.INVALID) then
@@ -96,13 +108,15 @@ end
 
 ## Retryable Errors
 
-Retryability is error metadata, not a property guaranteed by an error kind. Check the value returned by `err:retryable()` rather than inferring it from `err:kind()`. A result of `nil` means the error does not specify whether retrying is appropriate.
+Read `err:retryable()` separately from `err:kind()`.
 
-```lua
-if err:retryable() then
-    -- safe to retry
-end
-```
+| Result | Meaning |
+|--------|---------|
+| `false` | The producer advises against retrying. |
+| `nil` | The producer supplied no retry advice. Consult the operation's contract. |
+| `true` | A retry may succeed. Check whether repeating the operation is safe and whether time and attempts remain. |
+
+A timed-out write may already have taken effect. Before retrying, reconcile the outcome or use the operation's documented idempotency mechanism.
 
 ## Error Details
 
