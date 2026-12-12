@@ -128,6 +128,10 @@ end
 
 **Returns:** `any, error`
 
+Both `decode` and `decode_with_nulls` require one complete document. Trailing whitespace is allowed. A second JSON value or trailing garbage fails decoding. Check the error first because both `false` and `null` are valid JSON values.
+
+Integer tokens in the signed 64-bit range decode as integers. Tokens with a decimal point or exponent and integers outside that range use floating point when representable. Use strings for identifiers that must retain all digits.
+
 JSON `null` becomes Lua `nil`. Interior null array elements keep their positions, but trailing null elements and null object values are lost on a round trip.
 
 Pass a Lua type value as the second argument to validate the decoded result:
@@ -240,10 +244,10 @@ local schema = {
 local body = '{"action":"create","data":{}}'
 local valid, err = json.validate_string(schema, body)
 if not valid then
-    return nil, errors.new("Invalid request: " .. err:message()):kind(errors.INVALID)
+    return nil, err
 end
 
--- Now safe to decode
+-- Check decoding separately
 local request, decode_err = json.decode(body)
 if decode_err then return nil, decode_err end
 ```
@@ -256,6 +260,8 @@ if decode_err then return nil, decode_err end
 **Returns:** `boolean, error`
 
 ### Structured Validation Failures
+
+Check `local details = err:details() or {}` on failure. A `code` of `"schema"` indicates a schema preparation or compilation problem, such as an unresolved reference. A `code` of `"validation"` identifies an instance evaluation failure. Argument errors can lack either code. Preserve the original error when forwarding diagnostics.
 
 From runtime v0.3.62a, `validate` and `validate_string` report the most specific failing schema rules. The error kind is `errors.INVALID` and `err:details()` contains:
 
