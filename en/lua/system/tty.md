@@ -183,7 +183,7 @@ Return `{images = "native" | "kitty" | "pending" | "none"}`. Start terminal
 input before probing. A physical backend may briefly return `pending` while it
 queries the terminal; virtual surfaces retain images without probing.
 
-**Returns:** `table, error`
+**Returns:** One immutable table with the `images` field.
 
 ### surface:clipboard(text)
 
@@ -517,7 +517,7 @@ local quit = tty.bind({
 })
 
 -- In event loop
-if quit:matches(ev) then
+if ev.type == "key" and ev.action == "press" and quit:matches(ev) then
     break
 end
 ```
@@ -532,6 +532,10 @@ end
 **Returns:** `KeyBinding`
 
 The type schema requires `keys`. At runtime, an omitted or empty `keys` table creates a binding that never matches.
+
+A binding checks both press and release events. Filter on `action` to run a command once per press. Modifier prefixes follow the order `ctrl+alt+shift+`. For example, a rune event with key `"q"` and both Ctrl and Alt set matches `"ctrl+alt+q"`.
+
+A plain binding can also match the raw `key` or `key_type` even with modifiers held. If only unmodified q should quit, check that `ev.ctrl`, `ev.alt` and `ev.shift` are all false before dispatch. Help text is for display only.
 
 ### KeyBinding Methods
 
