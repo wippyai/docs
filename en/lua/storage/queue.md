@@ -42,7 +42,7 @@ end
 | `data` | any | Message data (tables, strings, numbers, booleans) |
 | `headers` | table | Optional message headers |
 
-**Returns:** `boolean, error`
+Returns `true, nil` when the queue manager reports success, or `nil, error` on failure. Publication alone does not confirm that a consumer finished the work.
 
 ### Message Headers
 
@@ -59,7 +59,11 @@ local ok, err = queue.publish("app:notifications", {
 if err then return nil, err end
 ```
 
-Consumers receive every header value as a string. The `x_original_queue`, `x_dead_letter_reason`, `x_dead_letter_time`, and `attempts` keys are reserved for delivery and dead-letter bookkeeping and must not be set by publishers.
+Omit the third argument or pass `nil` when no headers are needed. A non-table argument, a non-string key or an unsupported value rejects the whole publication with `errors.INVALID`. Put nested records in the message body.
+
+Consumers read delivered header values as strings. A missing key returns `nil, nil` on a live message. Compare a boolean header explicitly with `"true"` or `"false"` because both strings are truthy in Lua. Driver settings such as `sqs.delay_seconds` can affect publication without appearing as consumer metadata.
+
+The `x_original_queue`, `x_dead_letter_reason`, `x_dead_letter_time`, and `attempts` keys are reserved for delivery and dead-letter bookkeeping and cause `queue.publish` to reject the message when set by the publisher.
 
 ## Accessing Delivery Context
 
@@ -162,6 +166,7 @@ The runtime checks the general permission first and the queue-specific permissio
 |-----------|------|-----------|
 | Queue ID empty | `errors.INVALID` | no |
 | Message argument missing or an empty table | `errors.INVALID` | no |
+| Malformed headers or reserved delivery keys | `errors.INVALID` | no |
 | No delivery context | `errors.INVALID` | no |
 | Message released or already settled | `errors.INVALID` | no |
 | Publish not allowed | `errors.PERMISSION_DENIED` | no |
