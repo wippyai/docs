@@ -57,7 +57,7 @@ local t = os.time({
 
 With no arguments, `os.time()` returns the current Unix timestamp.
 
-When called with a table, missing fields use the defaults shown above. The `year`, `month`, and `day` fields use the current date when omitted.
+When called with a table, missing fields use the defaults shown above. The `year`, `month`, and `day` fields use the current date when omitted. Table construction uses the local timezone and can normalize out-of-range fields. Validate calendar input before relying on the result. Passing a UTC date table to `os.time` interprets those fields as local time.
 
 ```lua
 -- Just date (time defaults to midnight)
@@ -115,14 +115,18 @@ local t = os.date("*t", now)
 | `%b` | Month short | Jun |
 | `%w` | Weekday (0-6, Sunday=0) | 6 |
 | `%j` | Day of year (001-366) | 167 |
-| `%U` | ISO 8601 week number (01-53, week starts Monday) | 24 |
-| `%W` | ISO 8601 week number (01-53, week starts Monday) | 24 |
+| `%U` | Week 01 starts on the first Sunday (00-53) | 23 |
+| `%G` | ISO week-year | 2024 |
+| `%V` | ISO week number (01-53) | 24 |
+| `%W` | Week 01 starts on the first Monday (00-53) | 24 |
 | `%z` | Timezone offset | -0700 |
 | `%Z` | Timezone name | PDT |
 | `%c` | Full date/time | Sat Jun 15 14:30:45 2024 |
 | `%x` | Date only | 06/15/24 |
 | `%X` | Time only | 14:30:45 |
 | `%%` | Literal % | % |
+
+For an ISO reporting key use `%G-W%V`. January 1, 2021 belongs to ISO week `2020-W53`. The same day is week `00` for both `%U` and `%W` because neither the first Sunday nor the first Monday of 2021 has occurred.
 
 ### Date Table
 
@@ -142,13 +146,13 @@ local t = os.date("*t")
 | `sec` | number | Second (0-59) | 45 |
 | `wday` | number | Weekday (1-7, Sunday=1) | 7 |
 | `yday` | number | Day of year (1-366) | 167 |
-| `isdst` | boolean | `true` when the zone's UTC offset is nonzero in this release; not a reliable DST indicator | false |
+| `isdst` | boolean | `true` when daylight saving time applies at this instant in the selected zone | false |
 
 Use `"!*t"` for UTC date table.
 
 ## Measuring Elapsed Time
 
-Read the seconds between the current runtime time reference and the OS-time module's initialization time:
+Outside workflows, read elapsed seconds since OS-time module initialization. In Temporal workflows the origin is the recorded start of the workflow run.
 
 ```lua
 local start = os.clock()
@@ -162,7 +166,7 @@ print(string.format("Took %.3f seconds", elapsed))
 
 **Signature:** `os.clock() -> number`
 
-Unlike standard Lua's CPU-time definition, this implementation is based on elapsed time. In workflows, it uses the workflow time reference.
+Use differences between readings in the same execution for elapsed intervals. Workflow time can stay fixed while code runs. This clock does not measure CPU consumption.
 
 ## Time Difference
 
