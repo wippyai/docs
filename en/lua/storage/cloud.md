@@ -20,6 +20,8 @@ For storage configuration, see [Cloud Storage](system/cloudstorage.md).
 local cloudstorage = require("cloudstorage")
 ```
 
+Declare `cloudstorage` in the executable entry's `modules` list. The partial examples assume the additional modules they use are declared and loaded. The application callback `report_cleanup_error` records secondary cleanup failures while preserving the primary error.
+
 ## Acquiring Storage
 
 Acquire a cloud storage resource by registry ID:
@@ -228,8 +230,13 @@ repeat
     for _, obj in ipairs(page.objects) do
         process(obj)
     end
-    token = page.next_continuation_token
     if not page.is_truncated then break end
+    local next_token = page.next_continuation_token
+    if not next_token or next_token == "" or next_token == token then
+        storage:release()
+        return nil, errors.new("Listing did not advance")
+    end
+    token = next_token
 until false
 
 storage:release()
@@ -244,6 +251,8 @@ storage:release()
 | `options.include_versions` | boolean | List object versions; each item includes `version_id` |
 
 **Returns:** `table, error`
+
+Pass the continuation token back unchanged with the same listing options. A page can end between two versions of one key. For version listings, track both the object key and version ID. S3 delete markers are omitted from `objects`, so even an empty page can have a continuation.
 
 Result contains `objects`, `is_truncated`, `next_continuation_token`. Each object has `key`, `size`, `etag`, `storage_class`, and optional `last_modified`, `version_id`, and `owner`.
 
@@ -347,11 +356,11 @@ return deleted
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `keys` | string[] | Array of object keys to delete |
+| `keys` | string[] | Dense array of nonempty string keys to delete |
 
 **Returns:** `boolean, error`
 
-Every key is attempted. Deleting a key that does not exist is not an error. When the provider reports per-key failures, the call returns a single error naming each failed key and its provider error code.
+Malformed arrays fail before dispatch. S3 accepts at most 1,000 keys per request. Split larger sets into batches and track each outcome. Deleting a key that does not exist is not an error. When the provider reports per-key failures, the call returns a single error naming each failed key and its provider error code.
 
 ## Download URLs
 
@@ -424,20 +433,26 @@ return {upload_url = url}
 A single presigned PUT caps an object at 5 GiB. A presigned multipart upload splits a larger object into parts that a client uploads directly, then assembles them server-side. Multipart is a provider capability: S3 implements it, and providers without it return `errors.UNAVAILABLE`.
 
 ```lua
-local storage = cloudstorage.get("app.infra:files")
+local storage, storage_err = cloudstorage.get("app.infra:files")
+if storage_err then return nil, storage_err end
 
 local mp, err = storage:create_multipart_upload("backups/huge.zip", {
     content_type = "application/zip",
     metadata = { source = "uploader" },
 })
-if err then return nil, err end
+if err then
+    storage:release()
+    return nil, err
+end
 
 local urls, err = storage:presigned_part_urls("backups/huge.zip", mp.upload_id, {
     count = 3,
     expiration = 900,
 })
 if err then
-    storage:abort_multipart_upload("backups/huge.zip", mp.upload_id)
+    local _, abort_err = storage:abort_multipart_upload("backups/huge.zip", mp.upload_id)
+    storage:release()
+    if abort_err then report_cleanup_error(abort_err) end
     return nil, err
 end
 
@@ -449,7 +464,11 @@ local done, err = storage:complete_multipart_upload("backups/huge.zip", mp.uploa
 })
 
 storage:release()
+if err then return nil, err end
+return done
 ```
+
+Keep the object key, upload ID and part receipts in application state across client requests. If completion times out, check the expected object and reconcile the upload before repeating or aborting it.
 
 ### create_multipart_upload
 
@@ -514,22 +533,33 @@ An upload that is never completed keeps its parts stored, and billed, until it i
 
 ```lua
 local archive = require("archive")
-local storage = cloudstorage.get("app.infra:files")
+local storage, storage_err = cloudstorage.get("app.infra:files")
+if storage_err then return nil, storage_err end
 
 local reader, err = storage:open_reader("uploads/huge.zip", {
     block_size = 8 * 1024 * 1024,
     cache_blocks = 4,
 })
-if err then return nil, err end
-
-local r = assert(archive.open(reader))
-for e in r:entries() do
-    print(e.name, e.size)
+if err then
+    storage:release()
+    return nil, err
 end
-r:close()
-reader:close()
 
+local r, archive_err = archive.open(reader)
+if not archive_err then
+    for e in r:entries() do
+        print(e.name, e.size)
+    end
+    local _, close_err = r:close()
+    archive_err = close_err
+end
+local _, reader_err = reader:close()
 storage:release()
+if archive_err then
+    if reader_err then report_cleanup_error(reader_err) end
+    return nil, archive_err
+end
+if reader_err then return nil, reader_err end
 ```
 
 | Parameter | Type | Default | Description |
