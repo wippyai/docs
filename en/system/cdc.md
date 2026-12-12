@@ -126,6 +126,14 @@ subscriptions:
 
 Zero selects the default; negative values are rejected. Exhausting a limit fails the subscription with a retryable `errors.UNAVAILABLE`.
 
+### Admission across sources
+
+A Lua subscriber reserves its requested `max_bytes` against the source budget. The shared dispatcher checks capacity first. It allows up to 4096 subscriptions and 1 GiB of logical reservations across sources, charging twice the per-stream byte request to cover both the driver backlog and process delivery. A dispatcher rejection can leave the source's `admission.rejected` counter unchanged.
+
+For example, with default 1 MiB streams, an otherwise idle dispatcher has byte capacity for 512 streams across all sources. A single source with its default 256 MiB budget can admit at most 256 of those, even though its count limit is 1024. Snapshot slots can reduce the available count further. A stream that started with a snapshot keeps that slot until the subscription ends, including its live phase.
+
+These are reservation limits. Actual queued changes also have item and byte bounds. Monitor the process separately for memory use.
+
 ## How It Works
 
 1. A Postgres source connects as a replication user and creates (or resumes) the slot named by `slot_name`. A SQLite source borrows its `db_resource` and subscribes to that resource's committed-mutation observer.
