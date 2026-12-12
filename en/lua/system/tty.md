@@ -10,7 +10,7 @@ description: "Terminal input events, styled output, presentation surfaces, and l
 Terminal input events, styled output, presentation surfaces, and local virtual viewports.
 
 <note>
-Every function resolves the terminal port attached to the calling process frame. A process on a <a href="system/terminal.md">Terminal Host</a> owns the physical terminal; a <code>process.lua</code> on a regular <code>process.host</code> owns a virtual terminal when it is spawned with a viewport grant. Without either attachment the module returns "no terminal context".
+Input controls and presentation surfaces use the terminal port attached to the calling process frame. A process on a <a href="system/terminal.md">Terminal Host</a> owns the physical terminal; a <code>process.lua</code> on a regular <code>process.host</code> owns a virtual terminal when it is spawned with a viewport grant. Without an attached port, input controls report an unavailable terminal. Text measurement, styling and canvas composition work independently of a port.
 </note>
 
 ## Loading
@@ -27,42 +27,35 @@ A **Canvas** is an in-process styled-cell composition buffer. It clips at cell b
 
 A **Viewport** is a local, structured terminal boundary that lets one process host another process's surface without sharing byte streams. The shell decides where viewport content appears and translates input into the child's coordinates; the child sees an ordinary terminal port and does not know whether it is full-screen, tiled, tabbed, or hidden.
 
-Viewports are local to one runtime node. Grants and handles are opaque local capabilities, not serializable network references.
+Producer grants and ordinary viewer handles are local to one runtime node. A process-bound mount can also authorize a viewer on a configured mesh peer.
 
 ## Input Loop
 
-Start input delivery, subscribe to events, and process them in a loop:
+Subscribe before starting input. This `process.lua` entry exits on a close request, a closed input channel or a press of the q key. The process owns its subscription for its lifetime.
 
 ```lua
 local tty = require("tty")
-local io = require("io")
 
-local function handler()
-    local events = tty.events()
-    tty.start()
+local function main()
+    local input, subscribe_err = tty.events()
+    if subscribe_err then return nil, subscribe_err end
+
+    local started, start_err = tty.start()
+    if start_err then return nil, start_err end
 
     while true do
-        local ev, open = events:receive()
-        if not open then break end
-
-        if ev.type == "key" then
-            if ev.key == "q" or (ev.ctrl and ev.key == "c") then
-                break
-            end
-            local _, print_err = io.print("Key: " .. ev.key)
-            if print_err then loop_err = print_err; break end
-
-        elseif ev.type == "resize" then
-            local _, print_err = io.print("Size: " .. ev.width .. "x" .. ev.height)
-            if print_err then loop_err = print_err; break end
-        end
+        local ev, open = input:receive()
+        if not open or not ev then break end
+        if ev.type == "close" then break end
+        if ev.type == "key" and ev.action == "press" and ev.key == "q" then break end
     end
 
     local _, stop_err = tty.stop()
-    if loop_err then return nil, loop_err end
     if stop_err then return nil, stop_err end
     return started
 end
+
+return {main = main}
 ```
 
 Call `events()` before `start()` so a consumer is ready when the first events arrive. On a virtual port, `start()` opens viewer-to-producer event delivery and `stop()` closes it: a `Viewport:send()` outside that interval fails instead of silently dropping input. Resize delivery is independent of input state.
@@ -190,7 +183,7 @@ Return `{images = "native" | "kitty" | "pending" | "none"}`. Start terminal
 input before probing. A physical backend may briefly return `pending` while it
 queries the terminal; virtual surfaces retain images without probing.
 
-**Returns:** `table, error`
+**Returns:** One immutable table with the `images` field.
 
 ### surface:clipboard(text)
 
@@ -207,18 +200,30 @@ Import a PNG into bounded runtime storage, then place its handle in a complete
 surface frame:
 
 ```lua
-local image = assert(tty.image(png_bytes))
-local info = image:info() -- id, format, width, height, bytes
+local image, import_err = tty.image(png_bytes)
+if import_err then return nil, import_err end
+local info, info_err = image:info()
+if info_err then
+    image:close()
+    return nil, info_err
+end
 
-assert(surface:present(rows, {images = {{
+local stats, present_err = surface:present(rows, {images = {{
     placement_id = "preview",
     image = image,
     x = 1, y = 1, cols = 40, rows = 12,
     src = {x = 0, y = 0, width = info.width, height = info.height},
     z = 1,
     alt = "Preview",
-}}}))
+}}})
+image:close() -- This example submits the image once.
+if present_err then return nil, present_err end
+return stats
 ```
+
+`image:info()` returns an immutable record with `id`, `format`, `width`, `height` and `bytes`, or nil and an error. Pass a live handle to `present`. Keep your handle open if you plan to submit the image again.
+
+Omit `src` for the full image. An explicit crop needs positive width and height and must fit within the PNG. Use unique nonempty placement IDs of at most 128 bytes, with up to 256 placements per frame. The optional `alt` accepts up to 256 bytes and `z` is a signed 32-bit integer.
 
 `tty.image()` validates PNG bytes asynchronously. `image:read()` explicitly
 exports the encoded bytes and `image:close()` releases the reference. Source
@@ -306,7 +311,7 @@ The area is capped at 262,144 cells.
 
 ### tty.attach(handle)
 
-Add another local viewer to an existing viewport. A handle grants viewing, never presentation ownership, and is not valid on another node.
+Attach a viewer with a local handle or redeem a mount in its designated recipient process. An ordinary viewer handle stays local. A mount can be local or remote and carries the rights granted by the issuer.
 
 ```lua
 local view, err = tty.attach(handle)
@@ -324,29 +329,31 @@ local child = assert(process.with_options({terminal = grant})
     :spawn_monitored("app:child", "app:workers"))
 ```
 
-Admission consumes the grant transactionally: a rejected start restores an unresolved grant, while a process that has resolved the port consumes it permanently. A host that does not support terminal attachments rejects the spawn instead of dropping the option. See [Processes](lua/core/process.md#spawner-with-options).
+Admission consumes the grant transactionally: a rejected start restores an unresolved grant, while a process that has resolved the port consumes that grant permanently. While admission is pending or a producer holds the port, `grant()` returns nil and an error. Once the producer retires, the creator can request a fresh grant on the surviving viewport. Closing a surface alone leaves the port attached. A host that does not support terminal attachments rejects the spawn instead of dropping the option. See [Processes](lua/core/process.md#spawner-with-options).
 
 **Returns:** `string, error`
 
 ### viewport:handle()
 
-Return the local viewer handle for `tty.attach`.
+Return the local viewer handle for `tty.attach`. The creating process retains creator authority when it reattaches its own live handle.
 
-**Returns:** `string`
+**Returns:** A handle string on success, or nil and an error on access failure.
 
 ### viewport:snapshot(after_revision?)
 
 Read the current dimensions, rows, cursor, and revision. With `after_revision`, return `nil` when the revision is unchanged.
 
 ```lua
-local frame = view:snapshot(revision)
+-- revision is the integer from the last applied frame.
+local frame, err = view:snapshot(revision)
+if err then return nil, err end
 if frame then
-    revision = frame.revision
     canvas:put_rows(2, 2, frame.rows, inner_width)
+    revision = frame.revision
 end
 ```
 
-**Returns:** `snapshot` or `nil`
+**Returns:** A snapshot when the supplied integer differs from the current revision, nil on equality, or nil and an error on access failure. For the first sample call `view:snapshot()` without an argument.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -356,29 +363,29 @@ end
 | `rows` | string[] | Rows last published by the producer |
 | `cursor` | table | `{x, y, visible}` in one-based coordinates, absent until the producer publishes explicit cursor state |
 | `images` | table[] | Retained image placement metadata |
-| `layers` | table[] | Ordered presentation layers |
-| `images_omitted` | boolean | Image resources exist but are not retained by this plain snapshot |
+| `layers` | string[] | Ordered presentation layers |
+| `images_omitted` | boolean | Image metadata was omitted, for example when remote peers lack shared graphics support. Even a false value does not pin image bytes. |
 
 A page resolves terminal-default cells and omitted rows to explicit colors. The
 creator can change it with `viewport:set_page(page)`; passing `nil` restores the
 producer's original rows. Page changes advance the revision without requiring
-the producer to repaint.
+the producer to repaint. Reapplying the same colors with different hex letter case leaves the revision unchanged.
 
 ### viewport:updates()
 
-Return a channel of coalesced revision watermarks. `receive()` yields the revision number; `case_receive()` composes with `channel.select`.
+Return a channel of coalesced revision watermarks. `receive()` yields a revision and true while open, or nil and false on closure. `case_receive()` composes with `channel.select`.
 
 ```lua
 local updates = assert(view:updates())
 ```
 
-Updates are bounded hints, not an event log. A slow viewer receives only the newest watermark and must call `snapshot()` for state. Presentation and resize never block on a slow viewer.
+Updates are bounded hints, not an event log. Subscribe before reading the initial snapshot. Intermediate revisions can be skipped and a received hint can already be stale. Read `snapshot(last_applied)` and track the revision of the frame actually rendered. Repeated `updates()` calls on one view share the same channel. Check `selected.ok` before using a selected value. Presentation and resize never block on a slow viewer.
 
 **Returns:** `ViewportUpdateChannel, error`
 
 ### viewport:send(event)
 
-Forward a validated event record to the producer. The producer must have called `tty.start()`; otherwise the call fails rather than dropping the event.
+Forward a validated event record to the producer. For ordinary input, the producer must have called `tty.start()`. Use `resize` for geometry changes.
 
 ```lua
 assert(view:send(event))
@@ -389,7 +396,7 @@ assert(view:send({type = "close"}))
 
 ### viewport:resize(width, height)
 
-Update the viewport geometry. When the size changes, viewers get a new revision and the producer receives a `resize` event.
+Update the viewport geometry. When the size changes, viewers get a new revision. You can resize before a producer attaches. The local broker also sends a `resize` event to an attached producer, even if the dimensions are unchanged.
 
 **Returns:** `boolean, error`
 
@@ -413,6 +420,8 @@ local observer = assert(tty.attach(observation))
 local controller = assert(tty.attach(control))
 ```
 
+Request at least one right. The creator needs `tty.mount` and permission for each requested action (`tty.observe`, `tty.input`, `tty.resize`) on the viewport handle. An input-only mount cannot take a snapshot. A resize-only mount can call `resize` directly.
+
 A mount is bound to the recipient's full PID and can be redeemed only once.
 Mounted viewers cannot create producer grants or delegate further mounts.
 Remote mounts use a renewable lease; reconnecting requires a fresh mount and
@@ -425,10 +434,20 @@ its mounts.
 Atomically pin a viewport revision and its retained image resources:
 
 ```lua
-local capture = assert(view:capture())
+local capture, err = view:capture()
+if err then return nil, err end
 local snapshot = capture:snapshot()
-local image = assert(capture:image(snapshot.images[1].image_id))
-assert(capture:close())
+local first = snapshot.images[1]
+if not first then
+    capture:close()
+    return nil, "no image in this frame"
+end
+local image, image_err = capture:image(first.image_id)
+capture:close()
+if image_err then return nil, image_err end
+local data, read_err = image:read()
+image:close()
+return data, read_err
 ```
 
 A plain `snapshot()` does not retain image bytes. A capture does until closed;
@@ -454,7 +473,7 @@ Events are tables with a `type` field that determines which other fields are pre
 
 ### Mouse Event
 
-Requires `tty.mouse(true)`.
+For physical mouse tracking, call `tty.mouse(true)` after input starts. On a virtual port, mouse events come from the viewer.
 
 ```lua
 {
@@ -477,7 +496,7 @@ Requires `tty.mouse(true)`.
 
 ### Start Event
 
-Emitted once after `tty.start()` with initial dimensions.
+The physical input reader emits initial dimensions when its size query succeeds during startup. Use `tty.screen_size()` when the program needs dimensions without waiting for a start event. A virtual input controller can start without sending this event.
 
 ```lua
 {type = "start", width = 120, height = 40}
@@ -524,7 +543,7 @@ local quit = tty.bind({
 })
 
 -- In event loop
-if quit:matches(ev) then
+if ev.type == "key" and ev.action == "press" and quit:matches(ev) then
     break
 end
 ```
@@ -539,6 +558,10 @@ end
 **Returns:** `KeyBinding`
 
 The type schema requires `keys`. At runtime, an omitted or empty `keys` table creates a binding that never matches.
+
+A binding checks both press and release events. Filter on `action` to run a command once per press. Modifier prefixes follow the order `ctrl+alt+shift+`. For example, a rune event with key `"q"` and both Ctrl and Alt set matches `"ctrl+alt+q"`.
+
+A plain binding can also match the raw `key` or `key_type` even with modifiers held. If only unmodified q should quit, check that `ev.ctrl`, `ev.alt` and `ev.shift` are all false before dispatch. Help text is for display only.
 
 ### KeyBinding Methods
 
@@ -580,13 +603,13 @@ Create an empty style.
 
 ### Style Methods
 
-All methods return a new `Style` and can be chained.
+Setters and `copy()` return a new `Style`. Keep the returned value. `render(...)` joins its string arguments with spaces and returns a string.
 
 #### Text Decoration
 
 | Method | Parameter | Description |
 |--------|-----------|-------------|
-| `foreground(color)` | string | Text color (hex `"#FF0000"`, ANSI `"9"`, or name) |
+| `foreground(color)` | string | Text color as `"#RGB"`, `"#RRGGBB"` or a palette index string from `"0"` to `"255"`. Unknown values, including color names, select the terminal default. |
 | `background(color)` | string | Background color |
 | `bold(enable?)` | boolean | Bold text (default: true) |
 | `italic(enable?)` | boolean | Italic text |
@@ -600,15 +623,15 @@ All methods return a new `Style` and can be chained.
 
 | Method | Parameter | Description |
 |--------|-----------|-------------|
-| `width(n)` | number | Fixed width |
-| `height(n)` | number | Fixed height |
-| `max_width(n)` | number | Maximum width |
-| `max_height(n)` | number | Maximum height |
+| `width(n)` | integer | Wrap and align within this width including padding, before border and margin |
+| `height(n)` | integer | Minimum height including padding, before border and margin |
+| `max_width(n)` | integer | Truncate each final line, including border and margin, to this many cells |
+| `max_height(n)` | integer | Keep this many lines from the top of the final output |
 | `padding(...)` | numbers | Padding (CSS-style: top, right, bottom, left) |
 | `margin(...)` | numbers | Margin (CSS-style) |
 | `align(pos)` | number | Horizontal alignment |
 | `align_vertical(pos)` | number | Vertical alignment |
-| `inline(enable?)` | boolean | Inline rendering mode |
+| `inline(enable?)` | boolean | Remove input line breaks and skip wrapping, padding, borders and margins. An explicit height can still add rows. |
 
 #### Borders
 
@@ -624,6 +647,8 @@ All methods return a new `Style` and can be chained.
 |--------|-------------|
 | `render(...)` | Render strings with this style applied |
 | `copy()` | Create a copy of this style |
+
+Spacing and border options accept one value for all sides, two for vertical and horizontal, three for top, horizontal and bottom, or four for top, right, bottom and left. With no side flags, `border` draws all sides. A hidden border reserves space.
 
 ### Border Constants
 
@@ -667,6 +692,8 @@ local middle = tty.text.cut(line, 10, 30)
 ```
 
 Both preserve ANSI state and grapheme boundaries, so styled text can be clipped and spliced without breaking escape sequences. `truncate` returns an empty string for a width of zero or less; `cut` returns an empty string when `right` is not greater than `left`.
+
+Use `tty.text.plain(s)` to extract text without terminal formatting. It keeps tabs and line feeds and strips other control characters. For a selection, cut the styled row first, then extract the plain text. Cell offsets in `cut` start at zero. A grapheme that crosses a cut boundary is omitted. The tail in `truncate` counts toward the cell budget.
 
 ### Joining
 
