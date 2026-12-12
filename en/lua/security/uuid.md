@@ -90,6 +90,10 @@ end
 
 ## Inspection
 
+UUID inputs accept the standard hyphenated form, 32 hexadecimal digits, the standard form enclosed in braces, or a UUID URN. Hexadecimal letters may be uppercase or lowercase. For example, `550E8400E29B41D4A716446655440000` and `urn:uuid:550e8400-e29b-41d4-a716-446655440000` identify the same value.
+
+Use `uuid.validate` to check syntax. If a field requires canonical lowercase hyphenated text, compare the original input with the successful result of `uuid.format(input)`. Check any required version or variant separately.
+
 ### `validate`
 
 ```lua
@@ -124,7 +128,7 @@ local var, err = uuid.variant(id)
 |-----------|------|-------------|
 | `uuid` | string | Valid UUID string |
 
-**Returns:** `string, error` (RFC4122, Reserved, Microsoft, Future, NCS, or Invalid)
+**Returns:** `string, error` (RFC4122, Reserved, Microsoft, or Future)
 
 ### `parse`
 
@@ -139,12 +143,14 @@ local info, err = uuid.parse(id)
 **Returns:** `table, error`
 
 Returned table fields:
-- `version` (integer): UUID version (1, 3, 4, 5, or 7)
-- `variant` (string): RFC4122, Reserved, Microsoft, Future, NCS, or Invalid
-- `timestamp` (integer): Unix timestamp (v1 and v7 only)
+- `version` (integer): version encoded in the input. Inspection also works for versions without a generator in this module.
+- `variant` (string): RFC4122, Reserved, Microsoft, or Future
+- `timestamp` (integer): whole Unix seconds (v1 and v7 only). The v7 field omits subsecond precision.
 - `node` (string): 6 raw node ID bytes (v1 only)
 
 ### `format`
+
+The default `standard` output uses lowercase hexadecimal digits with hyphens. The `simple` form removes the hyphens and `urn` prefixes the standard form with `urn:uuid:`. Omit the selector or pass `nil` for the default. Unsupported selectors return `nil, error`.
 
 ```lua
 local formatted, err = uuid.format(id, "standard")
@@ -163,8 +169,8 @@ local formatted, err = uuid.format(id, "urn")
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
-| Invalid input type | `errors.INVALID` | no |
-| Invalid UUID format | `errors.INVALID` | no |
+| Invalid input type (except `validate`) | `errors.INVALID` | no |
+| Invalid UUID format (except `validate`) | `errors.INVALID` | no |
 | Unsupported format type | `errors.INVALID` | no |
 | Generation failed | `errors.INTERNAL` | no |
 
