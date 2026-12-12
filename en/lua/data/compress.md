@@ -244,6 +244,8 @@ if decode_err then return nil, decode_err end
 
 **Returns:** `string, error` (the dictionary bytes)
 
+Omitting `id` or setting it to zero lets the trainer choose an ID. The resulting ID can vary between builds. Supply a nonzero ID to select it explicitly. Store the actual dictionary bytes with a versioned reference for as long as compressed records depend on them.
+
 #### inspect_dict(dict)
 
 | Parameter | Type | Description |
@@ -251,6 +253,8 @@ if decode_err then return nil, decode_err end
 | `dict` | string | Dictionary bytes |
 
 **Returns:** `table, error` — `{id: integer, content_size: integer}`
+
+Use `info.id` to read the ID stored in the dictionary. The `content_size` field measures dictionary content. Use `#dict` for the complete serialized length, including metadata. The requested training size is a target.
 
 ## Deflate
 
