@@ -101,27 +101,25 @@ The handler can settle the message itself with `queue.message()` and `msg:ack()`
 - Workers pull from a shared delivery channel. The next idle worker receives the next message, without guaranteed ordering or rotation across workers.
 - The prefetch buffer allows the driver to deliver messages ahead of processing.
 
-### Example
+### Choosing concurrency and prefetch
 
-```
-concurrency: 3
-prefetch: 10
+With `concurrency: 3` and `prefetch: 10`, up to three handlers run at once and one shared buffer can hold ten waiting deliveries. Drivers and brokers may impose additional limits. Increasing the buffer can absorb a short burst. It cannot increase the sustained throughput of a saturated dependency.
 
-Flow:
-1. Driver delivers up to 10 messages to buffer
-2. 3 workers pull from buffer concurrently
-3. As workers finish, buffer refills
-4. Backpressure when all workers busy and buffer full
-```
+Nonpositive values select the defaults of one worker and ten buffer slots. Values above 1,000 workers or 10,000 slots fail configuration validation.
+
+| Driver | Effect of consumer prefetch |
+| --- | --- |
+| Memory | Sets the shared consumer buffer. The driver queue has its own `max_length` |
+| AMQP | Also sets channel QoS for unacknowledged deliveries. With manual acknowledgment, active and waiting deliveries can share the same credit limit |
+| SQS | Also sets the requested receive batch size, capped at ten. Time spent waiting in the buffer uses part of the visibility timeout |
 
 ## Graceful Shutdown
 
-During shutdown, the consumer:
+Stopping a consumer requests cancellation of the driver attachment and worker contexts. A handler that ignores cancellation can outlive the stop deadline. Do not assume the buffer drains or that cancellation rolls back an effect.
 
-1. Stops accepting new deliveries
-2. Cancels worker contexts
-3. Waits for in-flight handlers, up to the stop timeout
-4. Returns a timeout error if workers do not finish
+The service status channel closes on timeout as well as on successful shutdown. A timeout means the caller stopped waiting. A later stop request can wait for the same workers with a fresh deadline. The same consumer instance cannot start another run until its workers finish and the attachment cancellation callback returns.
+
+Before replacing a timed-out worker, reconcile unfinished commands by their application keys. Choose backend settings and idempotency rules that tolerate a delivery being seen again.
 
 ## Queue Declaration
 
