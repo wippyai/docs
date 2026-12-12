@@ -339,7 +339,7 @@ local stack = errors.call_stack(err)
 
 ```lua
 err:message()    -- Get error message string
-err:kind()       -- Get error kind (e.g., "NOT_FOUND")
+err:kind()       -- Compare the result with errors.NOT_FOUND or another kind constant
 err:retryable()  -- true, false, or nil (unknown)
 err:details()    -- Get details table or nil
 err:stack()      -- Get stack trace as string
