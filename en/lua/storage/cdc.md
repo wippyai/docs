@@ -79,7 +79,7 @@ Filters narrow delivery only. Access to a source is granted by the `cdc.subscrib
 
 **Returns:** `Stream, error`
 
-The Lua delivery channel has a separate fixed capacity of 64. The `buffer` option controls the PostgreSQL source subscription, not that channel.
+The Lua delivery channel is unbuffered. The default of 64 items applies to the subscription backlog. Setting `buffer = 128` requests a 128-item backlog and leaves the Lua channel unbuffered. Do not add a second queue when estimating subscriber capacity. The separate `max_bytes` limit also applies.
 
 ## Stream Methods
 
