@@ -61,6 +61,8 @@ local inst, err = contract.open("app.services:flaky", nil, {
 
 **Returns:** `Instance, error`
 
+Repeated query keys use their first value. To preserve leading zeros, pass identifiers as strings in the explicit scope table. Check the error from each open before using the instance.
+
 ## Getting a Contract
 
 Retrieve a contract definition for introspection:
@@ -93,6 +95,8 @@ end
 | `input_schemas` | table[] | Input schema definitions (absent when the method declares none) |
 | `output_schemas` | table[] | Output schema definitions (absent when the method declares none) |
 
+Each schema record has a `format` and may include a `definition`. Check for both the schema list and the definition before reading nested fields.
+
 ## Finding Implementations
 
 List the bindings that implement a contract:
@@ -121,6 +125,8 @@ if err then
 end
 ```
 
+The list contains binding IDs in unspecified order. Use the configured default or an explicit selection rule.
+
 ## Checking Implementation
 
 Check whether an already opened instance implements a contract:
@@ -133,7 +139,9 @@ end
 
 ## Calling Methods
 
-A synchronous method call blocks until it completes:
+Instance method lookup returns `nil` for an undeclared name. Calling that value raises a Lua error. For a named lookup with an error result, use `c:method(name)` on the descriptor. Use colon syntax on the instance to preserve the first method argument.
+
+A synchronous method call blocks until it completes.
 
 ```lua
 local calc, err = contract.open("app.services:calculator")
@@ -204,6 +212,8 @@ local instance, err = c:open(nil, {user_id = 123})
 local instance, err = c:open("app.services:user_impl", {user_id = 123})
 ```
 
+Use `nil` in the binding position to pass values to the default binding. For matching keys, the explicit table wins over wrapper context, which wins over binding query values. A named open selects the supplied binding ID. Use `contract.is` on the instance when compatibility needs checking.
+
 ## Adding Context
 
 Create a wrapper with preconfigured context values:
@@ -242,7 +252,7 @@ if err then return nil, err end
 local result, err = inst:call()
 ```
 
-Options apply to every method call on the returned instance. Only retryable errors trigger retries; non-retryable errors return immediately. `with_options` can be chained with `with_context`, `with_actor`, and `with_scope`.
+Options apply to every method call on the returned instance. Each `with_options` creates a new wrapper and replaces the previous options table. Supply the entire policy together. An explicit non-retryable failure stops retries. `with_options` can be chained with `with_context`, `with_actor`, and `with_scope`.
 
 | Option | Type | Description |
 |--------|------|-------------|
@@ -253,6 +263,8 @@ Options apply to every method call on the returned instance. Only retryable erro
 | `retry.jitter` | number | Random jitter fraction applied to each delay, default `0.1` |
 | `retry.retry_kinds` | string[] | Only retry errors of these kinds; by default every kind except `Invalid`, `PermissionDenied` and `Internal` is retried |
 | `retry.skip_kinds` | string[] | Never retry errors of these kinds |
+
+For the standard retry interceptor, `skip_kinds` takes precedence over `retry_kinds`. With four attempts, a 50 ms initial delay, factor 2, a 150 ms cap and zero jitter, the waits are 50, 100 and 150 ms. Include execution time when budgeting the caller deadline. Only retry writes whose effects are safe to repeat.
 
 ## Security Context
 
@@ -293,7 +305,7 @@ Without explicit `with_actor`/`with_scope`, an opened contract inherits the call
 | Invalid binding ID format | `errors.INVALID` |
 | Contract not found | `errors.NOT_FOUND` |
 | Binding not found | `errors.NOT_FOUND` |
-| Method not found | `errors.NOT_FOUND` |
+| Method missing from `c:method(name)` | `errors.NOT_FOUND` |
 | No default binding | `errors.NOT_FOUND` |
 | Permission denied | `errors.PERMISSION_DENIED` |
 | Call failed | kind of the implementation's error (preserved); `errors.INTERNAL` for dispatch failures |
