@@ -35,19 +35,21 @@ The `treesitter` module is opt-in and excluded from default builds and official 
 | Go | `go`, `golang` | `source_file` |
 | JavaScript | `js`, `javascript` | `program` |
 | TypeScript | `ts`, `typescript` | `program` |
-| TSX | `tsx` | `program` |
+| TSX | `typescript+jsx`, `tsx` | `program` |
 | Python | `python`, `py` | `module` |
 | Lua | `lua` | `chunk` |
 | PHP | `php` | `program` |
 | C# | `csharp`, `cs`, `c#` | `compilation_unit` |
 | HTML | `html`, `html5` | `document` |
 | Markdown | `markdown`, `md` | `document` |
-| SQL | `sql` | - |
+| SQL | `sql` | `program` |
 
 ```lua
 local langs = treesitter.supported_languages()
 -- {go = true, javascript = true, python = true, ...}
 ```
+
+The keys of `supported_languages()` are canonical names. For example, `typescript+jsx` appears in the map and `tsx` selects the same grammar. Iterate with `pairs`. The Lua grammar can report recovery on Wippy type annotations. Check typed Wippy source with the Wippy compiler before proposing a correction.
 
 ## Quick Start
 
@@ -180,14 +182,41 @@ parser:close()
 | Method | Description |
 |--------|-------------|
 | `set_language(lang)` | Set parser language, returns `boolean, error` |
-| `get_language()` | Get current language name |
+| `get_language()` | Return the canonical language string, or `nil, err` before selection |
 | `parse(code, old_tree?)` | Parse code, optionally with old tree for incremental parsing |
 | `set_timeout(duration)` | Set parse timeout (string like `"1s"` or nanoseconds) |
-| `set_ranges(ranges)` | Set byte ranges to parse |
-| `reset()` | Reset parser state |
+| `set_ranges(ranges)` | Replace the included ranges and return `boolean, error` |
+| `reset()` | Discard parser progress while retaining language and ranges |
 | `close()` | Release parser resources |
 
 Trees created by a reusable parser and the parser itself are independently owned; close each successful handle. Nodes borrow their tree's storage and must not be used after that tree is closed. Cursors borrow a tree as well, so close them before the tree. Queries own separate native resources and also require `close()`; close a query after its captures or matches are no longer needed. Explicit cleanup is deterministic, while the process resource store is only a fallback for handles left open at process teardown.
+
+A failed language change returns `false, err` and leaves the previous language selected. Stop processing that document on failure. If a parse was interrupted, call `parser:reset()` before starting unrelated input. A zero timeout disables the local deadline. The surrounding context can still cancel the work.
+
+### Included ranges
+
+Use zero-based byte offsets, rows and byte columns with an exclusive end. For a live parser configured for Lua, select the middle line of the full source as follows. The caller owns the parser.
+
+```lua
+local src = "###\nlocal x = 1\n###"
+local ok, err = parser:set_ranges({{
+    start_byte = 4, end_byte = 15,
+    start_point = {row = 1, column = 0},
+    end_point = {row = 1, column = 11}
+}})
+if not ok then
+    return nil, err
+end
+local tree, parse_err = parser:parse(src)
+if parse_err then
+    return nil, parse_err
+end
+local ranges = tree:included_ranges()
+tree:close()
+return ranges
+```
+
+The returned array can be passed back to `set_ranges` for the same source. A record can also use `start_row`, `start_col`, `end_row` and `end_col` instead of the two point records. Supply a dense array in source order without overlaps. Invalid records leave the previous selection in place. Use `parser:set_ranges({})` to restore whole-document parsing.
 
 ## Syntax Trees
 
@@ -221,13 +250,15 @@ tree:close()
 | `root_node()` | Get root node of tree |
 | `root_node_with_offset(bytes, point)` | Get root with offset applied |
 | `language()` | Get tree's language object |
-| `copy()` | Create deep copy of tree |
+| `copy()` | Create a separately owned tree snapshot |
 | `walk()` | Create cursor for traversal |
 | `edit(edit_table)` | Apply incremental edit |
 | `changed_ranges(other_tree)` | Get ranges that changed |
 | `included_ranges()` | Get ranges included during parsing |
 | `dot_graph()` | Get DOT graph representation |
 | `close()` | Release tree resources |
+
+For a fragment following `"aa\nbb\n"`, use `tree:root_node_with_offset(6, {row = 2, column = 0})`. The shifted node and its descendants retain the fragment for `node:text()`. An explicit `node:text(host)` uses absolute offsets into the full host string.
 
 ### Incremental Editing
 
@@ -320,7 +351,11 @@ local name_node = func_decl:child_by_field_name("name")
 local field = node:field_name_for_child(0)
 ```
 
+Child indices start at zero. Use the ordinary child index with `field_name_for_child`, which returns `nil` for an unnamed field. A named child can also be an extra, such as a comment. `node:descendant_count()` includes the node itself.
+
 ### Position Information
+
+The byte interval is half-open. For the original unshifted tree, `string.sub(source, node:start_byte() + 1, node:end_byte())` extracts the node text. Columns count UTF-8 bytes. Use `node:named_descendant_for_point_range(start_point, end_point)` for the smallest named node covering a selection. A selection spanning several children can return their parent.
 
 ```lua
 -- Byte offsets
