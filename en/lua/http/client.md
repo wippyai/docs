@@ -194,8 +194,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- form field name
             filename = "report.pdf",  -- original filename
-            content = pdf_data,       -- file content
-            content_type = "application/pdf"
+            content = pdf_data        -- bounded file bytes
         }
     }
 })
@@ -206,15 +205,15 @@ if err then return nil, err end
 |------------|------|----------|-------------|
 | `name` | string | yes | Form field name |
 | `filename` | string | no | Original filename |
-| `content` | string | yes* | File content |
+| `content` | string | yes* | File bytes. An empty string sends a zero-byte file. |
 | `reader` | userdata | yes* | Alternative: io.Reader for content |
 | `content_type` | string | no | Currently ignored: each uploaded part is always sent with `Content-Type: application/octet-stream` regardless of this field |
 
 \* Either `content` or `reader` is required.
 
-The runtime fully reads a `reader` into memory before dispatch, does not close it, and does not surface a non-EOF read failure separately; it can send the bytes accumulated before that failure. Prefer `content` for already-bounded data, and close caller-owned readers after the request. The `content_type` field is parsed but not forwarded to the transport, so uploaded parts use the transport default.
+Single requests buffer the entire reader in memory before dispatch. If the userdata does not implement `io.Reader` or reading fails, the call returns `nil, err` without sending the request. Close caller-owned readers on both success and failure. A read failure can leave the source partially consumed.
 
-Reader-backed files are supported only by single-request calls in this release. `request_batch` forwards the `content` field but drops a parsed `reader`, so batch file uploads must provide `content`.
+For `request_batch`, supply bounded `files[].content` strings. A reader-backed file causes validation to reject the entire batch before dispatch.
 
 ### Timeout
 
