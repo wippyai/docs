@@ -40,7 +40,7 @@ wb:close()
 
 ### Open Workbook
 
-Opens an Excel workbook from a reader object.
+Pass a readable file object to `excel.open`. The workbook loader reads the XLSX input into memory. Limit the input size before opening large workbooks. The caller remains responsible for closing the file.
 
 ```lua
 local fs = require("fs")
@@ -81,18 +81,20 @@ file:close()
 
 ### Create Sheet
 
-Creates a new sheet or returns existing sheet index.
+The returned sheet index starts at zero. The Lua array from `get_sheet_list()` starts at one. Use `sheets[index + 1]` to look up the name. Calling `new_sheet` again with the same name returns the existing index.
 
 ```lua
-local wb = excel.new()
+local wb, err = excel.new()
+if err then return nil, err end
 
--- Create sheets
-local idx1 = wb:new_sheet("Summary")
-local idx2 = wb:new_sheet("Details")
-local idx3 = wb:new_sheet("Charts")
+local index, err = wb:new_sheet("Summary")
+if err then wb:close() return nil, err end
+local sheets, err = wb:get_sheet_list()
+wb:close()
+if err then return nil, err end
 
--- If sheet exists, returns its index
-local existing = wb:new_sheet("Summary")  -- returns same as idx1
+-- Sheet1 is first, so Summary has index 1 and occupies sheets[2].
+assert(sheets[index + 1] == "Summary")
 ```
 
 | Parameter | Type | Description |
@@ -199,7 +201,7 @@ All cell values returned as strings. Booleans as "TRUE" or "FALSE", numbers as s
 
 ### Stream Rows
 
-`wb:rows(sheet)` opens a streaming cursor over one sheet. The sheet is decoded incrementally in constant memory, unlike `get_rows` which materializes the entire sheet:
+`wb:rows(sheet)` opens a streaming cursor over one sheet. Process and release each batch before requesting another to avoid building a Lua table for the entire sheet. The batch size limits row count. Memory also depends on row width, the open workbook and data your code retains.
 
 ```lua
 local cursor, err = wb:rows("Report")
@@ -220,7 +222,8 @@ while true do
         process(row)
     end
 end
-cursor:close()
+local close_err = cursor:close()
+if close_err then return nil, close_err end
 ```
 
 | Method | Description |
@@ -228,7 +231,9 @@ cursor:close()
 | `cursor:read(n?)` | Read the next batch of up to `n` rows (default 1, max 10000). Returns `string[][], error`; `nil, nil` at end of sheet |
 | `cursor:close()` | Release the cursor (idempotent; cursors also close with the workbook) |
 
-Cell values format identically to `get_rows`. Empty rows come back as empty tables, and trailing empty rows are preserved rather than trimmed. After end-of-sheet or an error, subsequent reads keep returning that same state.
+Cell values format identically to `get_rows`. Empty rows come back as empty tables, and trailing empty rows are preserved rather than trimmed. A nonpositive batch size on an active cursor returns an argument error without advancing. Retry with a positive size. A request above 10,000 is capped at 10,000.
+
+After end of sheet or a terminal read failure, further reads repeat that outcome until you close the cursor. Reading an explicitly closed cursor returns an error. `cursor:close()` returns a single error value or `nil` on success.
 
 ## File Operations
 
