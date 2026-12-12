@@ -190,7 +190,15 @@ The `codec` selects how a message body is serialized before it is handed to the 
 | `json/plain` | JSON (default) |
 | `application/msgpack` | MessagePack |
 
-The AMQP driver sets a matching `content-type` (`application/json` or `application/msgpack`) on published messages. An unknown codec fails when the queue is declared, not at publish time.
+AMQP and SQS validate the configured codec against the runtime transcoder during declaration. The in-memory queue passes payloads in process. Use the intended driver to verify serialization and delivery.
+
+AMQP sends the encoded bytes and defaults the content type to `application/json` or `application/msgpack`. Overriding the `content_type` header changes the label only.
+
+SQS requires a text body. JSON travels as JSON text. For `application/msgpack`, Wippy writes the literal prefix `wippy:msgpack:v1:` followed by standard padded Base64 of the MessagePack bytes. For example, the bytes `81 a1 61 00` become `wippy:msgpack:v1:gaFhAA==`. Allow for the prefix and Base64 expansion when sizing messages.
+
+External SQS readers must remove the prefix and decode Base64 before decoding MessagePack. Upgrade readers before writers. Wippy also accepts unmarked legacy bodies, but cannot recover bytes already corrupted in transit. An unsupported envelope version or invalid Base64 is logged and left unacknowledged for the queue’s visibility timeout and any configured redrive policy.
+
+When changing a queue codec, account for pending messages and running consumers. An existing subscription retains the codec selected at attachment. Drain old work or use separate queues during the transition.
 
 ## Consumer Configuration
 
