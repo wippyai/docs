@@ -10,7 +10,7 @@ description: "Terminal input events, styled output, presentation surfaces, and l
 Terminal input events, styled output, presentation surfaces, and local virtual viewports.
 
 <note>
-Every function resolves the terminal port attached to the calling process frame. A process on a <a href="system/terminal.md">Terminal Host</a> owns the physical terminal; a <code>process.lua</code> on a regular <code>process.host</code> owns a virtual terminal when it is spawned with a viewport grant. Without either attachment the module returns "no terminal context".
+Input controls and presentation surfaces use the terminal port attached to the calling process frame. A process on a <a href="system/terminal.md">Terminal Host</a> owns the physical terminal; a <code>process.lua</code> on a regular <code>process.host</code> owns a virtual terminal when it is spawned with a viewport grant. Without an attached port, input controls report an unavailable terminal. Text measurement, styling and canvas composition work independently of a port.
 </note>
 
 ## Loading
@@ -27,42 +27,35 @@ A **Canvas** is an in-process styled-cell composition buffer. It clips at cell b
 
 A **Viewport** is a local, structured terminal boundary that lets one process host another process's surface without sharing byte streams. The shell decides where viewport content appears and translates input into the child's coordinates; the child sees an ordinary terminal port and does not know whether it is full-screen, tiled, tabbed, or hidden.
 
-Viewports are local to one runtime node. Grants and handles are opaque local capabilities, not serializable network references.
+Producer grants and ordinary viewer handles are local to one runtime node. A process-bound mount can also authorize a viewer on a configured mesh peer.
 
 ## Input Loop
 
-Start input delivery, subscribe to events, and process them in a loop:
+Subscribe before starting input. This `process.lua` entry exits on a close request, a closed input channel or a press of the q key. The process owns its subscription for its lifetime.
 
 ```lua
 local tty = require("tty")
-local io = require("io")
 
-local function handler()
-    local events = tty.events()
-    tty.start()
+local function main()
+    local input, subscribe_err = tty.events()
+    if subscribe_err then return nil, subscribe_err end
+
+    local started, start_err = tty.start()
+    if start_err then return nil, start_err end
 
     while true do
-        local ev, open = events:receive()
-        if not open then break end
-
-        if ev.type == "key" then
-            if ev.key == "q" or (ev.ctrl and ev.key == "c") then
-                break
-            end
-            local _, print_err = io.print("Key: " .. ev.key)
-            if print_err then loop_err = print_err; break end
-
-        elseif ev.type == "resize" then
-            local _, print_err = io.print("Size: " .. ev.width .. "x" .. ev.height)
-            if print_err then loop_err = print_err; break end
-        end
+        local ev, open = input:receive()
+        if not open or not ev then break end
+        if ev.type == "close" then break end
+        if ev.type == "key" and ev.action == "press" and ev.key == "q" then break end
     end
 
     local _, stop_err = tty.stop()
-    if loop_err then return nil, loop_err end
     if stop_err then return nil, stop_err end
     return started
 end
+
+return {main = main}
 ```
 
 Call `events()` before `start()` so a consumer is ready when the first events arrive. On a virtual port, `start()` opens viewer-to-producer event delivery and `stop()` closes it: a `Viewport:send()` outside that interval fails instead of silently dropping input. Resize delivery is independent of input state.
@@ -306,7 +299,7 @@ The area is capped at 262,144 cells.
 
 ### tty.attach(handle)
 
-Add another local viewer to an existing viewport. A handle grants viewing, never presentation ownership, and is not valid on another node.
+Attach a viewer with a local handle or redeem a mount in its designated recipient process. An ordinary viewer handle stays local. A mount can be local or remote and carries the rights granted by the issuer.
 
 ```lua
 local view, err = tty.attach(handle)
@@ -454,7 +447,7 @@ Events are tables with a `type` field that determines which other fields are pre
 
 ### Mouse Event
 
-Requires `tty.mouse(true)`.
+For physical mouse tracking, call `tty.mouse(true)` after input starts. On a virtual port, mouse events come from the viewer.
 
 ```lua
 {
@@ -477,7 +470,7 @@ Requires `tty.mouse(true)`.
 
 ### Start Event
 
-Emitted once after `tty.start()` with initial dimensions.
+The physical input reader emits initial dimensions when its size query succeeds during startup. Use `tty.screen_size()` when the program needs dimensions without waiting for a start event. A virtual input controller can start without sending this event.
 
 ```lua
 {type = "start", width = 120, height = 40}
