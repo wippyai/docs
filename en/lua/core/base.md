@@ -103,6 +103,15 @@ end)
 
 ## String Operations
 
+Lua strings count bytes. In functions and processes, the global [UTF-8 library](lua/text/utf8.md) counts codepoints and translates codepoint positions to byte offsets. Use it directly without `require`.
+
+```lua
+local s = utf8.char(72, 228, 8364) -- H, ä, €
+assert(#s == 6)
+assert(utf8.len(s) == 3)
+assert(utf8.offset(s, 3) == 4)     -- € begins at byte 4
+```
+
 String functions are also available as methods on string values.
 
 ### Pattern Matching
@@ -125,7 +134,7 @@ string.lower(s)   -- Convert to lowercase
 
 ```lua
 string.sub(s, i [,j])      -- Substring from i to j (negative indexes from end)
-string.len(s)              -- String length (or use #s)
+string.len(s)              -- Length in bytes (or use #s)
 string.byte(s [,i [,j]])   -- Numeric codes of characters
 string.char(...)           -- Create string from character codes
 string.rep(s, n)           -- Repeat string n times
@@ -358,7 +367,6 @@ The following standard Lua features are unavailable in Wippy processes:
 | `os.execute`, `os.exit`, `os.getenv`, `os.remove`, `os.rename`, `os.tmpname` | Use [Command Execution](lua/dynamic/exec.md), [Environment](lua/system/env.md) modules |
 | `string.dump` | Not available |
 | `debug.*` | Not available |
-| `utf8.*` | Not available |
 | `package.loadlib` | Native libraries not supported |
 
 ## See Also
