@@ -1,6 +1,6 @@
 ---
 title: "Archive"
-description: "Read and write zip/tar archives with bounded memory. Archives are never loaded into RAM nor extracted to disk — peak memory is independent of archive…"
+description: "Read, scan, extract and create ZIP and TAR archives in Lua."
 ---
 
 # Archive
@@ -8,248 +8,187 @@ description: "Read and write zip/tar archives with bounded memory. Archives are 
 <secondary-label ref="io"/>
 <secondary-label ref="encoding"/>
 
-Read and write zip/tar archives with bounded memory. Archives are never loaded into RAM nor extracted to disk — peak memory is independent of archive and entry size, so multi-GB archives run on a low-RAM server.
+Use `archive.open` for named lookups, `archive.scan` for one forward pass, and `archive.create` for a new archive. Declare `archive` in the executable entry's modules list. Declare `fs` too when acquiring a filesystem.
 
 ## Loading
 
 ```lua
 local archive = require("archive")
+local fs = require("fs")
 ```
+
+Opening and scanning require `archive.read`. Creation requires `archive.write`. Check filesystem acquisition separately.
 
 ## Formats
 
-Built-in formats are detected by magic bytes, or forced with `opts.format`:
+`archive.formats()` returns the registered names. The built-in codecs support these operations.
 
 | Format | Random read | Sequential scan | Write |
 |--------|:-----------:|:---------------:|:-----:|
-| `zip` | yes | yes (local headers) | yes |
+| `zip` | yes | yes, local headers | yes |
 | `tar` | yes | yes | yes |
 | `tar.gz` | no | yes | yes |
 | `tar.zst` | no | yes | yes |
 
-`archive.formats()` returns the list of registered format names.
-
-```lua
-local names = archive.formats()  -- {"zip", "tar", "tar.gz", "tar.zst", ...}
-```
+A nonempty `format` selects a registered name. Omit it for detection by header, then filename suffix when available. A filesystem and path supply a name. Raw bytes, open files and sequential scans supply no filename. Use `tar.gz` as the format name even when the file ends in `.tgz`. Format detection cannot establish that every member is readable.
 
 ## Options
 
-All entrypoints accept an optional `opts` table:
+Pass an options table to the constructor. Unknown fields and invalid values return `errors.INVALID`. Use nonnegative integer limits. Zero selects the default.
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `format` | auto | `"zip"`, `"tar"`, `"tar.gz"`, `"tar.zst"`; auto = sniff magic, else extension |
-| `max_entries` | 100000 | Reject archives with more entries (decompression-bomb defense) |
-| `max_total_bytes` | 2 GiB | Cap on cumulative uncompressed output during read/extract |
-| `max_file_bytes` | 1 GiB | Cap on a single entry's uncompressed size |
-| `max_inline_bytes` | 16 MiB | Hard cap for the RAM-materializing `read()` call; above it, use `stream()`/`extract()` |
-| `buffer_bytes` | 64 KiB | Streaming copy buffer for read/extract/add |
+| Key | Default | Scope |
+|-----|---------|-------|
+| `format` | detection | Registered codec name |
+| `max_entries` | 100000 | Input members, including directories |
+| `max_total_bytes` | 2 GiB | Uncompressed file output per `extract_all` call |
+| `max_file_bytes` | 1 GiB | Uncompressed bytes per member read |
+| `max_inline_bytes` | 16 MiB | Whole-value `reader:read(name)` |
+| `buffer_bytes` | 64 KiB | Copy buffer for extraction and writer additions |
 
-`max_total_bytes`/`max_file_bytes` are work caps, not RAM caps — streaming an entry never holds more than `buffer_bytes` plus the codec's decompression window. The only RAM-sizing knob is `max_inline_bytes`.
+Track a separate job budget across repeated named reads, single-member extractions or multiple bulk calls. Account for input strings, directory indexes, codec state, concurrent copies and retained results when estimating memory. A byte-string source already holds the archive in memory.
 
 ## Reading — Random Access
 
-`archive.open(source, ...)` opens a **seekable** source for full random access (zip central directory is read up front; entries decompress on demand). The source may be an `fs.FS` handle plus a path, an open `fs.File`, raw bytes (bytes hold the whole archive in RAM — small archives only), or any random-access reader handed over by another module.
+Use `archive.open(volume, path, opts)`, `archive.open(file, opts)`, `archive.open(bytes, opts)` or `archive.open(random_reader, opts)`. A lone string is archive content. A volume and path let the module open and close its backing file. Keep a supplied file or external reader alive until all member streams and the archive reader are closed.
 
-A reader from another module qualifies when it implements `io.ReaderAt` and reports its `Size`; an optional `Name` is used for extension sniffing when `opts.format` is omitted. [`cloudstorage`](lua/storage/cloud.md) `open_reader` is one, which reads a multi-GB archive directly out of object storage. The archive opens nothing in that case and never closes the reader — its owner does.
+The backing file needs random reads. An external reader must implement `io.ReaderAt` and report `Size()`. An optional `Name()` provides a filename hint. A [cloud storage](lua/storage/cloud.md) reader from `open_reader` is one example.
 
 ```lua
-local fs = require("fs")
-local archive = require("archive")
-
--- Open by fs handle + path (the module opens the file and owns its lifecycle)
-local r, err = archive.open(fs.get("app:uploads"), "incoming.zip")
--- Or from an already-open seekable fs.File
--- local r = archive.open(fs:get("app:uploads"):open("x.zip"))
--- Or from raw bytes (small archives only)
--- local r = archive.open(zip_bytes, { format = "zip" })
--- Or from a random-access reader owned by another module
--- local reader = cloudstorage.get("app:files"):open_reader("incoming.zip")
--- local r = archive.open(reader)
+local function read_manifest()
+    local uploads, fs_err = fs.get("app:uploads")
+    if fs_err then return nil, fs_err end
+    local r, open_err = archive.open(uploads, "incoming.zip", {max_inline_bytes = 65536})
+    if open_err then return nil, open_err end
+    local data, read_err = r:read("manifest.txt")
+    local _, close_err = r:close()
+    if read_err then return nil, read_err end
+    if close_err then return nil, close_err end
+    return data
+end
 ```
-
-**Returns:** `Reader, error`
-
-**Permission:** `archive.read`
 
 ### entries
 
-Iterate the directory (metadata only — no decompression):
-
-```lua
-for e in r:entries() do
-    -- e: name, size, compressed_size, is_dir, mode, modified, method, crc32, type
-    print(e.name, e.size, e.is_dir)
-end
-```
+Iterate metadata using `for entry in r:entries() do ... end`. ZIP opens the central directory. Random TAR builds an offset index by walking the source. Entries expose `name`, `size`, `compressed_size`, `is_dir`, `mode`, `modified`, `method`, `crc32` and `type`. Use `size` for uncompressed length. TAR can report zero for unavailable compressed size and CRC.
 
 ### stat
 
-Get entry metadata by name (no decompression):
-
-```lua
-local info, err = r:stat("docs/readme.md")
-```
+`r:stat(name)` returns metadata and an optional error. Check `is_dir` before reading a body. A zero-byte file is distinct from a directory. For ZIP and TAR, duplicate names appear in iteration but named lookup selects the first occurrence. Check uniqueness if required.
 
 ### read
 
-Materialize a single entry as a Lua string. Errors (`kind = Invalid`) above `max_inline_bytes` — for anything large, use `stream()` or `extract()`:
-
-```lua
-local data, err = r:read("docs/readme.md")  -- small entries only
-```
+`r:read(name)` returns the member as a string and an optional error. An empty file returns an empty string. Use a stream for large members.
 
 ### stream
 
-Return the entry as a `stream.Stream` that decompresses on demand. Composes everywhere a stream does — `:scanner()`, `fs:writefile()`, or handed to another module:
+`r:stream(name)` returns a [stream](lua/core/stream.md) and an optional error. This helper counts the actual bytes while the caller keeps the archive reader open.
 
 ```lua
-local es, err = r:stream("big.csv")
-while true do
-    local chunk = es:read(65536)
-    if not chunk then break end
-    process(chunk)
+local function member_size(r, name)
+    local member, open_err = r:stream(name)
+    if open_err then return nil, open_err end
+    local total = 0
+    while true do
+        local chunk, err = member:read(65536)
+        if err then member:close() return nil, err end
+        if not chunk then break end
+        total = total + #chunk
+    end
+    local _, close_err = member:close()
+    if close_err then return nil, close_err end
+    return total
 end
-es:close()
 ```
 
 ### extract
 
-Stream one entry into a destination filesystem:
-
-```lua
-local ok, err = r:extract("docs/readme.md", fs.get("app:out"))
--- optional destination path:
--- r:extract("docs/readme.md", fs.get("app:out"), "readme.md")
-```
+`r:extract(name, dest_fs, dest_path?)` returns a boolean and optional error. Supply a validated relative target when the destination differs from the member name. The default destination is the member name.
 
 ### extract_all
 
-Stream every entry into a destination filesystem:
+`r:extract_all(dest_fs, opts?)` and `walker:extract_all(dest_fs, opts?)` return the number of files copied and an optional error. Directories do not increment the count.
 
-```lua
-local count, err = r:extract_all(fs.get("app:out"), {
-    prefix = "job123/",          -- prepend to each destination path
-    strip  = 1,                  -- drop N leading path components
-    filter = function(e) return not e.is_dir end,
-})
-```
+- `strip = 1` removes one leading path component. Names with nothing left are skipped.
+- `filter = function(e) return not e.is_dir end` receives the original metadata. Returning false skips the member. Raising an error stops extraction.
+- `prefix = "job123/"` prepends a directory to the remaining name. Include the separator.
 
-Entry names are sanitized on extract — `..` segments, absolute paths, and Windows drive/UNC prefixes are rejected (zip-slip defense).
-
-### close
-
-Close the reader. Idempotent; also auto-closed at task scope.
-
-```lua
-r:close()
-```
+Use a fresh staging directory and validate the intended destination mapping, including uniqueness. The module checks the resulting relative path. Bulk extraction skips rejected paths. An error can leave earlier files in place. Verify expected files and directories before publishing.
 
 ## Reading — Sequential Scan
 
-`archive.scan(source, opts?)` opens a **forward-only** stream (an HTTP upload body, a multipart file stream). Entries are visited in archive order; each entry's reader is valid only until you advance. No random `read(name)`.
+`archive.scan(source, opts?)` accepts a readable stream, an open file or bytes. Check the returned error before iteration. The iterator can raise while advancing. This helper counts file occurrences and releases the walker even when traversal fails.
 
 ```lua
-local up = form.files.upload[1]:stream()        -- stream.Stream
-local s, err = archive.scan(up, { format = "zip" })
-
-for e, entry in s:walk() do                      -- entry is a stream.Stream
-    if not e.is_dir then
-        fs.get("app:uploads"):writefile("job123/" .. e.name, entry)
-    end
+local function count_files(source)
+    local walker, err = archive.scan(source, {format = "tar.gz"})
+    if err then return nil, err end
+    local ok, result = pcall(function()
+        local count = 0
+        for entry, member in walker:walk() do
+            if not entry.is_dir then count = count + 1 end
+        end
+        return count
+    end)
+    local _, close_err = walker:close()
+    if not ok then return nil, result end
+    if close_err then return nil, close_err end
+    return result
 end
-s:close()
 ```
 
-**Returns:** `Walker, error`
+Consume a file's member stream inside its iteration. Advancing invalidates the previous member, including when the loop reaches the end. Directory entries have no member stream. Keep the source alive and release it according to its own contract.
 
-**Permission:** `archive.read`
-
-A walker also supports `extract_all` with the same options as the random-access reader, streaming every entry into a destination filesystem in one call:
-
-```lua
-local count, err = s:extract_all(fs.get("app:uploads"), { prefix = "job123/" })
-```
-
-`tar`, `tar.gz`, and `tar.zst` stream natively. `zip` is parsed via per-entry local headers; entries written with a streaming data descriptor (size/CRC trailing the data) are read by decompressing to the entry boundary. For robust zip handling of large uploads, land the upload as a file first (a bounded sequential copy) then use `archive.open`:
-
-```lua
-local dst = fs.get("app:tmp")
-dst:writefile("u.zip", req:stream())   -- streaming copy upload → fs file
-local r = archive.open(dst, "u.zip")   -- robust random access
--- ... entries / extract_all ...
-r:close()
-dst:remove("u.zip")
-```
+ZIP scanning uses local headers. A deflated entry with a trailing data descriptor can be read sequentially. A stored entry with a trailing descriptor requires a different access plan. For a ZIP upload with unknown producer settings, stage a checked copy to a seekable file before opening it. Validate required bodies separately and remove the staging file after use.
 
 ## Writing
 
-`archive.create(dest, ...)` builds an archive by streaming entries into a destination — a file in an fs (with a path) or a writable `stream.Stream` (e.g. an HTTP response), so a download `.zip` is generated straight to the wire with bounded memory.
+Use `archive.create(volume, path, opts)` or `archive.create(dest, opts)` with a writable file or stream. Supply an explicit format for a destination without a filename. Invalid constructor options and unknown codecs are rejected before a volume path is opened. Valid creation can truncate an existing file. Choose a fresh target and publish only after checking finalization.
 
 ```lua
-local w, err = archive.create(fs.get("app:tmp"), "out.zip", { format = "zip" })
--- or stream to a response:
--- local w = archive.create(res:stream(), { format = "zip" })
+local function write_notes(volume, fresh_path)
+    local w, err = archive.create(volume, fresh_path, {format = "zip"})
+    if err then return nil, err end
+    local _, add_err = w:add("notes.txt", "hello", {method = "deflate"})
+    local ok, close_err = w:close()
+    if add_err then return nil, add_err end
+    if close_err then return nil, close_err end
+    return ok
+end
 ```
-
-**Returns:** `Writer, error`
-
-**Permission:** `archive.write`
 
 ### add
 
-Add an entry from a string, bytes, reader, or `stream.Stream`:
-
-```lua
-w:add("notes.txt", "hello")
-w:add("from_upload", some_stream, { method = "deflate", mode = tonumber("644", 8) })
-```
+`w:add(name, data, opts?)` takes literal string content or a readable source. TAR formats require `size` in uncompressed bytes for a streamed member. Strings supply their own size. ZIP supports `method = "store"` or `"deflate"`. Check compatibility with the intended reader, particularly for stored ZIP entries with descriptors.
 
 ### add_file
 
-Stream an entry from a file in a filesystem:
-
-```lua
-w:add_file("data/big.bin", fs.get("app:data"), "big.bin")
-```
+`w:add_file(name, source_fs, source_path, opts?)` reads a file and gets its size from file metadata. Supply a numeric `mode` such as `tonumber("644", 8)` to override the source mode.
 
 ### add_dir
 
-Add a directory entry:
-
-```lua
-w:add_dir("empty/")
-```
+`w:add_dir("empty/")` creates a directory entry. Check the boolean and error returned by each addition.
 
 ### close
 
-Finalize the archive (writes the central directory for zip). Idempotent; also auto-closed at task scope.
-
-```lua
-w:close()
-```
-
-`add*` options: `{ method = "store"|"deflate", mode, size }`. Tar formats need the entry size up front, so `add()` from a stream or reader into a `tar*` archive requires `size` (strings and `add_file` supply it). The zip writer streams to non-seekable writers using data descriptors, so writing to a response stream works.
+Check the first `w:close()` result. It completes the ZIP central directory or finishes the TAR output and any outer compression. Repeated close is idempotent and cannot establish that the first attempt succeeded. A supplied stream or file remains the caller's responsibility. Preserve earlier write errors even when close succeeds.
 
 ## Errors
 
-| Condition | Kind |
-|-----------|------|
-| Source is not an fs handle, an fs file, bytes or a random-access reader | `errors.INVALID` |
-| Unknown / mismatched format | `errors.INVALID` |
-| Corrupt or truncated archive | `errors.INVALID` |
-| Limit exceeded (entries / total / file / inline) | `errors.INVALID` |
-| Random access on a stream-only format (use `scan`) | `errors.UNAVAILABLE` |
-| Entry name not found | `errors.NOT_FOUND` |
-| Source not readable / destination not writable | `errors.PERMISSION_DENIED` |
-| Read a stale streamed entry after the walk advanced | `errors.INTERNAL` |
+| Operation or condition | Lua result |
+|---|---|
+| Invalid constructor option, unknown codec or inline limit | `errors.INVALID` |
+| Bulk extraction total exceeded | `errors.INVALID` |
+| Codec failure during random open or member open, including some work limits | `errors.INTERNAL` |
+| Requested access mode unavailable | `errors.UNAVAILABLE` |
+| Missing named entry | `errors.NOT_FOUND` |
+| Archive permission denied | `errors.PERMISSION_DENIED` |
+| Failure advancing a walker | Raised iteration error |
 
 See [Error Handling](lua/core/errors.md) for working with errors.
 
 ## See Also
 
-- [Filesystem](lua/storage/filesystem.md) - Source and destination filesystems
-- [Stream](lua/core/stream.md) - Stream objects handed to and from archives
-- [Compression](lua/data/compress.md) - In-memory gzip/deflate/zstd
-- [Cloud Storage](lua/storage/cloud.md) - `open_reader` as a random-access archive source
+- [Filesystem](lua/storage/filesystem.md)
+- [Stream](lua/core/stream.md)
+- [Compression](lua/data/compress.md)
+- [Cloud Storage](lua/storage/cloud.md)
