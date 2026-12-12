@@ -28,10 +28,12 @@ Returns the local runtime's build identity as one string, including `dev` for an
 
 ## Shutdown
 
-Request system shutdown with an exit code. Calling this function from any process or actor terminates the entire system:
+Request graceful shutdown of the entire local runtime application. A successful return indicates that the supervisor trigger ran. Shutdown may still be in progress. Use an ordinary return to finish a single job.
 
 ```lua
 local ok, err = system.exit(0)
+if err then return nil, err end
+return ok
 ```
 
 | Parameter | Type | Description |
@@ -305,8 +307,8 @@ Each host table contains:
 | `workers` | number | Worker pool size |
 | `processes` | number | Active processes on this host |
 | `executed` | number | Total steps executed |
-| `stolen` | number | Steps stolen from other hosts |
-| `queue_depth` | number | Pending items in the host queue |
+| `stolen` | number | Work items taken from other workers in this scheduler |
+| `queue_depth` | number | Items in the global queue, excluding worker-local queues |
 
 List processes running on a specific host:
 
@@ -319,6 +321,8 @@ local procs, err = system.hosts.processes("app:host")
 | `host_id` | string | Host registry ID |
 
 **Returns:** `table[], error`
+
+An empty result can mean the host has no processes or that the host is no longer available. The standard host manager enables stats collection for future snapshots on lookup. A process can have no stats yet.
 
 Each process table contains:
 
@@ -370,7 +374,7 @@ local states, err = system.supervisor.states()
 
 **Returns:** `table[], error`
 
-Each state table has the same format as `system.supervisor.state()`.
+Each state table has the same format as `system.supervisor.state()`. Match services by `id` across calls. A service can disappear between listing and lookup. A missing service causes the single lookup to return `nil` and an error. Check the error before interpreting `status`.
 
 ## Cluster Primitives
 
@@ -406,7 +410,7 @@ local leader, err = system.cluster.leader()    -- leader node ID, or "" if unkno
 local n, err = system.cluster.size()           -- count of visible members
 ```
 
-`system.cluster.members()` returns an array of node tables. The local node is included once and sorts first.
+`system.cluster.members()` returns an array of node tables. When known, the local node is included once and sorts first. Check `is_local` to identify it.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -414,6 +418,7 @@ local n, err = system.cluster.size()           -- count of visible members
 | `is_local` | boolean | True for the calling node |
 | `addr` | string | Advertised address (omitted when unknown) |
 | `meta` | table | String-to-string gossip metadata (omitted when none) |
+| `link` | table | Optional connection to a remote member. `remote` is the observed socket address and `dialed` indicates whether this node opened the connection. |
 
 | Function | Returns | Notes |
 |----------|---------|-------|
@@ -449,12 +454,12 @@ local stats, err = system.raft.stats()           -- raw stats map (string -> str
 
 ### Distributed Locks
 
-`system.lock` provides cluster-wide mutual exclusion. A lock is a globally unique name owned by the calling process. It is built on the Raft-replicated system KV store, so at most one holder can exist across the cluster, and the lock auto-releases when the holder process exits or its node leaves — there is no stuck lock to clean up.
+`system.lock` provides cluster-wide mutual exclusion. A lock is a globally unique name owned by the calling process. The Raft-backed system KV store admits one holder per name. Release the lock explicitly on both success and failure. The runtime can clean up locks when it observes a holder exit. A node disappearing from discovery alone does not establish that the holder exited.
 
 ```lua
 local ok, err = system.lock.acquire("orders.migration")
 if not ok then
-  -- err has kind errors.ALREADY_EXISTS when another process holds the lock.
+  -- err has kind errors.ALREADY_EXISTS when the name is held, even by this process.
   -- Apply the caller's retry and backoff policy for that case if needed.
   return nil, err
 end
@@ -467,7 +472,7 @@ end
 return released
 ```
 
-Acquisition is fail-fast: when a lock is already held, the call returns `false` immediately instead of blocking. Callers provide any required retry and backoff. Only the current holder can release a lock; a release attempt by another process is a no-op.
+Acquisition does not wait for an existing holder to release the name. An occupied name returns `false` with an error. Callers provide any required retry and backoff. Only the current holder can release a lock. Check the boolean even when the error is nil.
 
 | Function | Returns | Outcomes |
 |----------|---------|----------|
