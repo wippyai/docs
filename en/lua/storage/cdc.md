@@ -71,7 +71,24 @@ if err then return nil, err end
 | `opts.snapshot` | bool | entry default | Request the snapshot/live handoff for this stream |
 | `opts.after` | string | - | Opaque resume cursor from a previous event's `cursor` |
 
-Unknown option keys are rejected with `errors.INVALID`. Table names are matched case-insensitively against both the qualified relation and the bare table name. Snapshot rows are filtered by `tables` only; `ops` applies to live changes.
+Use dense, one-based arrays of nonblank strings for `tables` and `ops`. Each accepts up to 65536 entries. Omitting either filter or supplying an empty array leaves that dimension unrestricted within the source's capture scope. If an application computes an empty selection meaning "observe nothing", skip the subscription.
+
+An unknown option key or unsupported live operation returns `errors.INVALID` during stream construction. The live operations are `insert`, `update`, `delete` and `truncate`. Actual delivery depends on the source. Request initial rows with `snapshot = true`. Snapshot rows follow the table filter independently of `ops`.
+
+For example, a subscriber might need an initial projection and only subsequent updates to one table.
+
+```lua
+local stream, err = cdc.stream("app:pg_cdc", {
+    tables = {"sales.orders"},
+    ops = {"update"},
+    snapshot = true,
+})
+if err then return nil, err end
+```
+
+This selection admits snapshot rows and live updates for `sales.orders`. It excludes live inserts, so it cannot maintain a complete mirror by itself. Qualify the relation when multiple PostgreSQL schemas contain an `orders` table. A bare `orders` selector can match both. The built-in drivers trim surrounding whitespace and compare subscriber filters case-insensitively.
+
+For SQLite, `items` and `main.items` both select the table in the main database. The delivered `relation` remains `items` and `schema` is `main`. Repeating equivalent selectors does not duplicate the initial snapshot rows. With an explicit source table list, a disjoint snapshot request yields an already-complete stream.
 
 A stream receives a snapshot when either `opts.snapshot` is true or the source entry's `snapshot` field is set; snapshot rows arrive first with `op = "snapshot"`, then the stream continues into live changes with no gap. `opts.after` is reserved for drivers that resume from a cursor — every driver shipped today returns `errors.INVALID` ("cdc operation is not supported by this source") for it, including `db.cdc.postgres` when it reports `capture_resume`.
 
