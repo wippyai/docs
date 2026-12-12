@@ -4,7 +4,6 @@ description: "Read from stdin and write to stdout/stderr for CLI applications."
 ---
 
 # Terminal I/O
-<secondary-label ref="function"/>
 <secondary-label ref="process"/>
 <secondary-label ref="io"/>
 
@@ -32,7 +31,7 @@ local ok, err = io.write("text", "more")
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `...` | any | Variable number of values to write (coerced to string) |
+| `...` | any | Strings and numbers to concatenate. Use `tostring` explicitly for other display values. |
 
 **Returns:** `boolean, error`
 
@@ -41,7 +40,8 @@ local ok, err = io.write("text", "more")
 Write values to standard output, separated by tabs and followed by a newline:
 
 ```lua
-io.print("value1", "value2", 123)
+local ok, err = io.print("value1", "value2", 123)
+if err then return nil, err end
 ```
 
 | Parameter | Type | Description |
@@ -50,14 +50,15 @@ io.print("value1", "value2", 123)
 
 **Returns:** `boolean, error`
 
-After terminal context lookup succeeds, output write errors are ignored and the function returns `true`. A missing terminal context returns `nil, "no terminal context"`.
+A missing destination returns `nil` and a structured `errors.UNAVAILABLE` error. A failed write stops output and returns `nil` with `errors.INTERNAL`. Earlier bytes may already be visible.
 
 ## Writing to Stderr
 
 Write values to standard error, separated by tabs and followed by a newline:
 
 ```lua
-io.eprint("Error:", message)
+local ok, err = io.eprint("Error:", message)
+if err then return nil, err end
 ```
 
 | Parameter | Type | Description |
@@ -66,7 +67,7 @@ io.eprint("Error:", message)
 
 **Returns:** `boolean, error`
 
-After terminal context lookup succeeds, output write errors are ignored and the function returns `true`. A missing terminal context returns `nil, "no terminal context"`.
+A missing destination returns `nil` and a structured `errors.UNAVAILABLE` error. A failed write stops output and returns `nil` with `errors.INTERNAL`. Earlier bytes may already be visible.
 
 ## Reading Bytes
 
@@ -80,7 +81,7 @@ local data, err = io.read(1024)
 |-----------|------|-------------|
 | `n` | integer | Number of bytes to read (default: 1024, values <= 0 become 1024) |
 
-**Returns:** `string, error`. A successful read may return fewer than `n` bytes or an empty string.
+**Returns:** `string, error`. A successful read may return fewer than `n` bytes or an empty string. Count bytes, which may split a UTF-8 character. The standard terminal port delivers final bytes before reporting a simultaneous end of input on the next read.
 
 ## Reading a Line
 
@@ -90,15 +91,18 @@ Read one line from standard input:
 local line, err = io.readline()
 ```
 
-**Returns:** `string, error`. The trailing `\n` and `\r` are removed. EOF after partial input returns that partial line; EOF without input returns `nil` and a structured error.
+**Returns:** `string, error`. The trailing `\n` and `\r` are removed. EOF after partial input returns that partial line; EOF without input returns `nil` and a structured error. A blank line returns the empty string successfully. Subsequent line and byte reads on the same port continue from the remaining input.
 
 ## Raw Mode
 
 Enable or disable raw terminal mode, which disables line buffering and echo:
 
 ```lua
-local ok, err = io.raw(true)   -- enable
-local ok, err = io.raw(false)  -- disable
+local ok, err = io.raw(true)
+if err then return nil, err end
+-- Release this reference on every exit path.
+local restored, restore_err = io.raw(false)
+if restore_err then return nil, restore_err end
 ```
 
 | Parameter | Type | Description |
@@ -129,7 +133,7 @@ local args = io.args()
 
 **Returns:** `string[]`
 
-`io.args()` never fails. It returns an empty table when no terminal context is available.
+The standard terminal host supplies string input arguments in order, starting at index 1. `io.args()` returns only the array. It returns an empty table when no terminal context is available.
 
 ## Errors
 
