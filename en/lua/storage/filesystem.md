@@ -93,6 +93,8 @@ local _, close_err = file:close()
 if close_err then return nil, close_err end
 ```
 
+A read can return fewer bytes than requested. Process each successful chunk, including the final bytes delivered at EOF. A subsequent read with no remaining bytes returns `nil` and `errors.NOT_FOUND`. Handle an open failure separately.
+
 ## Writing Files
 
 Write a string or reader-backed stream to a file:
@@ -137,6 +139,8 @@ return copied
 | `"w"` | Overwrite (default) |
 | `"a"` | Append |
 | `"wx"` | Exclusive write (fails if file exists) |
+
+An ordinary write resolves the input before opening the destination. Once copying starts, a failure can leave a partial destination. Check the error even after all bytes appear to have been written, since closing the destination can also fail. The caller still owns an open source file.
 
 The third argument also accepts `{mode = "w", atomic = true}`:
 
@@ -213,6 +217,18 @@ OS-backed files can also expose these optional fields, including through `file:s
 
 Linux, macOS, and FreeBSD expose all four fields; Windows exposes only `mtime_ns`. Virtual filesystems omit them. Device and inode values above 2^53 are decimal strings to preserve their value. The existing `modified` field remains a timestamp in seconds.
 
+## Working Directory
+
+Each volume handle starts at `/` when acquired with `fs.get`. A relative path uses the current directory on that handle. A leading slash selects the volume root. A failed change leaves the previous directory in effect.
+
+```lua
+local ok, err = vol:chdir("/reports")
+if err then return nil, err end
+local cwd, pwd_err = vol:pwd()
+if pwd_err then return nil, pwd_err end
+return cwd
+```
+
 ## Directory Operations
 
 ```lua
@@ -254,7 +270,7 @@ When using `vol:open()` for streaming:
 | `close()` | Release file handle |
 | `scanner(split?)` | Create line/word scanner |
 
-Call `close()` after finishing with a file handle.
+Use `local position, err = file:seek(fs.seek.SET, 0)` to rewind. The first result is the new byte position. A short write returns a failure. Check each `write()`, any required `sync()`, and the final `close()` separately.
 
 ## Scanner
 
@@ -272,11 +288,13 @@ if err then
     return nil, err
 end
 
-scanner:scan()  -- skip header
-
+local header = true
 while scanner:scan() do
-    local line = scanner:text()
-    process(line)
+    if header then
+        header = false
+    else
+        process(scanner:text())
+    end
 end
 
 local scan_err = scanner:err()
