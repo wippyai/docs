@@ -366,17 +366,14 @@ if not responses then
     return nil, batch_errors  -- whole-batch dispatch or validation failure
 end
 
-if batch_errors then
-    for i = 1, #requests do
-        local err = batch_errors[i]
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- All succeeded
-    for i, resp in ipairs(responses) do
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
+        -- Check the status against this operation's contract.
     end
 end
 ```
@@ -392,7 +389,8 @@ end
 - Requests execute concurrently
 - Streaming (`stream = true`) is not supported in batch
 - Reader-backed file uploads are not supported in batch; use `files[].content`
-- Result arrays match request order (1-indexed)
+- Each result uses the original one-based request position. A failed exchange leaves a hole in `responses`, so iterate the original request indices. `ipairs(responses)` stops at the first hole.
+- The second return value is nil when all exchanges complete. Otherwise, after successful dispatch, it contains errors at the failed indices. HTTP statuses such as 404 and 503 still appear in `responses` when the exchange completes.
 
 ## URL Encoding
 
@@ -478,8 +476,11 @@ See [Security Model](system/security.md) for policy configuration.
 | Insecure TLS denied | `errors.PERMISSION_DENIED` | no |
 | Invalid batch item, batch streaming, or invalid URI escape | `errors.INVALID` | no |
 | No context | `errors.INTERNAL` | no |
-| Malformed transport URL or network failure | `errors.INTERNAL` | yes |
-| Timeout | `errors.INTERNAL` | yes |
+| Unclassified transport failure, including an unsupported URL scheme | `errors.INTERNAL` | yes |
+| Connection refused or reset, DNS failure, or certificate verification failure | `errors.UNAVAILABLE` | yes |
+| Transport timeout | `errors.TIMEOUT` | yes |
+
+A complete HTTP 408 response has a status code. A transport timeout returns an error instead. The retryable flag alone cannot establish whether repeating the operation is safe. For example, a server may have applied a change before the response timed out.
 
 Many unsupported option values are ignored rather than returned as structured errors. Invalid Lua argument types and an empty batch raise Lua argument errors. Validate application-supplied option tables before calling the client.
 
@@ -489,7 +490,7 @@ if err then
     if errors.is(err, errors.PERMISSION_DENIED) then
         print("Access denied:", err:message())
     elseif err:retryable() then
-        print("Temporary error:", err:message())
+        print("Check whether a retry is safe:", err:message())
     end
     return nil, err
 end
