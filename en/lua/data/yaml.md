@@ -64,6 +64,8 @@ yaml.encode(server)
 | `data` | table | Lua table to encode |
 | `options` | table? | Optional encoding options |
 
+Use a dense list for a sequence and string keys for a mapping. Mixing sequence indices and mapping keys in the same table fails even inside a nested value. To label a list, encode `{label = "red", items = {1, 2}}`. Keep the label and items on the same mapping and the indices inside the list.
+
 #### Options
 
 | Field | Type | Description |
@@ -99,6 +101,8 @@ yaml.encode(entry, {sort_unordered = true})
 -- zebra: 1
 ```
 
+The same ordering preference applies to nested mappings, including those inside lists. List elements keep their positions. Missing field names do not add keys. With `sort_unordered = true`, remaining keys use lexical order, so `x10` precedes `x2`.
+
 **Returns:** `string, error`
 
 ## Decoding
@@ -126,12 +130,15 @@ print(config.server.host)     -- "localhost"
 print(config.server.port)     -- 8080
 print(config.features[1])     -- "auth"
 
--- Parse from file content
-local content = fs.get("app:config"):readfile("config.yaml")
-local settings, err = yaml.decode(content)
-if err then
-    return nil, errors.wrap(err, "invalid config file")
-end
+-- Also declare fs in modules when reading from a volume.
+local fs = require("fs")
+local volume, volume_err = fs.get("app:config")
+if volume_err then return nil, volume_err end
+local content, read_err = volume:readfile("config.yaml")
+if read_err then return nil, read_err end
+local settings, decode_err = yaml.decode(content)
+if decode_err then return nil, decode_err end
+-- Validate the application's expected shape before using settings.
 
 -- Handle mixed types
 local data, data_err = yaml.decode([[
@@ -155,11 +162,16 @@ print(type(data.tags))     -- "table"
 
 **Returns:** `any, error` — the value type depends on the YAML content
 
+Check the error result first. A document containing `false` returns a boolean false with no error. Whitespace alone, comments alone and YAML null can all return nil with no error. A null mapping value can disappear during a round trip because a Lua nil cannot retain a field. Use an explicit application representation when the distinction between absent and null matters.
+
+Quote identifiers such as `"007"` and dates such as `"2026-01-01"` to keep them as text. The corresponding unquoted examples decode to the number 7 and a Unix timestamp in seconds. The decoder reads the first document. A successful call does not validate a multi-document stream.
+
 ## Errors
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
 | Input not a table (encode) | `errors.INVALID` | no |
+| Mixed sequence indices and mapping keys (encode) | `errors.INVALID` | no |
 | Input not a string (decode) | `errors.INVALID` | no |
 | Empty string (decode) | `errors.INVALID` | no |
 | Invalid YAML syntax | `errors.INTERNAL` | no |
