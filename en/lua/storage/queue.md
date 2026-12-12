@@ -100,10 +100,18 @@ The runtime auto-acks on handler success and auto-nacks on handler error. Call `
 ```lua
 local stats, err = queue.info("app:tasks")
 if err then return nil, err end
--- stats may contain: message_count, consumer_count, ready (driver-dependent)
+return {ready = stats.ready, in_flight = stats.in_flight}
 ```
 
-**Returns:** `table, error`
+Check the error before reading the statistics table. Preserve missing fields as unknown.
+
+| Driver | `message_count` | Additional fields |
+| --- | --- | --- |
+| Memory | Items still waiting in the driver queue | `ready` equals `message_count` |
+| AMQP | Ready messages at the broker | `ready` equals `message_count`. `consumer_count` counts subscriptions |
+| SQS | Approximate visible plus in-flight messages | `ready` is visible. `in_flight` is currently invisible. Delayed items are excluded |
+
+For example, five visible and three in-flight SQS messages give a count of eight. Adding `in_flight` a second time would overstate the backlog. For memory and AMQP, a ready count of zero can coexist with active handlers. Check a job’s own result record to determine whether it completed.
 
 ## Consumer Pattern
 
@@ -166,6 +174,7 @@ The runtime checks the general permission first and the queue-specific permissio
 | Message released or already settled | `errors.INVALID` | no |
 | Publish not allowed | `errors.PERMISSION_DENIED` | no |
 | Publish failed | `errors.INTERNAL` | no |
+| Statistics unavailable or conversion failed for `info` | `errors.INTERNAL` | no |
 | Queue or driver not found for `info` | `errors.INTERNAL` | no |
 
 See [Error Handling](lua/core/errors.md) for working with errors.
