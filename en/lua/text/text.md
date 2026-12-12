@@ -237,8 +237,11 @@ end
 
 -- diffs contains:
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | Parameter | Type | Description |
@@ -258,9 +261,9 @@ Count the unchanged, inserted, and deleted UTF-8 bytes. For non-ASCII text, thes
 -- `diffs` is the checked result from diff:compare.
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6 (bytes unchanged)
--- summary.deletions = 5 (bytes removed)
--- summary.insertions = 5 (bytes added)
+-- summary.equals = 7 (bytes unchanged)
+-- summary.deletions = 4 (bytes removed)
+-- summary.insertions = 4 (bytes added)
 ```
 
 | Parameter | Type | Description |
@@ -405,7 +408,7 @@ if split_err then
 end
 ```
 
-The chunk includes the ancestor heading and the Lua example.
+The example chunk includes the ancestor heading and the Lua example.
 
 **Returns:** `Splitter, error`
 
