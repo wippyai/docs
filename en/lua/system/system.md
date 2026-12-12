@@ -28,10 +28,12 @@ Returns the local runtime's build identity as one string, including `dev` for an
 
 ## Shutdown
 
-Request system shutdown with an exit code. Calling this function from any process or actor terminates the entire system:
+Request graceful shutdown of the entire local runtime application. A successful return indicates that the supervisor trigger ran. Shutdown may still be in progress. Use an ordinary return to finish a single job.
 
 ```lua
 local ok, err = system.exit(0)
+if err then return nil, err end
+return ok
 ```
 
 | Parameter | Type | Description |
@@ -153,9 +155,13 @@ local count, err = system.memory.heap_objects()
 
 **Returns:** `number, error`
 
+Each call to `allocated()` or `heap_objects()` takes a fresh sample. To compare bytes and objects at the same instant, read `system.memory.stats()` once and use its `alloc` and `heap_objects` fields.
+
 ## Memory Limit
 
-Set the memory limit and return its previous value:
+The Go runtime applies a soft memory limit across the process. To estimate the memory it tracks, subtract `heap_released` from `sys` in one memory snapshot. External allocations can raise process memory use beyond this measure.
+
+Set the limit in bytes and return its previous value:
 
 ```lua
 local prev, err = system.memory.set_limit(1024 * 1024 * 100)
@@ -175,9 +181,13 @@ local limit, err = system.memory.get_limit()
 
 **Returns:** `number, error`
 
+Use `get_limit()` for observation. Calling `set_limit(-1)` disables the limit and subsequent reads return `9223372036854775807` (MaxInt64). Zero can cause nearly continuous collection. Other negative inputs return an error.
+
+If your component owns the setting, check the setter error and keep the previous integer intact for restoration. Converting it to floating point can lose precision. Coordinate changes across callers so cleanup cannot overwrite a newer setting.
+
 ## Force GC
 
-Run garbage collection immediately:
+Wait for a garbage collection to complete. Success returns `true`. The call can delay the caller and gives no guarantee about how much memory is reclaimed.
 
 ```lua
 local ok, err = system.gc.collect()
@@ -187,7 +197,9 @@ local ok, err = system.gc.collect()
 
 ## GC Target Percentage
 
-Set the garbage-collection target percentage and return its previous value. A value of 100 triggers collection when the heap doubles:
+Set the garbage-collection target percentage and return its previous value. At 100 percent, the Go runtime targets growth roughly equal to the live heap plus GC roots. The soft memory limit can reduce that target.
+
+A negative percentage disables percentage-based pacing. The getter then returns `-1`. Memory pressure under the soft limit and explicit collection requests can still trigger collection.
 
 ```lua
 local prev, err = system.gc.set_percent(200)
@@ -209,7 +221,7 @@ local percent, err = system.gc.get_percent()
 
 ## Goroutine Count
 
-Read the number of active goroutines:
+Read the process-wide goroutine count, including goroutines waiting for work or I/O.
 
 ```lua
 local count, err = system.runtime.goroutines()
@@ -219,14 +231,16 @@ local count, err = system.runtime.goroutines()
 
 ## GOMAXPROCS
 
-Read or set the `GOMAXPROCS` value:
+Call `max_procs()` without arguments to read the current limit on parallel execution of Go code. Supplying an argument, even `nil`, selects the control path. A successful update returns the previous process-wide value.
 
 ```lua
 -- Get current value
 local current, err = system.runtime.max_procs()
+if err then return nil, err end
 
 -- Set new value
 local prev, err = system.runtime.max_procs(4)
+if err then return nil, err end
 ```
 
 | Parameter | Type | Description |
@@ -237,7 +251,7 @@ local prev, err = system.runtime.max_procs(4)
 
 ## CPU Count
 
-Read the number of logical CPUs:
+Read the number of logical CPUs available to the process at startup. This can differ from the current `GOMAXPROCS` value.
 
 ```lua
 local cpus, err = system.runtime.cpu_count()
@@ -293,8 +307,8 @@ Each host table contains:
 | `workers` | number | Worker pool size |
 | `processes` | number | Active processes on this host |
 | `executed` | number | Total steps executed |
-| `stolen` | number | Steps stolen from other hosts |
-| `queue_depth` | number | Pending items in the host queue |
+| `stolen` | number | Work items taken from other workers in this scheduler |
+| `queue_depth` | number | Items in the global queue, excluding worker-local queues |
 
 List processes running on a specific host:
 
@@ -307,6 +321,8 @@ local procs, err = system.hosts.processes("app:host")
 | `host_id` | string | Host registry ID |
 
 **Returns:** `table[], error`
+
+An empty result can mean the host has no processes or that the host is no longer available. The standard host manager enables stats collection for future snapshots on lookup. A process can have no stats yet.
 
 Each process table contains:
 
@@ -358,7 +374,7 @@ local states, err = system.supervisor.states()
 
 **Returns:** `table[], error`
 
-Each state table has the same format as `system.supervisor.state()`.
+Each state table has the same format as `system.supervisor.state()`. Match services by `id` across calls. A service can disappear between listing and lookup. A missing service causes the single lookup to return `nil` and an error. Check the error before interpreting `status`.
 
 ## Cluster Primitives
 
@@ -394,7 +410,7 @@ local leader, err = system.cluster.leader()    -- leader node ID, or "" if unkno
 local n, err = system.cluster.size()           -- count of visible members
 ```
 
-`system.cluster.members()` returns an array of node tables. The local node is included once and sorts first.
+`system.cluster.members()` returns an array of node tables. When known, the local node is included once and sorts first. Check `is_local` to identify it.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -402,6 +418,7 @@ local n, err = system.cluster.size()           -- count of visible members
 | `is_local` | boolean | True for the calling node |
 | `addr` | string | Advertised address (omitted when unknown) |
 | `meta` | table | String-to-string gossip metadata (omitted when none) |
+| `link` | table | Optional connection to a remote member. `remote` is the observed socket address and `dialed` indicates whether this node opened the connection. |
 
 | Function | Returns | Notes |
 |----------|---------|-------|
@@ -437,12 +454,12 @@ local stats, err = system.raft.stats()           -- raw stats map (string -> str
 
 ### Distributed Locks
 
-`system.lock` provides cluster-wide mutual exclusion. A lock is a globally unique name owned by the calling process. It is built on the Raft-replicated system KV store, so at most one holder can exist across the cluster, and the lock auto-releases when the holder process exits or its node leaves — there is no stuck lock to clean up.
+`system.lock` provides cluster-wide mutual exclusion. A lock is a globally unique name owned by the calling process. The Raft-backed system KV store admits one holder per name. Release the lock explicitly on both success and failure. The runtime can clean up locks when it observes a holder exit. A node disappearing from discovery alone does not establish that the holder exited.
 
 ```lua
 local ok, err = system.lock.acquire("orders.migration")
 if not ok then
-  -- err has kind errors.ALREADY_EXISTS when another process holds the lock.
+  -- err has kind errors.ALREADY_EXISTS when the name is held, even by this process.
   -- Apply the caller's retry and backoff policy for that case if needed.
   return nil, err
 end
@@ -455,7 +472,7 @@ end
 return released
 ```
 
-Acquisition is fail-fast: when a lock is already held, the call returns `false` immediately instead of blocking. Callers provide any required retry and backoff. Only the current holder can release a lock; a release attempt by another process is a no-op.
+Acquisition does not wait for an existing holder to release the name. An occupied name returns `false` with an error. Callers provide any required retry and backoff. Only the current holder can release a lock. Check the boolean even when the error is nil.
 
 | Function | Returns | Outcomes |
 |----------|---------|----------|
@@ -485,6 +502,8 @@ Security policy evaluation applies to system operations.
 | `system.control` | `gomaxprocs` | Set GOMAXPROCS |
 | `system.read` | `cpu` | Read CPU count |
 | `system.read` | `pid` | Read process ID |
+| `system.read` | `uid` | Read OS user ID |
+| `system.read` | `gid` | Read OS group ID |
 | `system.read` | `hostname` | Read hostname |
 | `system.read` | `cwd` | Read working directory |
 | `system.read` | `hosts` | List hosts / host processes |
