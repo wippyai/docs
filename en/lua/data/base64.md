@@ -78,7 +78,7 @@ print(decoded)  -- "Hello, World!"
 -- Decode with error handling
 local data, err = base64.decode(user_input)
 if err then
-    return nil, errors.new("Invalid base64 data"):kind(errors.INVALID)
+    return nil, errors.new({message = "Invalid base64 data", kind = errors.INVALID, retryable = false})
 end
 
 -- Decode binary data
@@ -114,7 +114,7 @@ if err then return nil, err end
 local canonical, encode_err = base64.encode(raw)
 if encode_err then return nil, encode_err end
 if canonical ~= user_input then
-    return nil, errors.new("Noncanonical Base64"):kind(errors.INVALID)
+    return nil, errors.new({message = "Noncanonical Base64", kind = errors.INVALID, retryable = false})
 end
 ```
 
