@@ -282,7 +282,7 @@ coroutine.wrap(fn)          -- Create coroutine as callable function
 Wippy adds `coroutine.spawn` for scheduler-managed concurrent work:
 
 ```lua
-coroutine.spawn(fn)         -- Spawn function as concurrent coroutine
+coroutine.spawn(fn)         -- Schedule fn and return its thread
 ```
 
 ```lua
@@ -296,11 +296,11 @@ coroutine.spawn(function()
     end
 end)
 
--- Continue main execution immediately
+-- Continue when the scheduler resumes the caller
 process_request()
 ```
 
-This partial pattern assumes the entry lists `time` in `modules:` and provides the `check_health` and `process_request` functions. The spawned coroutine runs concurrently in the same Lua process; `process_request()` is reached immediately, and each health check is followed by a 30-second sleep.
+This partial pattern assumes the entry lists `time` in `modules:` and provides the `check_health` and `process_request` functions. Spawning yields to the scheduler. The caller resumes with a thread handle and the worker runs in the same Lua process. If the caller needs a result, use a channel to signal completion. Each health check here is followed by a 30-second sleep.
 
 ## Error Handling
 
