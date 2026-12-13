@@ -207,20 +207,25 @@ A full REST response with no `interaction` clears the cached value and restores
 the legacy status-based behavior. A partial WebSocket update that omits it does
 not clear the current value.
 
-The steering-aware session command path uses the existing WebSocket
-`request_id` response mechanism. The server assigns the message ID and returns
-the existing `received` event after persistence. A valid receipt matching the
-send request clears the draft and attachments. Other receipts update history
-without clearing an unconfirmed draft. The acknowledgement and broadcast use
-the same message merge path and server message ID.
-Rejected, malformed, and uncertain responses keep the draft and attachments
-and do not create a local pending message.
+### Outgoing messages in Web Host 1.0.75
 
-If delivery cannot be confirmed because the acknowledgement is lost, malformed,
-or times out, the composer keeps the draft and reports that the message may
-have been accepted. Refresh the session before sending it again. There is no
-automatic retry or client-side deduplication, so resending may create a
-duplicate.
+When you send a message in `<wippy-chat>`, the composer moves the text and
+completed file references to a local **Sending** row and clears the input.
+You can start another draft while the first send is in flight. An empty
+input does not confirm delivery.
+
+After persistence, Session returns a `received` event with the original
+`request_id` and a server-assigned `message_id`. A matching receipt reconciles
+the outgoing row. A receipt for another request updates history independently.
+Neither should overwrite a newer draft. The acknowledgement and broadcast
+merge into one history row by server message ID.
+
+- **Undelivered** can indicate a request-matched rejection. Check the error
+  before correcting the message.
+- **Delivery not confirmed** means the server may have accepted the message.
+  The outgoing row retains the submitted content. A late matching receipt can
+  still resolve it. Check session history before resending. Repeating a typed
+  send can create a duplicate.
 
 Steering messages are displayed as pending until the session applies them to a
 model prompt. The existing message topic carries a `type: "update"` patch with
