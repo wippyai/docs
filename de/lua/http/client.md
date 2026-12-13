@@ -325,7 +325,7 @@ if close_err then return nil, close_err end
 
 | Stream-Methode | Gibt zurück | Beschreibung |
 |---------------|---------|-------------|
-| `read(n?)` | string, error | Bis zu `n` Bytes lesen (Standard: Implementierungspuffer) |
+| `read(n?)` | string?, error? | Bis zu `n` Bytes lesen (Standard: Implementierungspuffer) |
 | `close()` | boolean, error | Stream schließen |
 
 `resp.stream` ist ein vollständiges [Stream](lua/core/stream.md)-Objekt; `seek`, `stat` und `scanner` stehen ebenfalls bereit. Der Aufrufer besitzt einen gestreamten Response-Body und sollte ihn auf jedem Rückkehrpfad schließen. Task-Cleanup ist nur ein Fallback, kein Ersatz für eine zeitnahe Freigabe.

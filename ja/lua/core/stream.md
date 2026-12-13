@@ -35,7 +35,7 @@ local chunk, err = stream:read(size)
 |-----------|------|-------------|
 | `size` | integer | 読み取るバイト数（0 = デフォルトの 32KB チャンク） |
 
-**戻り値:** `string, error` — EOF では `nil, nil`
+**戻り値:** `string?, error?` — EOF では `nil, nil`
 
 ## 書き込み
 
@@ -98,6 +98,7 @@ local ok, err = stream:close()
 
 ```lua
 local scanner, err = stream:scanner(split)
+if err then return nil, err end
 ```
 
 | パラメータ | 型 | 説明 |

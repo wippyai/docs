@@ -345,7 +345,7 @@ if close_err then return nil, close_err end
 
 | Método Stream | Retorna | Descrição |
 |---------------|---------|-----------|
-| `read(n?)` | string, error | Ler até `n` bytes (padrão: buffer da implementação) |
+| `read(n?)` | string?, error? | Ler até `n` bytes (padrão: buffer da implementação) |
 | `close()` | boolean, error | Fechar o stream |
 
 `resp.stream` é um objeto [stream](lua/core/stream.md) completo — `seek`, `stat` e `scanner` também estão disponíveis. O chamador é responsável pelo corpo recebido em streaming e deve fechá-lo em toda saída; a limpeza da tarefa é um fallback, não um substituto para a liberação imediata.

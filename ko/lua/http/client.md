@@ -341,7 +341,7 @@ if close_err then return nil, close_err end
 
 | 스트림 메서드 | 반환 | 설명 |
 |--------------|------|------|
-| `read(n?)` | string, error | 최대 `n` 바이트 읽기 (기본값: 구현 버퍼) |
+| `read(n?)` | string?, error? | 최대 `n` 바이트 읽기 (기본값: 구현 버퍼) |
 | `close()` | boolean, error | 스트림 닫기 |
 
 `resp.stream`은 완전한 [스트림](lua/core/stream.md) 객체입니다 — `seek`, `stat`, `scanner`도 사용할 수 있습니다. 스트리밍 응답 본문은 호출자가 소유하며 모든 종료 경로에서 닫아야 합니다.

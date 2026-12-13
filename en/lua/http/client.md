@@ -345,7 +345,7 @@ if close_err then return nil, close_err end
 
 | Stream Method | Returns | Description |
 |---------------|---------|-------------|
-| `read(n?)` | string, error | Read up to `n` bytes (default: implementation buffer) |
+| `read(n?)` | string?, error? | Read up to `n` bytes (default: implementation buffer) |
 | `close()` | boolean, error | Close the stream |
 
 `resp.stream` is a full [stream](lua/core/stream.md) object — `seek`, `stat`, and `scanner` are also available. The caller owns a streamed response body and should close it on every exit; task cleanup is a fallback, not a substitute for prompt release.

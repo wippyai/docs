@@ -327,7 +327,7 @@ if close_err then return nil, close_err end
 
 | Stream メソッド | 戻り値 | 説明 |
 |---------------|---------|-------------|
-| `read(n?)` | string, error | 最大`n`バイトを読み取り（デフォルト: 実装のバッファ） |
+| `read(n?)` | string?, error? | 最大`n`バイトを読み取り（デフォルト: 実装のバッファ） |
 | `close()` | boolean, error | ストリームを閉じる |
 
 `resp.stream` は完全な [stream](lua/core/stream.md) オブジェクトです — `seek`、`stat`、`scanner` も利用できます。

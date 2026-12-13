@@ -35,7 +35,7 @@ local chunk, err = stream:read(size)
 |-----------|------|-------------|
 | `size` | integer | Bytes to read (0 = default 32KB chunk) |
 
-**Returns:** `string, error` — `nil, nil` on EOF
+**Returns:** `string?, error?` — `nil, nil` on EOF
 
 ## Writing
 
@@ -98,6 +98,7 @@ Create a scanner that tokenizes stream content:
 
 ```lua
 local scanner, err = stream:scanner(split)
+if err then return nil, err end
 ```
 
 | Parameter | Type | Description |

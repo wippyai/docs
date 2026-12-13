@@ -30,7 +30,7 @@ local chunk, err = stream:read(size)
 |-----------|------|-------------|
 | `size` | integer | 要读取的字节数（0 = 默认 32KB 块） |
 
-**返回:** `string, error` — EOF 时返回 `nil, nil`
+**返回:** `string?, error?` — EOF 时返回 `nil, nil`
 
 ## 写入
 
@@ -93,6 +93,7 @@ local ok, err = stream:close()
 
 ```lua
 local scanner, err = stream:scanner(split)
+if err then return nil, err end
 ```
 
 | 参数 | 类型 | 描述 |
