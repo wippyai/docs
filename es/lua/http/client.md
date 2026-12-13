@@ -353,7 +353,7 @@ if close_err then return nil, close_err end
 
 | Método de Stream | Devuelve | Descripción |
 |------------------|----------|-------------|
-| `read(n?)` | string, error | Leer hasta `n` bytes (predeterminado: buffer de implementación) |
+| `read(n?)` | string?, error? | Leer hasta `n` bytes (predeterminado: buffer de implementación) |
 | `close()` | boolean, error | Cerrar el stream |
 
 `resp.stream` es un objeto [stream](lua/core/stream.md) completo: también dispone de

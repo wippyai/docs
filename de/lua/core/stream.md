@@ -35,7 +35,7 @@ local chunk, err = stream:read(size)
 |-----------|------|-------------|
 | `size` | integer | Zu lesende Bytes (0 = Standard-Chunk von 32 KB) |
 
-**Gibt zurück:** `string, error` — `nil, nil` bei EOF
+**Gibt zurück:** `string?, error?` — `nil, nil` bei EOF
 
 ## Schreiben
 
@@ -98,6 +98,7 @@ Tokenizer für Stream-Inhalt erstellen:
 
 ```lua
 local scanner, err = stream:scanner(split)
+if err then return nil, err end
 ```
 
 | Parameter | Typ | Beschreibung |

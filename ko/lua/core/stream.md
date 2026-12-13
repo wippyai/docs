@@ -35,7 +35,7 @@ local chunk, err = stream:read(size)
 |----------|------|------|
 | `size` | integer | 읽을 바이트 (0 = 기본 32KB 청크) |
 
-**반환:** `string, error` — EOF에서 `nil, nil`
+**반환:** `string?, error?` — EOF에서 `nil, nil`
 
 ## 쓰기
 
@@ -100,6 +100,7 @@ local ok, err = stream:close()
 
 ```lua
 local scanner, err = stream:scanner(split)
+if err then return nil, err end
 ```
 
 | 파라미터 | 타입 | 설명 |

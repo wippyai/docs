@@ -30,7 +30,7 @@ local chunk, err = stream:read(size)
 |----------|-----|----------|
 | `size` | integer | Байт для чтения (0 = чанк по умолчанию 32KB) |
 
-**Возвращает:** `string, error` — `nil, nil` при EOF
+**Возвращает:** `string?, error?` — `nil, nil` при EOF
 
 ## Запись
 
@@ -93,6 +93,7 @@ local ok, err = stream:close()
 
 ```lua
 local scanner, err = stream:scanner(split)
+if err then return nil, err end
 ```
 
 | Параметр | Тип | Описание |
