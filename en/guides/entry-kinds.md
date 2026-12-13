@@ -778,4 +778,4 @@ The same overrides apply from the CLI:
 wippy run -o app:db:kind=db.sql.postgres -o app:gateway:addr=:9090
 ```
 
-CLI (`-o`) values coerce by shape (`true`/`false` to bool, numbers to numbers, otherwise string); `override:` section values keep their YAML type. To override global [configuration](guides/configuration.md) sections instead of entries, use `--set`.
+`wippy run -o` recognizes `true` and `false` regardless of case. `8080` becomes an integer, while `08080` and `+8080` remain strings. `1.5` and `1e3` become floating-point numbers. Values in the `override:` section keep their YAML types. To override global [configuration](guides/configuration.md) sections instead of entries, use `--set`.
