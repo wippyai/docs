@@ -181,7 +181,7 @@ Para Attention, el panel cuenta como visible cuando el layout lo presenta y su c
 
 ## Layouts indexados por breakpoint
 
-El campo `layouts` mapea claves de breakpoint a árboles de paneles. `default` se usa siempre salvo que coincida un breakpoint más estrecho. Las anchuras en píxeles de los breakpoints se definen bajo `breakpoints`:
+Cada valor de `breakpoints` indica el ancho mínimo del contenedor en píxeles. Entre las claves de `layouts` se elige la del umbral más alto que no supere el ancho actual. Si ninguna coincide, se usa `default`. En este ejemplo, la barra lateral es un panel deslizable por debajo de 768 px y una columna a partir de 768 px (`sm`).
 
 ```yaml
 host_config:
@@ -190,14 +190,6 @@ host_config:
       sm: 768
     layouts:
       default:
-        direction: horizontal
-        children:
-          - panel: side
-            size: 300px
-          - panel: main
-            size: 1fr
-            main: true
-      sm:
         direction: vertical
         children:
           - panel: main
@@ -206,6 +198,14 @@ host_config:
           - panel: side
             display: drawer-left
             drawerSize: { width: 320px }
+      sm:
+        direction: horizontal
+        children:
+          - panel: side
+            size: 300px
+          - panel: main
+            size: 1fr
+            main: true
     panels:
       side: { kind: page, id: app-sidebar, route: / }
       main: { kind: page, id: app-home,    route: / }

@@ -202,7 +202,7 @@ The panel counts as visible for attention when the layout presents it and its co
 
 ## Breakpoint-Keyed Layouts
 
-The `layouts` field maps breakpoint keys to panel trees. `default` is always used unless a narrower breakpoint matches. Breakpoint pixel widths are defined under `breakpoints`:
+Each value in `breakpoints` is a minimum container width in pixels. Among the keys present in `layouts`, the largest threshold at or below the current width wins. If none match, the host uses `default`. Here the sidebar is a drawer below 768 px and an inline column from 768 px onward (`sm`).
 
 ```yaml
 host_config:
@@ -211,14 +211,6 @@ host_config:
       sm: 768
     layouts:
       default:
-        direction: horizontal
-        children:
-          - panel: side
-            size: 300px
-          - panel: main
-            size: 1fr
-            main: true
-      sm:
         direction: vertical
         children:
           - panel: main
@@ -227,6 +219,14 @@ host_config:
           - panel: side
             display: drawer-left
             drawerSize: { width: 320px }
+      sm:
+        direction: horizontal
+        children:
+          - panel: side
+            size: 300px
+          - panel: main
+            size: 1fr
+            main: true
     panels:
       side: { kind: page, id: app-sidebar, route: / }
       main: { kind: page, id: app-home,    route: / }
