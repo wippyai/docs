@@ -325,7 +325,6 @@ local spawner = process.with_options({
         maximum_interval = 300000,
         maximum_attempts = 3,
     },
-    ["workflow.cron_schedule"] = "0 */6 * * *",
     ["workflow.search_attributes"] = {
         customer_id = "cust-123"
     },
@@ -333,7 +332,6 @@ local spawner = process.with_options({
         source = "api"
     },
     ["workflow.start_delay"] = "5m",
-    ["workflow.parent_close_policy"] = "terminate",
 })
 ```
 
@@ -353,8 +351,8 @@ local spawner = process.with_options({
 | `temporal.workflow.cron_schedule` | string | Expresión cron para workflows recurrentes |
 | `temporal.workflow.memo` | table | Metadatos del workflow no indexados |
 | `temporal.workflow.search_attributes` | table | Atributos indexados consultables |
-| `temporal.workflow.enable_eager_start` | boolean | Iniciar ejecución inmediatamente |
-| `temporal.workflow.start_delay` | duration | Retraso antes de que el workflow inicie |
+| `temporal.workflow.enable_eager_start` | boolean | Solicita el inicio inmediato en un worker local disponible. Puede omitir el control de versiones de los workers. |
+| `temporal.workflow.start_delay` | duration | Retrasa el envío de la primera tarea del workflow. Incompatible con `workflow.cron_schedule`. |
 | `temporal.workflow.parent_close_policy` | string | Comportamiento del hijo al cerrar el padre |
 | `temporal.workflow.wait_for_cancellation` | boolean | Esperar a que la cancelación finalice |
 | `temporal.workflow.namespace` | string | Sobrescribir el namespace de Temporal |

@@ -183,7 +183,7 @@ duration 값은 문자열 (`"5s"`, `"10m"`, `"1h"`) 또는 밀리초 숫자를 �
 local executor = funcs.new():with_options({
     ["activity.summary"] = "Charge the order payment",
     ["activity.priority"] = {
-        priority_key = 10,
+        priority_key = 2,
         fairness_key = "customer-123",
         fairness_weight = 1.0,
     },

@@ -183,7 +183,7 @@ Use os nomes canônicos `activity.*` em código novo. Os aliases legados `tempor
 local executor = funcs.new():with_options({
     ["activity.summary"] = "Charge the order payment",
     ["activity.priority"] = {
-        priority_key = 10,
+        priority_key = 2,
         fairness_key = "customer-123",
         fairness_weight = 1.0,
     },
