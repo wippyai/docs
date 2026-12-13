@@ -183,6 +183,10 @@ Options:
 |--------|-------------|
 | `tags` | Array of tags; only migrations whose `meta.tags` intersect are considered |
 
+### `runner:run_next(options)`
+
+Attempts the first pending migration matching a nonempty `allowed_ids` list. Current IDs and declared aliases both match. An empty list leaves selection unrestricted. If no IDs are permitted, skip the call. `run()` and `get_next_migration()` ignore this list.
+
 ### `runner:rollback(options)`
 
 Rolls back applied migrations in reverse order of application. With no options it reverts the single most recently applied migration:
@@ -198,7 +202,7 @@ Options:
 | Option | Description |
 |--------|-------------|
 | `count` | Number of migrations to roll back; defaults to `1` |
-| `allowed_ids` | Array of migration ids; only these are eligible for rollback |
+| `allowed_ids` | A nonempty list filters by current ID or alias before `count` is applied. An empty list allows all candidates. |
 
 ### `runner:status(options)`
 

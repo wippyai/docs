@@ -183,6 +183,10 @@ local status = runner:status()   -- list applied + pending migrations
 |--------|-------------|
 | `tags` | 标签数组；仅考虑 `meta.tags` 与之有交集的迁移 |
 
+### `runner:run_next(options)`
+
+尝试执行与非空 `allowed_ids` 列表匹配的第一个待执行迁移。当前 ID 和已声明的别名都可以匹配。空列表不限制选择。如果没有允许的 ID，请跳过调用。`run()` 和 `get_next_migration()` 会忽略此列表。
+
 ### `runner:rollback(options)`
 
 按与应用相反的顺序回滚已应用的迁移。不带选项时，它只回滚最近应用的那一个迁移：
@@ -198,7 +202,7 @@ runner:rollback({ allowed_ids = { "app:01_create_users_table" } }) -- restrict t
 | 选项 | 说明 |
 |--------|-------------|
 | `count` | 要回滚的迁移数量；默认为 `1` |
-| `allowed_ids` | 迁移 id 数组；只有这些 id 有资格被回滚 |
+| `allowed_ids` | 非空列表会先按当前 ID 或别名筛选，再应用 `count`。空列表允许所有候选迁移。 |
 
 ### `runner:status(options)`
 

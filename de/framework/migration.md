@@ -183,6 +183,10 @@ Optionen:
 |--------|--------------|
 | `tags` | Array von Tags; nur Migrationen, deren `meta.tags` sich schneiden, werden berücksichtigt |
 
+### `runner:run_next(options)`
+
+Versucht die erste ausstehende Migration auszuführen, die zu einem Eintrag in der nicht leeren Liste `allowed_ids` passt. Aktuelle IDs und deklarierte Aliase werden berücksichtigt. Eine leere Liste schränkt die Auswahl nicht ein. Wenn keine ID zulässig ist, lassen Sie den Aufruf aus. `run()` und `get_next_migration()` ignorieren diese Liste.
+
 ### `runner:rollback(options)`
 
 Rollt angewendete Migrationen in umgekehrter Reihenfolge ihrer Anwendung zurück. Ohne Optionen wird genau die zuletzt angewendete Migration rückgängig gemacht:
@@ -198,7 +202,7 @@ Optionen:
 | Option | Beschreibung |
 |--------|--------------|
 | `count` | Anzahl der zurückzurollenden Migrationen; Standardwert ist `1` |
-| `allowed_ids` | Array von Migrations-IDs; nur diese kommen für ein Rollback in Frage |
+| `allowed_ids` | Eine nicht leere Liste filtert nach aktueller ID oder Alias, bevor `count` angewendet wird. Eine leere Liste lässt alle Kandidaten zu. |
 
 ### `runner:status(options)`
 

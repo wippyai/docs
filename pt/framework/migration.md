@@ -183,6 +183,10 @@ Opções:
 |--------|-------------|
 | `tags` | Array de tags; apenas migrações cujo `meta.tags` possui interseção são consideradas |
 
+### `runner:run_next(options)`
+
+Tenta executar a primeira migração pendente que corresponde à lista não vazia `allowed_ids`. Aceita IDs atuais e aliases declarados. Uma lista vazia deixa a seleção irrestrita. Se nenhum ID for permitido, omita a chamada. `run()` e `get_next_migration()` ignoram essa lista.
+
 ### `runner:rollback(options)`
 
 Reverte migrações aplicadas na ordem inversa da aplicação. Sem opções, reverte apenas a migração aplicada mais recentemente:
@@ -198,7 +202,7 @@ Opções:
 | Opção | Descrição |
 |--------|-------------|
 | `count` | Número de migrações a reverter; padrão `1` |
-| `allowed_ids` | Array de ids de migração; apenas estes são elegíveis para rollback |
+| `allowed_ids` | Uma lista não vazia filtra por ID atual ou alias antes de aplicar `count`. Uma lista vazia permite todos os candidatos. |
 
 ### `runner:status(options)`
 
