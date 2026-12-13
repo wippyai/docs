@@ -34,7 +34,7 @@ Add `meta.temporal.activity` to register a function as an activity:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `worker` | Yes | Reference to `temporal.worker` entry |
-| `local` | No | Execute as local activity (default: false) |
+| `local` | No | Defaults to `false`. Both values use standard activity execution. |
 | `name` | No | Custom activity type name (defaults to entry ID) |
 
 ## Implementation

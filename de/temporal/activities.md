@@ -34,7 +34,7 @@ Die Ausschnitte sind API-Rezepte. Das Zahlungsbeispiel ist illustrativ und erfor
 | Feld | Erforderlich | Beschreibung |
 |------|--------------|--------------|
 | `worker` | Ja | Referenz auf `temporal.worker`-Eintrag |
-| `local` | Nein | Als lokale Activity ausführen (Standard: false) |
+| `local` | Nein | Standardwert ist `false`. Bei beiden Werten wird die Activity regulär ausgeführt. |
 | `name` | Nein | Benutzerdefinierter Activity-Typname (Standard: Eintrags-ID) |
 
 ## Implementierung
