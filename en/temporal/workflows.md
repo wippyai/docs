@@ -325,7 +325,6 @@ local spawner = process.with_options({
         maximum_interval = 300000,
         maximum_attempts = 3,
     },
-    ["workflow.cron_schedule"] = "0 */6 * * *",
     ["workflow.search_attributes"] = {
         customer_id = "cust-123"
     },
@@ -333,7 +332,6 @@ local spawner = process.with_options({
         source = "api"
     },
     ["workflow.start_delay"] = "5m",
-    ["workflow.parent_close_policy"] = "terminate",
 })
 ```
 
@@ -353,8 +351,8 @@ local spawner = process.with_options({
 | `temporal.workflow.cron_schedule` | string | Cron expression for recurring workflows |
 | `temporal.workflow.memo` | table | Non-indexed workflow metadata |
 | `temporal.workflow.search_attributes` | table | Indexed queryable attributes |
-| `temporal.workflow.enable_eager_start` | boolean | Start execution immediately |
-| `temporal.workflow.start_delay` | duration | Delay before workflow starts |
+| `temporal.workflow.enable_eager_start` | boolean | Request eager start on an available local worker. This can bypass worker versioning. |
+| `temporal.workflow.start_delay` | duration | Delay dispatch of the first workflow task. Cannot be combined with `workflow.cron_schedule`. |
 | `temporal.workflow.parent_close_policy` | string | Child behavior on parent close |
 | `temporal.workflow.wait_for_cancellation` | boolean | Wait for cancellation to finish |
 | `temporal.workflow.namespace` | string | Temporal namespace override |

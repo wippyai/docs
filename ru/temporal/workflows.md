@@ -290,7 +290,6 @@ local spawner = process.with_options({
         maximum_interval = 300000,
         maximum_attempts = 3,
     },
-    ["temporal.workflow.cron_schedule"] = "0 */6 * * *",
     ["temporal.workflow.search_attributes"] = {
         customer_id = "cust-123"
     },
@@ -298,7 +297,6 @@ local spawner = process.with_options({
         source = "api"
     },
     ["temporal.workflow.start_delay"] = "5m",
-    ["temporal.workflow.parent_close_policy"] = "terminate",
 })
 ```
 
@@ -318,8 +316,8 @@ local spawner = process.with_options({
 | `temporal.workflow.cron_schedule` | string | Cron-выражение для периодических workflow |
 | `temporal.workflow.memo` | table | Неиндексированные метаданные workflow |
 | `temporal.workflow.search_attributes` | table | Индексированные атрибуты для поиска |
-| `temporal.workflow.enable_eager_start` | boolean | Немедленный запуск выполнения |
-| `temporal.workflow.start_delay` | duration | Задержка перед началом workflow |
+| `temporal.workflow.enable_eager_start` | boolean | Запрашивает немедленный запуск на доступном локальном воркере. При этом версия воркера может не учитываться. |
+| `temporal.workflow.start_delay` | duration | Откладывает отправку первой задачи workflow. Несовместимо с `workflow.cron_schedule`. |
 | `temporal.workflow.parent_close_policy` | string | Поведение дочернего при закрытии родителя |
 | `temporal.workflow.wait_for_cancellation` | boolean | Ожидание завершения отмены |
 | `temporal.workflow.namespace` | string | Переопределение пространства имён Temporal |
