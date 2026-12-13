@@ -59,7 +59,7 @@ return require("migration").define(function()
     migration("Create users table", function()
         database("sqlite", function()
             up(function(db)
-                local ok, err = db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    INTEGER PRIMARY KEY,
                         name  TEXT NOT NULL,
@@ -70,23 +70,26 @@ return require("migration").define(function()
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
 
         database("postgres", function()
             up(function(db)
-                db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    SERIAL PRIMARY KEY,
                         name  TEXT NOT NULL,
                         email TEXT NOT NULL UNIQUE
                     )
                 ]])
+                if err then error(err) end
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
     end)
@@ -115,7 +118,7 @@ end)
 | `up(fn)` / `down(fn)` | 정방향 및 롤백 함수 정의 |
 | `after(fn)` | 선택적 마이그레이션 후 훅 (동일 트랜잭션) |
 
-각 `up`/`down`/`after` 함수는 원시 연결이 아닌 트랜잭션 객체를 받습니다. 세 가지 작업 모두 오류 시 롤백되는 단일 트랜잭션에서 실행됩니다.
+일반 마이그레이션에서는 `up`과 선택 사항인 `after`가 같은 트랜잭션을 받습니다. 마이그레이션을 되돌릴 때는 별도 트랜잭션에서 `down`이 실행됩니다. 각 SQL 호출의 결과를 확인하고 오류가 발생하면 `error(err)`를 호출하여 작업을 중단하세요.
 
 ### 트랜잭션 메서드
 
@@ -128,7 +131,9 @@ local stmt, err  = db:prepare(sql)          -- prepared statement
 항상 파라미터화된 쿼리를 사용하세요:
 
 ```lua
-db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+-- SQLite
+local _, err = db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+if err then error(err) end
 ```
 
 ### 오류 처리
