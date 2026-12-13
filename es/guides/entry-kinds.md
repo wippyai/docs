@@ -773,4 +773,4 @@ Las mismas sobrescrituras se aplican desde la CLI:
 wippy run -o app:db:kind=db.sql.postgres -o app:gateway:addr=:9090
 ```
 
-Los valores de CLI (`-o`) se convierten según su forma (`true`/`false` a bool, números a números, en otro caso string); los valores de la sección `override:` mantienen su tipo YAML. Para sobrescribir secciones globales de [configuración](guides/configuration.md) en lugar de entradas, usa `--set`.
+`wippy run -o` reconoce `true` y `false` sin distinguir mayúsculas y minúsculas. `8080` se convierte en un entero, mientras que `08080` y `+8080` siguen siendo cadenas. `1.5` y `1e3` se convierten en números de coma flotante. Los valores de la sección `override:` conservan sus tipos YAML. Para sobrescribir secciones globales de [configuración](guides/configuration.md) en lugar de entradas, usa `--set`.
