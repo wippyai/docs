@@ -224,8 +224,10 @@ merge into one history row by server message ID.
   before correcting the message.
 - **Delivery not confirmed** means the server may have accepted the message.
   The outgoing row retains the submitted content. A late matching receipt can
-  still resolve it. Check session history before resending. Repeating a typed
-  send can create a duplicate.
+  still resolve it. If the receipt was lost, a refresh can show both the
+  local row and the saved message. Seeing the same text twice does not prove
+  that the server saved two messages. Check history before resending, since
+  repeating a typed send can create a duplicate.
 
 Steering messages are displayed as pending until the session applies them to a
 model prompt. The existing message topic carries a `type: "update"` patch with
