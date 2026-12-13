@@ -630,14 +630,19 @@ result.
 
 ### Visual capture
 
-`ui_action_capture_visual` opens explicit Host approval and prepares a
+By default, `ui_action_capture_visual` opens explicit Host approval and prepares a
 removable ordinary composer file. It never sends the message. Target or region
 capture is the default, and viewport capture is offered only when the request
 sets `allow_viewport_choice`. The approved image is uploaded as an ordinary
 file, so the application's upload type must accept `image/png`, and
 `image/webp` when that format is requested.
 
-When the user later sends a message that still includes the file, the Host adds
+Web Host 1.0.75 also supports [tool-result delivery](../frontend/web-host/attention-context.md#optional-visual-capture)
+under a standing user grant for the visible chat. For `prepared_file.delivery`
+set to `tool_result`, Session 0.9.3 can include the verified image after the
+tool result without waiting for a composer submission.
+
+With composer delivery, when the user sends the file, the Host adds
 one `wippy.attention.visual` attachment that references the upload. This
 happens even when automatic pointing context is off. Semantic Attention
 attachments contain no screenshot bytes or upload references.
