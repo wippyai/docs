@@ -59,7 +59,7 @@ return require("migration").define(function()
     migration("Create users table", function()
         database("sqlite", function()
             up(function(db)
-                local ok, err = db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    INTEGER PRIMARY KEY,
                         name  TEXT NOT NULL,
@@ -70,23 +70,26 @@ return require("migration").define(function()
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
 
         database("postgres", function()
             up(function(db)
-                db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    SERIAL PRIMARY KEY,
                         name  TEXT NOT NULL,
                         email TEXT NOT NULL UNIQUE
                     )
                 ]])
+                if err then error(err) end
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
     end)
@@ -115,7 +118,7 @@ Innerhalb der an `migration.define` übergebenen Funktion stehen die folgenden v
 | `up(fn)` / `down(fn)` | Vorwärts- und Rollback-Funktionen definieren |
 | `after(fn)` | Optionaler Post-Migration-Hook (gleiche Transaktion) |
 
-Jede `up`/`down`/`after`-Funktion erhält ein Transaktionsobjekt, keine Rohverbindung. Alle drei Operationen laufen in einer einzigen Transaktion, die bei Fehlern zurückgerollt wird.
+Bei einer normalen Migration erhalten `up` und das optionale `after` dieselbe Transaktion. Beim Zurücksetzen läuft `down` in einer eigenen Transaktion. Prüfe jeden SQL-Aufruf und löse bei Fehlern mit `error(err)` einen Abbruch aus.
 
 ### Transaktionsmethoden
 
@@ -128,7 +131,9 @@ local stmt, err  = db:prepare(sql)          -- Prepared Statement
 Verwende stets parametrisierte Abfragen:
 
 ```lua
-db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+-- SQLite
+local _, err = db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+if err then error(err) end
 ```
 
 ### Fehlerbehandlung
