@@ -58,6 +58,8 @@ lifecycle:
   startup: complete
 ```
 
+A normal Lua return satisfies the gate, even `return false` or `return {ok = false}`. If initialization fails, raise an error with `error(err)` so boot fails and the command does not run. Cancellation before completion also fails the gate.
+
 Successful completion stays satisfied when dependents restart. Replacing or explicitly rerunning the gate requires it to complete again.
 
 ## Dependency Resolution
