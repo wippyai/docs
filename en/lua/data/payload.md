@@ -168,9 +168,17 @@ Check the error first. A successful extraction can yield `false` or `nil`. Check
 
 ## Async Results
 
-Asynchronous function calls return their values in payloads:
+For a native future, check completion before interpreting the cached result. While the call is pending, `future:result()` returns `nil, nil`. After completion, check the operation error first. The shape of a successful result depends on how many payloads the provider delivered.
 
-This example assumes `app.process:compute` returns exactly one value. With no result, `future:result()` returns `nil`; with multiple results, it returns a Lua table rather than one `Payload`, so callers must handle those shapes separately.
+| Delivered payloads | First value from `future:result()` |
+|---|---|
+| Zero | `nil` |
+| One | One `Payload`, even if its data is a list, `false` or `nil` |
+| Several | A Lua table of `Payload` objects in delivery order |
+
+A registered `function.lua` exports its first return value. A string or Lua error in the second position signals failure. Other extra values do not become additional payloads. For example, `return items, "next"` reports an error and `return items, 2` loses the cursor. Return `{items = items, cursor = 2}` as one record to keep both fields. A Lua entry that returns nothing can still deliver a payload whose data is `nil`.
+
+This example expects `app.process:compute` to return a record with a required `computed_value` field.
 
 ```lua
 local funcs = require("funcs")
@@ -191,8 +199,8 @@ local result_payload, result_err = future:result()
 if result_err then
     return nil, result_err
 end
-if result_payload == nil then
-    return nil, errors.new("compute returned no result")
+if result_payload == nil or type(result_payload) == "table" then
+    return nil, errors.new("expected one compute payload")
 end
 
 -- Extract data from payload
@@ -201,6 +209,9 @@ if err then
     return nil, err
 end
 
+if type(result) ~= "table" or result.computed_value == nil then
+    return nil, errors.new("missing computed value")
+end
 print(result.computed_value)
 ```
 
