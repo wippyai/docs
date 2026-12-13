@@ -31,7 +31,7 @@ Wippy 集成 [Temporal.io](https://temporal.io) 以实现持久化 workflow 执�
 | 字段 | 默认值 | 描述 |
 |-------|---------|-------------|
 | `namespace` | "default" | Temporal 命名空间 |
-| `tq_prefix` | "" | 所有操作的任务队列名称前缀 |
+| `tq_prefix` | "" | 直接添加到工作器的基础队列名称之前。工作流和活动显式指定的队列名称保持不变。 |
 | `connection_timeout` | "10s" | 连接超时时间 |
 | `keep_alive_time` | "30s" | 保活间隔 |
 | `keep_alive_timeout` | "10s" | 保活超时时间 |

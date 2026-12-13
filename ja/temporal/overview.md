@@ -33,7 +33,7 @@ description: "WippyはTemporal.ioと統合し、耐久性のあるワークフ�
 | フィールド | デフォルト | 説明 |
 |-----------|-----------|------|
 | `namespace` | "default" | Temporal名前空間 |
-| `tq_prefix` | "" | すべての操作のタスクキュー名プレフィックス |
+| `tq_prefix` | "" | ワーカーのキューの基本名の先頭にそのまま付加されます。ワークフローやアクティビティで明示したキュー名は変更されません。 |
 | `connection_timeout` | "10s" | 接続タイムアウト |
 | `keep_alive_time` | "30s" | Keep-alive間隔 |
 | `keep_alive_timeout` | "10s" | Keep-aliveタイムアウト |
