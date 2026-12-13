@@ -31,6 +31,38 @@ local registry = require("registry")
 
 `dependency_root` — поле стороны записи, принимаемое `changes:create()` и `changes:update()`. Это булево значение, помечающее запись `ns.dependency` как корень развёртывания. API записей его никогда не возвращают; состояние, принадлежащее реестру, читается через [`snap:state()`](lua/core/registry.md#snapshot-state).
 
+## Предварительный просмотр определений из файлов
+
+Укажите отдельный модуль `loader` в `modules`. Функция `loader.new` принимает имя зарегистрированной файловой системы. Пути задаются относительно неё. Пример подсчитывает определения с одинаковым ID в каталоге без изменения реестра.
+
+```lua
+local loader = require("loader")
+
+local function preview()
+    local source, err = loader.new("fixtures")
+    if err then
+        return nil, err
+    end
+
+    local entries, load_err = source:load_directory("pair")
+    if load_err then
+        return nil, load_err
+    end
+
+    local matches = 0
+    for _, entry in ipairs(entries) do
+        if entry.id == "reports.jobs:render.preview" then
+            matches = matches + 1
+        end
+    end
+    return matches, nil
+end
+
+return preview
+```
+
+Для одного файла используйте `source:load_file("pair/a.yaml")`. При успехе оба метода возвращают массив записей даже для одного определения. Перед обходом проверьте ошибку. Массив может быть пустым. Несколько совпадений указывают на повторяющиеся ID.
+
 ## Получение записи
 
 ```lua

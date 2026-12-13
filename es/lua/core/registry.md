@@ -31,6 +31,38 @@ Las entradas devueltas por `registry.get`, `registry.find`, `snap:entries()`, `s
 
 `dependency_root` es un campo del lado de escritura aceptado por `changes:create()` y `changes:update()`. Es un booleano que marca una entrada `ns.dependency` como raíz de despliegue. Nunca lo devuelven las APIs de entradas; el estado propiedad del registro se lee mediante [`snap:state()`](lua/core/registry.md#snapshot-state).
 
+## Vista previa de definiciones desde archivos
+
+Declara el módulo independiente `loader` en `modules`. `loader.new` recibe el nombre de un sistema de archivos registrado. Las rutas son relativas a ese sistema. El ejemplo cuenta las definiciones con el mismo ID en un directorio sin modificar el registro.
+
+```lua
+local loader = require("loader")
+
+local function preview()
+    local source, err = loader.new("fixtures")
+    if err then
+        return nil, err
+    end
+
+    local entries, load_err = source:load_directory("pair")
+    if load_err then
+        return nil, load_err
+    end
+
+    local matches = 0
+    for _, entry in ipairs(entries) do
+        if entry.id == "reports.jobs:render.preview" then
+            matches = matches + 1
+        end
+    end
+    return matches, nil
+end
+
+return preview
+```
+
+Para un archivo usa `source:load_file("pair/a.yaml")`. Ambos métodos devuelven un arreglo de entradas en caso de éxito, incluso para una sola definición. Comprueba el error antes de iterar. El arreglo puede estar vacío. Más de una coincidencia indica IDs duplicados.
+
 ## Obtener Entrada
 
 ```lua

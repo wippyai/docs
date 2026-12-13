@@ -31,6 +31,38 @@ local registry = require("registry")
 
 `dependency_root`は`changes:create()`と`changes:update()`が受け付ける書き込み側フィールド。`ns.dependency`エントリをデプロイメントルートとしてマークするブール値。エントリAPIから返されることはなく、レジストリ所有の状態は[`snap:state()`](lua/core/registry.md#snapshot-state)を通じて読み取る。
 
+## ファイル内の定義をプレビューする
+
+独立したモジュール `loader` を `modules` に指定します。`loader.new` に登録済みのファイルシステム名を渡します。パスはそのファイルシステムからの相対パスです。この例ではレジストリを変更せずに、ディレクトリ内で同じ ID を持つ定義の数を調べます。
+
+```lua
+local loader = require("loader")
+
+local function preview()
+    local source, err = loader.new("fixtures")
+    if err then
+        return nil, err
+    end
+
+    local entries, load_err = source:load_directory("pair")
+    if load_err then
+        return nil, load_err
+    end
+
+    local matches = 0
+    for _, entry in ipairs(entries) do
+        if entry.id == "reports.jobs:render.preview" then
+            matches = matches + 1
+        end
+    end
+    return matches, nil
+end
+
+return preview
+```
+
+単一のファイルには `source:load_file("pair/a.yaml")` を使います。どちらのメソッドも成功時は定義が 1 件でもエントリの配列を返します。反復処理の前にエラーを確認してください。配列は空の場合もあります。一致件数が 2 件以上なら ID が重複しています。
+
 ## エントリの取得
 
 ```lua

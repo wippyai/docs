@@ -31,6 +31,38 @@ local registry = require("registry")
 
 `dependency_root`는 `changes:create()`와 `changes:update()`가 받는 쓰기 측 필드입니다. `ns.dependency` 엔트리를 배포 루트로 표시하는 불리언입니다. 엔트리 API가 이를 반환하는 일은 없으며, 레지스트리 소유 상태는 [`snap:state()`](lua/core/registry.md#snapshot-state)로 읽습니다.
 
+## 파일의 정의 미리 보기
+
+독립 모듈 `loader`를 `modules`에 선언합니다. `loader.new`에 등록된 파일 시스템 이름을 전달합니다. 경로는 해당 파일 시스템을 기준으로 지정합니다. 이 예제는 레지스트리를 변경하지 않고 디렉터리에서 같은 ID를 가진 정의의 수를 셉니다.
+
+```lua
+local loader = require("loader")
+
+local function preview()
+    local source, err = loader.new("fixtures")
+    if err then
+        return nil, err
+    end
+
+    local entries, load_err = source:load_directory("pair")
+    if load_err then
+        return nil, load_err
+    end
+
+    local matches = 0
+    for _, entry in ipairs(entries) do
+        if entry.id == "reports.jobs:render.preview" then
+            matches = matches + 1
+        end
+    end
+    return matches, nil
+end
+
+return preview
+```
+
+파일 하나를 읽으려면 `source:load_file("pair/a.yaml")`을 사용합니다. 두 메서드 모두 성공하면 정의가 하나여도 항목 배열을 반환합니다. 반복하기 전에 오류를 확인하세요. 배열은 비어 있을 수 있습니다. 일치하는 항목이 두 개 이상이면 ID가 중복된 것입니다.
+
 ## 엔트리 가져오기
 
 ```lua
