@@ -31,6 +31,38 @@ Entries read back from `registry.get`, `registry.find`, `snap:entries()`, `snap:
 
 `dependency_root` is a write-side field accepted by `changes:create()` and `changes:update()`. It is a boolean that marks an `ns.dependency` entry as a deployment root. It is never returned by the entry APIs; registry-owned state is read through [`snap:state()`](lua/core/registry.md#snapshot-state).
 
+## Preview definitions from files
+
+Declare the standalone `loader` module in `modules`. `loader.new` takes a registered filesystem name. Paths are relative to that filesystem. This example counts definitions with the same ID across a directory without applying changes to the registry.
+
+```lua
+local loader = require("loader")
+
+local function preview()
+    local source, err = loader.new("fixtures")
+    if err then
+        return nil, err
+    end
+
+    local entries, load_err = source:load_directory("pair")
+    if load_err then
+        return nil, load_err
+    end
+
+    local matches = 0
+    for _, entry in ipairs(entries) do
+        if entry.id == "reports.jobs:render.preview" then
+            matches = matches + 1
+        end
+    end
+    return matches, nil
+end
+
+return preview
+```
+
+Use `source:load_file("pair/a.yaml")` for one file. Both methods return an array of entries on success, even for a single definition. Check the error before iterating. An empty array is possible, and a count above one indicates duplicate IDs.
+
 ## Get Entry
 
 ```lua

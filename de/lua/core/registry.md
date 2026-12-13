@@ -31,6 +31,38 @@ Entries, die aus `registry.get`, `registry.find`, `snap:entries()`, `snap:get()`
 
 `dependency_root` ist ein schreibseitiges Feld, das `changes:create()` und `changes:update()` akzeptieren. Es ist ein Boolean, der einen `ns.dependency`-Entry als Deployment-Root markiert. Die Entry-APIs geben es nie zurück; Registry-eigener Zustand wird über [`snap:state()`](lua/core/registry.md#snapshot-state) gelesen.
 
+## Definitionen aus Dateien prüfen
+
+Das eigenständige Modul `loader` muss in `modules` stehen. `loader.new` erwartet den Namen eines registrierten Dateisystems. Pfade sind relativ zu diesem Dateisystem. Das Beispiel zählt Definitionen mit derselben ID in einem Verzeichnis, ohne die Registry zu ändern.
+
+```lua
+local loader = require("loader")
+
+local function preview()
+    local source, err = loader.new("fixtures")
+    if err then
+        return nil, err
+    end
+
+    local entries, load_err = source:load_directory("pair")
+    if load_err then
+        return nil, load_err
+    end
+
+    local matches = 0
+    for _, entry in ipairs(entries) do
+        if entry.id == "reports.jobs:render.preview" then
+            matches = matches + 1
+        end
+    end
+    return matches, nil
+end
+
+return preview
+```
+
+Für eine Datei verwenden Sie `source:load_file("pair/a.yaml")`. Beide Methoden liefern bei Erfolg auch für eine einzelne Definition ein Array von Einträgen. Prüfen Sie vor der Iteration den Fehlerwert. Das Array kann leer sein. Mehr als ein Treffer weist auf doppelte IDs hin.
+
 ## Entry abrufen
 
 ```lua

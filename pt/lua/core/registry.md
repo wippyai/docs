@@ -31,6 +31,38 @@ Entradas lidas de volta por `registry.get`, `registry.find`, `snap:entries()`, `
 
 `dependency_root` e um campo de escrita aceito por `changes:create()` e `changes:update()`. E um booleano que marca uma entrada `ns.dependency` como raiz de deployment. Ele nunca e retornado pelas APIs de entrada; o estado de propriedade do registry e lido atraves de [`snap:state()`](lua/core/registry.md#snapshot-state).
 
+## Prévia de definições em arquivos
+
+Declare o módulo independente `loader` em `modules`. `loader.new` recebe o nome de um sistema de arquivos registrado. Os caminhos são relativos a esse sistema. O exemplo conta definições com o mesmo ID em um diretório sem alterar o registro.
+
+```lua
+local loader = require("loader")
+
+local function preview()
+    local source, err = loader.new("fixtures")
+    if err then
+        return nil, err
+    end
+
+    local entries, load_err = source:load_directory("pair")
+    if load_err then
+        return nil, load_err
+    end
+
+    local matches = 0
+    for _, entry in ipairs(entries) do
+        if entry.id == "reports.jobs:render.preview" then
+            matches = matches + 1
+        end
+    end
+    return matches, nil
+end
+
+return preview
+```
+
+Para um arquivo, use `source:load_file("pair/a.yaml")`. Em caso de sucesso, ambos os métodos retornam um array de entradas mesmo para uma única definição. Verifique o erro antes de iterar. O array pode estar vazio. Mais de uma correspondência indica IDs duplicados.
+
 ## Obter Entry
 
 ```lua

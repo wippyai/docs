@@ -31,6 +31,38 @@ local registry = require("registry")
 
 `dependency_root` 是 `changes:create()` 和 `changes:update()` 接受的写入侧字段。它是一个布尔值，将 `ns.dependency` 条目标记为部署根。条目 API 从不返回它；registry 所有的状态通过 [`snap:state()`](lua/core/registry.md#snapshot-state) 读取。
 
+## 预览文件中的定义
+
+在 `modules` 中声明独立模块 `loader`。`loader.new` 接收已注册的文件系统名称，路径相对于该文件系统。此示例统计目录中具有相同 ID 的定义数量，不会修改注册表。
+
+```lua
+local loader = require("loader")
+
+local function preview()
+    local source, err = loader.new("fixtures")
+    if err then
+        return nil, err
+    end
+
+    local entries, load_err = source:load_directory("pair")
+    if load_err then
+        return nil, load_err
+    end
+
+    local matches = 0
+    for _, entry in ipairs(entries) do
+        if entry.id == "reports.jobs:render.preview" then
+            matches = matches + 1
+        end
+    end
+    return matches, nil
+end
+
+return preview
+```
+
+读取单个文件时使用 `source:load_file("pair/a.yaml")`。两个方法成功时均返回条目数组，即使只有一个定义也是如此。遍历前请检查错误。数组可能为空。匹配数量大于一表示 ID 重复。
+
 ## 获取条目
 
 ```lua
