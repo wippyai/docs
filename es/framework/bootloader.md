@@ -50,9 +50,9 @@ El bootloader en si se ejecuta como `wippy.bootloader:bootloader.service` (un `p
 
 Al inicio el bootloader:
 
-1. Descubre cada entrada con `meta.type: bootloader` en el registro.
+1. Busca entradas de tipo `function.*` con `meta.type: bootloader` en el registro.
 2. Las ordena por `meta.order` ascendente (la mas baja primero).
-3. Ejecuta cada una secuencialmente como una funcion Lua.
+3. Ejecuta las funciones en secuencia.
 4. Se detiene en el primer error que retorna `status = "error"`.
 5. Reporta los conteos totales / exitosos / fallidos / omitidos al finalizar.
 
@@ -119,7 +119,7 @@ return { run = run }
 | Estado | Significado |
 |--------|---------|
 | `success` | Trabajo completado |
-| `skipped` | Sin operacion (ya hecho, precondicion no cumplida) |
+| `skipped` | El estado requerido ya existe. Los bootloaders dependientes pueden continuar. |
 | `error` | Falla -- detiene la secuencia de arranque |
 
 Un bootloader que lanza un error Lua, devuelve un error de ejecución o retorna un valor que no es una tabla se convierte en un resultado `error`. El orquestador mide y sobrescribe `duration`; conserva un valor `details` devuelto para el logging.
@@ -151,7 +151,9 @@ Proporcionado por `wippy/migration`. Descubre cada entrada con `meta.type: migra
 
 ## Observar el Estado de Arranque
 
-El servicio registra el recuento descubierto y después una línea por bootloader ejecutado (`SUCCESS`, `FAILED`, `SKIPPED`) con el ID de entrada, el orden y la duración. El resumen final informa los recuentos ejecutados y por estado. Un fallo detiene los bootloaders posteriores y hace que el orquestador devuelva `false` con sus estadísticas; por sí mismo no lanza un error del proceso Lua.
+El servicio registra cada resultado (`SUCCESS`, `FAILED`, `SKIPPED`) y los totales por estado. Desde `wippy/bootloader` v0.3.17, `bootloader.service` usa `startup: complete` (Wippy v0.3.44a o posterior). Otros servicios pueden iniciarse en paralelo. Si falla el descubrimiento o la inicialización, la aplicación no queda lista y no se ejecutan los puntos de entrada de comandos ni de pruebas.
+
+El método `run(options)` del orquestador devuelve `stats, nil` si tiene éxito y `nil, error` si falla. Si no encuentra entradas, los contadores quedan en cero. `run_chain(entries, options, satisfied)` ejecuta las entradas en el orden indicado y devuelve `ok, stats`. Al primer error, la cadena se detiene y `ok` vale `false`. `stats.total` cuenta las entradas previstas y `stats.bootloaders` contiene los resultados registrados hasta el error inclusive.
 
 <tip>
 Mantén los bootloaders idempotentes. Se ejecutan de nuevo cada vez que se inicia otra vez `bootloader.service`, así que comprueba las precondiciones (fila existente, archivo presente, variable de entorno definida) antes de realizar el trabajo.

@@ -50,9 +50,9 @@ The dependency activates `wippy.bootloader:bootloader.service`, a `process.servi
 
 At startup the bootloader:
 
-1. Discovers every entry with `meta.type: bootloader` from the registry.
+1. Discovers registry entries of kind `function.*` with `meta.type: bootloader`.
 2. Sorts them by `meta.order` ascending (lowest first).
-3. Executes each one sequentially as a Lua function.
+3. Runs the functions sequentially.
 4. Stops the remaining bootloader sequence on the first result with `status = "error"`.
 5. Reports total, successful, failed, and skipped counts when finished.
 
@@ -119,7 +119,7 @@ return { run = run }
 | Status | Meaning |
 |--------|---------|
 | `success` | Work completed |
-| `skipped` | No-op (already done, precondition unmet) |
+| `skipped` | The required state already exists. Dependents can proceed. |
 | `error` | Failure — stops the remaining bootloader sequence |
 
 A bootloader that raises a Lua error, returns an execution error, or returns a non-table value is converted to an `error` result. The orchestrator measures and overwrites `duration`; a returned `details` value is preserved for logging.
@@ -151,7 +151,9 @@ Provided by `wippy/migration`. Discovers every entry with `meta.type: migration`
 
 ## Observing Boot Status
 
-The service logs the discovery count, then one result line per executed bootloader (`SUCCESS`, `FAILED`, `SKIPPED`) with the entry ID, order, and duration. The final summary reports executed and per-status counts. A failed bootloader stops later bootloaders and makes the orchestrator return `false` with its statistics; it does not raise a Lua process error by itself.
+The service logs each result (`SUCCESS`, `FAILED`, `SKIPPED`) and the counts by status. Since `wippy/bootloader` v0.3.17, `bootloader.service` uses `startup: complete` (Wippy v0.3.44a or newer). Other services can start concurrently. If discovery or initialization fails, the application fails readiness before command or test entrypoints run.
+
+The orchestrator’s `run(options)` returns `stats, nil` on success and `nil, error` on failure. An empty discovery returns zero counts. A direct call to `run_chain(entries, options, satisfied)` runs the supplied entries in order and returns `ok, stats`. On the first error, `ok` is `false` and the chain stops. `stats.total` counts planned entries, while `stats.bootloaders` contains only the results recorded through the failure.
 
 <tip>
 Keep bootloaders idempotent. They run again whenever `bootloader.service` is started again, so check preconditions (row exists, file present, env var set) before doing work.
