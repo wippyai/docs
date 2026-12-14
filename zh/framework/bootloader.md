@@ -48,9 +48,9 @@ entries:
 
 启动时引导加载器执行以下步骤：
 
-1. 从注册表中发现每个带有 `meta.type: bootloader` 的条目。
+1. 从注册表中查找带有 `meta.type: bootloader` 的 `function.*` 条目。
 2. 按 `meta.order` 升序排序（最低的优先）。
-3. 将每个条目作为 Lua 函数依次执行。
+3. 依次执行各个函数。
 4. 在第一个返回 `status = "error"` 的错误处停止。
 5. 完成后报告总数 / 成功 / 失败 / 跳过的计数。
 
@@ -115,7 +115,7 @@ return { run = run }
 | 状态 | 含义 |
 |--------|---------|
 | `success` | 工作已完成 |
-| `skipped` | 无操作（已完成，前置条件未满足） |
+| `skipped` | 所需状态已就绪，依赖此项的引导加载器可以继续执行。 |
 | `error` | 失败 -- 停止启动序列 |
 
 引发 Lua 错误的引导加载器被视为 `error`。
@@ -145,7 +145,9 @@ return { run = run }
 
 ## 观察启动状态
 
-服务为每个引导加载器记录一行（`SUCCESS`、`FAILED`、`SKIPPED`），包含条目 ID、顺序和持续时间。最后的汇总行报告聚合计数。失败的引导加载器会中止启动 -- 此后监管者的重启策略将应用于 `bootloader.service`。
+服务记录每项结果（`SUCCESS`、`FAILED`、`SKIPPED`）和各状态的计数。从 `wippy/bootloader` v0.3.17 起，`bootloader.service` 使用 `startup: complete`，要求 Wippy v0.3.44a 或更高版本。其他服务可以并行启动。如果发现或初始化失败，应用就无法进入就绪状态，命令和测试的入口也不会执行。
+
+编排器的 `run(options)` 成功时返回 `stats, nil`，失败时返回 `nil, error`。未找到条目时各计数均为零。`run_chain(entries, options, satisfied)` 按指定顺序执行并返回 `ok, stats`。遇到第一个错误时执行停止，`ok` 为 `false`。`stats.total` 表示计划执行的条目数，`stats.bootloaders` 只包含截至首次出错时的结果，包括该错误。
 
 <tip>
 保持引导加载器幂等。它们可能在崩溃重启后再次运行，因此在执行工作之前检查前置条件（行存在、文件存在、env 变量已设置）。
