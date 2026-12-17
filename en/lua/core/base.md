@@ -184,6 +184,12 @@ local part = s:sub(1, 5)                      -- "Hello"
 
 Uppercase versions (`%A`, `%D`, etc.) match the complement.
 
+### Backtracking Limit
+
+The matcher limits backtracking. Each start position can use 100,000 backtracks, or four for each byte of the subject when the subject is longer than 25,000 bytes. A search that needs more raises the error `pattern too complex`. It does not return `nil`. Use `pcall` to catch the error.
+
+Patterns that do linear work stay below the limit for a subject of any size. For example, the trim `^%s*(.-)%s*$` works on a 10 MiB string. The same trim can reach the limit when the text has a very long run of whitespace in the middle.
+
 ## Math Functions
 
 The `math` library provides numeric constants and common mathematical operations.
