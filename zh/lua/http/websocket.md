@@ -146,7 +146,11 @@ while true do
     }
 
     if r.channel == timeout then
-        client:ping()  -- Keep-alive
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         timeout = time.after("30s")
     else
         local data = json.decode(r.value.data)
@@ -177,8 +181,8 @@ client:close(websocket.CLOSE_CODES.INTERNAL_ERROR, "Processing failed")
 
 | 参数 | 类型 | 描述 |
 |-----------|------|-------------|
-| `code` | number | 关闭码（1000-4999），默认 1000 |
-| `reason` | string | 关闭原因（可选） |
+| `code` | number | 关闭码（1000–1003、1005、1007–1014 或 3000–4999），默认 1000。无效的关闭码返回 `nil, error`，连接保持打开 |
+| `reason` | string | 关闭原因（可选），不超过 123 字节的有效 UTF-8 |
 
 在关闭帧发送完成前会让出执行。
 
@@ -285,7 +289,11 @@ while true do
     }
 
     if r.channel == heartbeat then
-        client:ping()
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         heartbeat = time.after("30s")
     elseif not r.ok then
         break  -- Connection closed

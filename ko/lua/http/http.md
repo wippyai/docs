@@ -239,7 +239,7 @@ if is_xml then
 end
 
 -- Avoid logging raw request bodies; record only non-sensitive metadata.
-logger.debug("Request body read", {length = #body})
+logger:debug("Request body read", {length = #body})
 ```
 
 `body()`, `body_json()`, `stream()`, `parse_multipart()`는 같은 요청 본문을 소비합니다. handler마다 하나의 읽기 경로만 선택하세요. `body()`와 `body_json()`은 요청 객체의 타임아웃과 크기 제한을 적용하지만 `stream()`은 증분 방식이며 두 옵션을 적용하지 않습니다.
@@ -293,6 +293,8 @@ end
 `has_body()`는 본문 객체와 양의 `Content-Length`가 모두 있을 때만 `true`입니다. chunked 요청처럼 길이를 알 수 없는 본문은 `false`일 수 있으므로 허용하는 handler는 선택한 본문 reader를 직접 시도하고 에러를 처리해야 합니다.
 
 ### `is_content_type`
+
+Content-Type 헤더가 지정한 텍스트로 시작하는지 확인합니다. 대소문자를 구분합니다.
 
 ```lua
 local is_json, type_check_err = req:is_content_type("application/json")
@@ -443,7 +445,7 @@ if close_err then return nil, close_err end
 
 ### `set_status`
 
-`set_status()`는 상태를 쓰고 응답 헤더를 즉시 확정합니다. 먼저 `set_header()`, `set_content_type()`, `set_transfer()`를 호출하세요. 이후 헤더 변경은 `errors.INVALID`를 반환합니다.
+상태와 헤더는 첫 쓰기나 플러시 때, 또는 핸들러가 반환할 때 전송됩니다. 그 전까지는 둘 다 변경할 수 있으며, 이후의 변경은 `errors.INVALID`를 반환합니다.
 
 ```lua
 local status_err = res:set_status(http.STATUS.CREATED)

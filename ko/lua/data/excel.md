@@ -1,6 +1,6 @@
 ---
 title: "Excel 스프레드시트"
-description: "Microsoft Excel 파일(.xlsx) 읽기 및 쓰기. 워크북 생성, 시트 관리, 셀 값 읽기, 서식 지원으로 보고서 생성."
+description: "Microsoft Excel 파일(.xlsx) 읽기 및 쓰기. 워크북 생성, 시트 관리, 셀 값 읽기, 보고서 내보내기."
 ---
 
 # Excel 스프레드시트
@@ -9,7 +9,7 @@ description: "Microsoft Excel 파일(.xlsx) 읽기 및 쓰기. 워크북 생성,
 <secondary-label ref="io"/>
 <secondary-label ref="external"/>
 
-Microsoft Excel 파일(.xlsx) 읽기 및 쓰기. 워크북 생성, 시트 관리, 셀 값 읽기, 서식 지원으로 보고서 생성.
+Microsoft Excel 파일(.xlsx) 읽기 및 쓰기. 워크북 생성, 시트 관리, 셀 값 읽기, 보고서 내보내기.
 
 ## 로딩
 
@@ -199,7 +199,7 @@ end
 
 ### 행 스트리밍
 
-`wb:rows(sheet)`는 한 시트에 대한 스트리밍 커서를 엽니다. 전체 시트를 메모리에 올리는 `get_rows`와 달리, 시트를 일정한 메모리로 증분 디코딩합니다:
+`wb:rows(sheet)`는 한 시트에 대한 커서를 열고, `get_rows`처럼 모든 행을 하나의 테이블에 모으는 대신 행을 묶음 단위로 읽습니다:
 
 ```lua
 local cursor, err = wb:rows("Report")

@@ -193,7 +193,11 @@ while true do
     }
 
     if r.channel == timeout then
-        client:ping()  -- Keep-alive
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         timeout, timeout_err = time.after("30s")
         if timeout_err then
             client:close()
@@ -234,8 +238,8 @@ if close_err then return nil, close_err end
 
 | 파라미터 | 타입 | 설명 |
 |----------|------|------|
-| `code` | number | 닫기 코드 (1000-4999), 기본값 1000 |
-| `reason` | string | 닫기 이유 (선택적) |
+| `code` | number | 닫기 코드 (1000–1003, 1005, 1007–1014 또는 3000–4999), 기본값 1000. 잘못된 코드는 `nil, error`를 반환하고 연결은 열린 상태로 유지됨 |
+| `reason` | string | 닫기 이유 (선택적), 최대 123바이트의 유효한 UTF-8 |
 
 닫기 프레임이 전송될 때까지 양보(yield)합니다.
 
@@ -361,7 +365,11 @@ if encode_err then
     client:close()
     return nil, encode_err
 end
-client:send(subscribe_payload)
+local sent, send_err = client:send(subscribe_payload)
+if not sent then
+    client:close()
+    return nil, send_err
+end
 
 local ch, channel_err = client:channel()
 if channel_err then
@@ -382,7 +390,11 @@ while true do
     }
 
     if r.channel == heartbeat then
-        client:ping()
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         heartbeat, heartbeat_err = time.after("30s")
         if heartbeat_err then
             client:close()

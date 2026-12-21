@@ -50,9 +50,9 @@ O bootloader em si executa como `wippy.bootloader:bootloader.service` (um `proce
 
 Na inicializacao o bootloader:
 
-1. Descobre cada entrada com `meta.type: bootloader` no registro.
+1. Busca no registro entradas do tipo `function.*` com `meta.type: bootloader`.
 2. Ordena-as por `meta.order` em ordem ascendente (menor primeiro).
-3. Executa cada uma sequencialmente como uma funcao Lua.
+3. Executa as funções em sequência.
 4. Para no primeiro erro que retorna `status = "error"`.
 5. Reporta os totais / sucessos / falhas / ignorados quando termina.
 
@@ -117,7 +117,7 @@ return { run = run }
 | Status | Significado |
 |--------|---------|
 | `success` | Trabalho concluido |
-| `skipped` | Sem operacao (ja feito, pre-condicao nao atendida) |
+| `skipped` | O estado necessário já existe. Os bootloaders dependentes podem prosseguir. |
 | `error` | Falha -- interrompe a sequencia de boot |
 
 Um bootloader que gera um erro Lua, retorna um erro de execução ou retorna um valor que não seja uma tabela é convertido em um resultado `error`. O orquestrador mede e sobrescreve `duration`; um valor `details` retornado é preservado para logging.
@@ -149,7 +149,7 @@ Fornecido por `wippy/migration`. Descobre cada entrada com `meta.type: migration
 
 ## Observando o Status de Boot
 
-O serviço registra a contagem descoberta e depois uma linha de resultado por bootloader executado (`SUCCESS`, `FAILED`, `SKIPPED`), com o ID da entrada, a ordem e a duração. O resumo final informa as contagens executadas e por status. Um bootloader com falha interrompe os posteriores e faz o orquestrador retornar `false` com suas estatísticas; ele não gera sozinho um erro de processo Lua.
+O serviço registra cada resultado (`SUCCESS`, `FAILED`, `SKIPPED`) e os totais por status. Desde `wippy/bootloader` v0.3.17, `bootloader.service` usa `startup: complete` (Wippy v0.3.44a ou posterior). Outros serviços podem iniciar em paralelo. Se a descoberta ou a inicialização falhar, a aplicação não fica pronta e os pontos de entrada de comandos e testes não são executados.
 
 <tip>
 Mantenha os bootloaders idempotentes. Eles executam novamente sempre que `bootloader.service` é iniciado, portanto verifique as pré-condições — linha existente, arquivo presente, variável de ambiente definida — antes de realizar o trabalho.

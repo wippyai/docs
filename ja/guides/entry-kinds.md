@@ -775,4 +775,4 @@ override:
 wippy run -o app:db:kind=db.sql.postgres -o app:gateway:addr=:9090
 ```
 
-CLI（`-o`）の値は形状に応じて型変換されます（`true`/`false` は bool、数値は数値、それ以外は文字列）。`override:` セクションの値は YAML の型を保持します。エントリではなくグローバルな[設定](guides/configuration.md)セクションを上書きするには、`--set` を使用します。
+`wippy run -o` は大文字と小文字を区別せずに `true` と `false` を認識します。`8080` は整数に変換され、`08080` と `+8080` は文字列のままです。`1.5` と `1e3` は浮動小数点数に変換されます。`override:` セクションの値は YAML の型を保持します。エントリではなくグローバルな[設定](guides/configuration.md)セクションを上書きするには、`--set` を使用します。

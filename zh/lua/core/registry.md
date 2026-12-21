@@ -31,6 +31,26 @@ local registry = require("registry")
 
 `dependency_root` 是 `changes:create()` 和 `changes:update()` 接受的写入侧字段。它是一个布尔值，将 `ns.dependency` 条目标记为部署根。条目 API 从不返回它；registry 所有的状态通过 [`snap:state()`](lua/core/registry.md#snapshot-state) 读取。
 
+## 从文件读取定义
+
+独立的 `loader` 模块读取条目文件，不会修改注册表。将 `loader` 加入 `modules`，并传入文件系统条目的 ID；路径相对于该文件系统：
+
+```lua
+local loader = require("loader")
+
+local source, err = loader.new("app:definitions")
+if err then return nil, err end
+
+local entries, load_err = source:load_directory("services")
+if load_err then return nil, load_err end
+
+for _, entry in ipairs(entries) do
+    print(entry.id, entry.kind)
+end
+```
+
+`source:load_file(path)` 读取单个文件。两个方法都返回条目数组，或返回 `nil` 和错误。
+
 ## 获取条目
 
 ```lua

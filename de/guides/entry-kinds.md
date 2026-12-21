@@ -775,4 +775,4 @@ Dieselben Overrides gelten über die CLI:
 wippy run -o app:db:kind=db.sql.postgres -o app:gateway:addr=:9090
 ```
 
-CLI-Werte (`-o`) werden anhand ihrer Form gecastet (`true`/`false` zu bool, Zahlen zu Zahlen, sonst string); Werte im Abschnitt `override:` behalten ihren YAML-Typ. Um globale [Konfigurations](guides/configuration.md)-Abschnitte statt Einträgen zu überschreiben, verwenden Sie `--set`.
+`wippy run -o` erkennt `true` und `false` unabhängig von der Groß- und Kleinschreibung. `8080` wird zu einer Ganzzahl, während `08080` und `+8080` Zeichenketten bleiben. `1.5` und `1e3` werden zu Gleitkommazahlen. Werte im Abschnitt `override:` behalten ihren YAML-Typ. Um globale [Konfigurations](guides/configuration.md)-Abschnitte statt Einträgen zu überschreiben, verwenden Sie `--set`.
