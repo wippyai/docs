@@ -49,7 +49,7 @@ end
 | `err:retryable()` | boolean/nil | 작업을 재시도할 수 있는지 |
 | `err:details()` | table/nil | 구조화된 메타데이터 |
 | `err:stack()` | string | Lua 스택 트레이스 |
-| `tostring(err)` | string | 전체 표현 |
+| `tostring(err)` | string | 에러 메시지 |
 
 ## Kind 확인
 

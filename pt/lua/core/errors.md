@@ -47,7 +47,7 @@ end
 | `err:retryable()` | boolean/nil | Se operação pode ser retentada |
 | `err:details()` | table/nil | Metadados estruturados |
 | `err:stack()` | string | Stack trace Lua |
-| `tostring(err)` | string | Representação completa |
+| `tostring(err)` | string | Mensagem de erro |
 
 ## Verificando Tipo
 

@@ -358,7 +358,6 @@ Las siguientes caracteristicas estandar de Lua NO estan disponibles por segurida
 | `os.execute`, `os.exit`, `os.getenv`, `os.remove`, `os.rename`, `os.tmpname` | Usar modulos [Ejecución de Comandos](lua/dynamic/exec.md), [Entorno](lua/system/env.md) |
 | `string.dump` | No disponible |
 | `debug.*` | No disponible |
-| `utf8.*` | No disponible |
 | `package.loadlib` | Bibliotecas nativas no soportadas |
 
 ## Véase también

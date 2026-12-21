@@ -57,7 +57,7 @@ if err then
 end
 local meeting = time.date(2024, time.JANUARY, 15, 14, 0, 0, 0, ny)
 
--- Defaults to local timezone if not specified
+-- Defaults to UTC if no location is given
 local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 ```
 
@@ -70,7 +70,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 | `minute` | number | 분 (0-59) |
 | `second` | number | 초 (0-59) |
 | `nanosecond` | number | 나노초 (0-999999999) |
-| `location` | Location | 타임존 (선택적, 기본값은 로컬) |
+| `location` | Location | 타임존 (선택적, 기본값은 UTC) |
 
 **반환:** `Time`
 
@@ -110,7 +110,7 @@ end
 -- Parse custom format
 local t, err = time.parse("2006-01-02", "2024-12-29")
 local t, err = time.parse("15:04:05", "14:30:00")
-local t, err = time.parse("2006-01-02 15:04:05 MST", "2024-12-29 14:30:00 EST")
+local t, err = time.parse("2006-01-02 15:04:05 -0700", "2024-12-29 14:30:00 -0500")
 
 -- Parse in specific timezone
 local ny, _ = time.load_location("America/New_York")
@@ -121,7 +121,7 @@ local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 |----------|------|------|
 | `layout` | string | Go 시간 형식 레이아웃 |
 | `value` | string | 파싱할 문자열 |
-| `location` | Location | 기본 타임존 (선택적) |
+| `location` | Location | 타임존이 없는 값에 적용할 타임존 (선택적, 기본값은 UTC) |
 
 **반환:** `Time, error`
 
@@ -226,7 +226,7 @@ t:is_zero()     -- true if zero value
 local t = time.now()
 
 t:utc()                    -- convert to UTC
-t:in_local()               -- convert to local timezone
+t:in_local()               -- UTC
 t:in_location(ny)          -- convert to specific timezone
 t:location()               -- get current Location
 t:location():string()      -- get timezone name
@@ -235,7 +235,7 @@ t:location():string()      -- get timezone name
 | 메서드 | 파라미터 | 반환 | 설명 |
 |--------|----------|------|------|
 | `utc()` | - | Time | UTC로 변환 |
-| `in_local()` | - | Time | 로컬 타임존으로 변환 |
+| `in_local()` | - | Time | UTC로 변환 |
 | `in_location(loc)` | Location | Time | 타임존으로 변환 |
 | `location()` | - | Location | 현재 타임존 가져오기 |
 
@@ -346,7 +346,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0, ist)
 
 ```lua
 time.utc      -- UTC timezone
-time.localtz  -- Local system timezone
+time.localtz  -- UTC
 ```
 
 ## 스케줄링
