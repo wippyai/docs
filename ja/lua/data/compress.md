@@ -75,7 +75,7 @@ if content_encoding == "gzip" then
     if body_err then return nil, body_err end
     local decompressed, err = compress.gzip.decode(body)
     if err then
-        return nil, errors.new("Invalid gzip data"):kind(errors.INVALID)
+        return nil, err
     end
     body = decompressed
 end
@@ -83,7 +83,7 @@ end
 -- Decompress with size limit (prevent zip bombs)
 local decompressed, err = compress.gzip.decode(data, {max_size = 10 * 1024 * 1024})
 if err then
-    return nil, errors.new("Decompressed size exceeds 10MB limit"):kind(errors.INVALID)
+    return nil, err
 end
 ```
 
@@ -422,7 +422,8 @@ end
 |-----------|------|-----------|
 | 空の入力 | `errors.INVALID` | no |
 | レベルが範囲外 | `errors.INVALID` | no |
-| 無効な圧縮データ | `errors.INVALID` | no |
+| 無効なgzipまたはzlibヘッダー | `errors.INVALID` | no |
+| 破損したデータストリーム | `errors.INTERNAL`（gzip、zlib、zstd）/ `errors.INVALID`（deflate、brotli） | no |
 | 解凍サイズが制限を超過 | `errors.INTERNAL`（gzip、zlib、zstd）/ `errors.INVALID`（deflate、brotli）| no |
 
 エラーの処理については[エラー処理](lua/core/errors.md)を参照。

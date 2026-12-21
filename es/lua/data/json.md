@@ -190,7 +190,7 @@ local schema = {
 local body = '{"action":"create","data":{}}'
 local valid, err = json.validate_string(schema, body)
 if not valid then
-    return nil, errors.new("Invalid request: " .. err:message()):kind(errors.INVALID)
+    return nil, err
 end
 
 -- Now safe to decode

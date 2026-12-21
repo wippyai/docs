@@ -41,7 +41,7 @@ Todos os pontos de entrada aceitam uma tabela `opts` opcional:
 |-----|---------|---------|
 | `format` | auto | `"zip"`, `"tar"`, `"tar.gz"`, `"tar.zst"`; auto = detecta magic bytes, senão a extensão |
 | `max_entries` | 100000 | Rejeita arquivos com mais entradas (defesa contra bomba de descompressão) |
-| `max_total_bytes` | 2 GiB | Limite da saída descomprimida acumulada durante leitura/extração |
+| `max_total_bytes` | 2 GiB | Limite da saída descomprimida de uma chamada a `extract_all` |
 | `max_file_bytes` | 1 GiB | Limite do tamanho descomprimido de uma única entrada |
 | `max_inline_bytes` | 16 MiB | Limite rígido para a chamada `read()`, que materializa em RAM; acima dele, use `stream()`/`extract()` |
 | `buffer_bytes` | 64 KiB | Buffer de cópia por streaming para leitura/extração/adição |
@@ -61,7 +61,7 @@ local archive = require("archive")
 -- Abre por handle de fs + caminho (o módulo abre o arquivo e é dono do seu ciclo de vida)
 local r, err = archive.open(fs.get("app:uploads"), "incoming.zip")
 -- Ou a partir de um fs.File seekable já aberto
--- local r = archive.open(fs:get("app:uploads"):open("x.zip"))
+-- local r = archive.open(fs.get("app:uploads"):open("x.zip", "r"))
 -- Ou a partir de bytes brutos (apenas arquivos pequenos)
 -- local r = archive.open(zip_bytes, { format = "zip" })
 -- Ou a partir de um leitor de acesso aleatório pertencente a outro módulo
@@ -107,7 +107,8 @@ Retorna a entrada como um `stream.Stream` que descomprime sob demanda. Compõe-s
 ```lua
 local es, err = r:stream("big.csv")
 while true do
-    local chunk = es:read(65536)
+    local chunk, read_err = es:read(65536)
+    if read_err then return nil, read_err end
     if not chunk then break end
     process(chunk)
 end
@@ -136,7 +137,7 @@ local count, err = r:extract_all(fs.get("app:out"), {
 })
 ```
 
-Os nomes das entradas são sanitizados na extração — segmentos `..`, caminhos absolutos e prefixos de unidade/UNC do Windows são rejeitados (defesa contra zip-slip).
+Os nomes das entradas são sanitizados na extração: segmentos `..`, caminhos absolutos e prefixos de unidade/UNC do Windows são recusados. `extract` retorna `errors.INVALID` para um nome assim; `extract_all` pula a entrada.
 
 ### close
 
@@ -154,7 +155,7 @@ r:close()
 local up = form.files.upload[1]:stream()        -- stream.Stream
 local s, err = archive.scan(up, { format = "zip" })
 
-for e, entry in s:walk() do                      -- entry é um stream.Stream
+for e, entry in s:walk() do                      -- entry é um stream.Stream, nil para diretórios
     if not e.is_dir then
         fs.get("app:uploads"):writefile("job123/" .. e.name, entry)
     end
@@ -172,7 +173,9 @@ Um walker também suporta `extract_all` com as mesmas opções do leitor de aces
 local count, err = s:extract_all(fs.get("app:uploads"), { prefix = "job123/" })
 ```
 
-`tar`, `tar.gz` e `tar.zst` fazem streaming nativamente. `zip` é analisado via cabeçalhos locais por entrada; entradas escritas com um data descriptor de streaming (tamanho/CRC após os dados) são lidas descomprimindo até o limite da entrada. Para um tratamento robusto de zip em uploads grandes, grave o upload como arquivo primeiro (uma cópia sequencial limitada) e então use `archive.open`:
+`walk` lança um erro Lua quando não consegue avançar, por exemplo com um arquivo corrompido.
+
+`tar`, `tar.gz` e `tar.zst` fazem streaming nativamente. `zip` é analisado via cabeçalhos locais por entrada; entradas escritas com um data descriptor de streaming (tamanho/CRC após os dados) são lidas descomprimindo até o limite da entrada. Uma entrada armazenada sem compressão com um descritor no final não pode ser lida sequencialmente. Para um tratamento robusto de zip em uploads grandes, grave o upload como arquivo primeiro (uma cópia sequencial limitada) e então use `archive.open`:
 
 ```lua
 local dst = fs.get("app:tmp")
@@ -238,11 +241,11 @@ Opções de `add*`: `{ method = "store"|"deflate", mode, size }`. Formatos tar p
 |-----------|------|
 | A fonte não é um handle de fs, um arquivo de fs, bytes ou um leitor de acesso aleatório | `errors.INVALID` |
 | Formato desconhecido / incompatível | `errors.INVALID` |
-| Arquivo corrompido ou truncado | `errors.INVALID` |
-| Limite excedido (entradas / total / arquivo / inline) | `errors.INVALID` |
+| Arquivo corrompido, ou `max_entries` / `max_file_bytes` excedido | `errors.INTERNAL` |
+| `max_total_bytes` ou `max_inline_bytes` excedido | `errors.INVALID` |
 | Acesso aleatório em um formato somente de stream (use `scan`) | `errors.UNAVAILABLE` |
 | Nome de entrada não encontrado | `errors.NOT_FOUND` |
-| Fonte não legível / destino não gravável | `errors.PERMISSION_DENIED` |
+| `archive.read` ou `archive.write` não é permitido | `errors.PERMISSION_DENIED` |
 | Leitura de uma entrada de stream obsoleta depois que a varredura avançou | `errors.INTERNAL` |
 
 Veja [Error Handling](lua/core/errors.md) para trabalhar com erros.

@@ -17,7 +17,7 @@ The `xml` module reads and writes namespace-aware XML 1.0. One parser serves thr
 | A large document made of repeated elements | `reader:select` | One batch of records |
 | Anything else, or very large values | The cursor: `reader:next` | A small read-ahead window (64 KiB) |
 
-The writer mirrors the reader, so a read-transform-write pipeline runs in constant memory.
+The writer mirrors the reader, so a read-transform-write pipeline over streams runs in constant memory. A string input or an in-memory writer holds the whole document.
 
 ## Loading
 
@@ -46,10 +46,10 @@ type Element = {
 local doc, err = xml.decode('<order id="7"><total>12.50</total><note>rush</note></order>')
 if err then return nil, err end
 
-doc.name                  -- "order"
-doc.attrs.id              -- "7"
-doc.children[1].name      -- "total"
-doc.children[1].text      -- "12.50"
+assert(doc.name == "order")
+assert(doc.attrs.id == "7")
+assert(doc.children[1].name == "total")
+assert(doc.children[1].text == "12.50")
 ```
 
 Rules that always hold:
@@ -79,14 +79,15 @@ end
 Names are resolved while parsing. `name` is the local name and `ns` is the namespace URI; the prefixes a document happens to use are not part of the data.
 
 ```lua
-local doc = xml.decode('<s:item xmlns:s="urn:shop" xmlns:x="urn:ext" id="7" x:rev="2"/>')
+local doc, err = xml.decode('<s:item xmlns:s="urn:shop" xmlns:x="urn:ext" id="7" x:rev="2"/>')
+if err then return nil, err end
 
-doc.name                      -- "item"
-doc.ns                        -- "urn:shop"
-doc.attrs.id                  -- "7"
-doc.attrs["{urn:ext}rev"]     -- "2"
-xml.attr(doc, "rev", "urn:ext")  -- "2"
-doc.xmlns                     -- {s = "urn:shop", x = "urn:ext"}
+assert(doc.name == "item")
+assert(doc.ns == "urn:shop")
+assert(doc.attrs.id == "7")
+assert(doc.attrs["{urn:ext}rev"] == "2")
+assert(xml.attr(doc, "rev", "urn:ext") == "2")
+assert(doc.xmlns.s == "urn:shop" and doc.xmlns.x == "urn:ext")
 ```
 
 - An unqualified attribute is keyed by its local name. A qualified attribute is keyed `{uri}local`.
@@ -178,9 +179,9 @@ for _, line in ipairs(lines) do
 end
 ```
 
-For `child` and `children`, omitting `ns` matches any namespace and `ns = ""` matches elements without one.
+In `child` and `children`, omitting `ns` matches any namespace and `ns = ""` matches elements without one. In a path, a bare step such as `item` matches only elements without a namespace; `*:item` matches any namespace.
 
-`text` and `find` walk the whole subtree and stop at a content budget, `max_node_bytes` (8 MiB by default, 4 units per element and 1 per byte of text) and `max_depth` (256). A tree returned by `decode` under default limits always fits. Pass `{max_node_bytes = n}` for a larger tree. Past the budget `find` returns a `limit` error and `text` raises one, which is also how a table that contains itself is reported.
+`text` and `find` stop at a content budget: `max_node_bytes` (8 MiB by default, 4 units per element, and for `text` also 1 per byte) and `max_depth` (256). `find` visits only elements along matching prefixes. A tree returned by `decode` under default limits always fits. Pass `{max_node_bytes = n}` for a larger tree. Past the budget `find` returns a `limit` error and `text` raises one, which is also how a table that contains itself is reported.
 
 ## Paths
 
@@ -218,15 +219,15 @@ The reader reads ahead. Until it is closed, nothing else may read the stream. Cl
 
 ### Records
 
-Most large documents are a wrapper around many repeated elements. `select` delivers those elements whole, in batches, and keeps nothing else:
+Most large documents are a wrapper around many repeated elements. `select` delivers those elements whole, in batches, and keeps nothing else. Call it before advancing the cursor:
 
 ```lua
 local records, err = reader:select("s:catalog/s:item", {ns = {s = "urn:shop"}})
-if err then return nil, err end
+if err then reader:close() return nil, err end
 
 while true do
     local batch, err = records:read(100)
-    if err then return nil, err end
+    if err then records:close() return nil, err end
     if not batch then break end
 
     for _, item in ipairs(batch) do
@@ -245,8 +246,9 @@ records:close()
 
 - Records arrive in document order across all paths.
 - Matches do not nest: an element inside a delivered record is not delivered again.
-- A batch also ends once its records span `max_node_bytes` of source.
-- An error is sticky: every later `read` returns it.
+- A batch also ends once its records span `max_node_bytes` of source, so a short batch does not mean the end; only `nil, nil` does.
+- `read` returns an error for a count that is not a positive integer; the selection stays usable.
+- A parse error is sticky: every later `read` returns it.
 
 ### Cursor
 
@@ -255,16 +257,17 @@ The cursor visits the document one event at a time. Use it for irregular documen
 ```lua
 while true do
     local kind, err = reader:next()
-    if err then return nil, err end
+    if err then reader:close() return nil, err end
     if not kind then break end
 
     if kind == "start" and reader:name() == "item" then
         if reader:attr("status") == "active" then
             local item, err = reader:node()
-            if err then return nil, err end
+            if err then reader:close() return nil, err end
             handle(item)
         else
-            reader:skip()
+            local _, err = reader:skip()
+            if err then reader:close() return nil, err end
         end
     end
 end
@@ -301,12 +304,18 @@ Create a writer over a writable stream or open file, or in memory when no destin
 local w, err = xml.writer(out, {indent = "  "})
 if err then return nil, err end
 
-w:start_element("items", {generated = "2026-01-01"})
-w:element("item", {id = "1"}, "first")
-w:node({name = "item", attrs = {id = "2"}, text = "second"})
-w:end_element()
+local _, err = w:start_element("items", {generated = "2026-01-01"})
+if err then w:close() return nil, err end
+_, err = w:element("item", {id = "1"}, "first")
+if err then w:close() return nil, err end
+_, err = w:node({name = "item", attrs = {id = "2"}, text = "second"})
+if err then w:close() return nil, err end
+_, err = w:end_element()
+if err then w:close() return nil, err end
 
-local _, err = w:finish()
+local result, err = w:finish()
+w:close()
+return result, err
 ```
 
 | Method | Returns | Description |
@@ -328,26 +337,37 @@ local _, err = w:finish()
 `reader:copy` moves an element from a reader to a writer without building it, re-declaring the namespaces it inherits:
 
 ```lua
-local reader = xml.reader(input)
-local w = xml.writer(output)
+local reader, err = xml.reader(input)
+if err then return nil, err end
+local w, err = xml.writer(output)
+if err then reader:close() return nil, err end
 
-w:start_element("active")
-while true do
-    local kind, err = reader:next()
+local function transform()
+    local _, err = w:start_element("active")
     if err then return nil, err end
-    if not kind then break end
+    while true do
+        local kind, err = reader:next()
+        if err then return nil, err end
+        if not kind then break end
 
-    if kind == "start" and reader:depth() == 2 then
-        if reader:attr("status") == "active" then
-            local _, err = reader:copy(w)
+        if kind == "start" and reader:depth() == 2 then
+            if reader:attr("status") == "active" then
+                _, err = reader:copy(w)
+            else
+                _, err = reader:skip()
+            end
             if err then return nil, err end
-        else
-            reader:skip()
         end
     end
+    _, err = w:end_element()
+    if err then return nil, err end
+    return w:finish()
 end
-w:end_element()
-w:finish()
+
+local result, err = transform()
+reader:close()
+w:close()
+return result, err
 ```
 
 ## Options
@@ -386,7 +406,7 @@ Limits must be at least 1; `max_bytes` may be 0.
 
 The limits mirror the reader's. Raise `max_node_bytes` to encode a larger tree in one call, or write it incrementally with `start_element` to avoid the per-tree `max_node_bytes` limit. `reader:copy` also streams without that per-tree limit. The depth, attribute, namespace and tag limits still apply to streamed output.
 
-Indentation is meant for data documents. An element written as a whole tree is indented inside only when all of its children are elements. When writing incrementally, a line break precedes a child element or closing tag until text is written into the parent.
+Indentation is meant for data documents: it adds whitespace between elements. An element written as a whole tree is indented inside only when all of its children are elements. When writing incrementally, a line break precedes a child element or closing tag until text is written into the parent.
 
 ## What Is Accepted
 
@@ -416,7 +436,11 @@ HTML is not XML. Only well-formed XHTML parses.
 | XML dispatcher has stopped | `errors.UNAVAILABLE` | `state` |
 | Operation canceled | `errors.CANCELED` | `canceled` |
 
-Parsing, limit and stream I/O failures are final: later operations on that reader, records or writer return the stored error, and the reader's accessors return `nil`. Calling a cursor method on the wrong event, such as `node` on a `text` event, is a `state` error that does not end the reader. Dispatcher admission errors reject a command before it executes; they are distinct from a parsing or stream I/O failure.
+Parsing, limit and stream I/O failures are final: later operations on that reader, records or writer return the stored error, so keep the error from the failed operation.
+
+After such a failure `kind()`, `name()`, `ns()`, `attr()` and `text()` return `nil`, `attrs()` an empty table, and `depth()` and `pos()` zeros.
+
+Calling a cursor method on the wrong event, such as `node` on a `text` event, is a `state` error that does not end the reader. Dispatcher admission errors reject a command before it executes; they are distinct from a parsing or stream I/O failure.
 
 Parse errors carry the position and the open elements:
 

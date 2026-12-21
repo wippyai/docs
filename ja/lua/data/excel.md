@@ -1,6 +1,6 @@
 ---
 title: "Excelスプレッドシート"
-description: "Microsoft Excelファイル（.xlsx）の読み書き。ワークブックの作成、シートの管理、セル値の読み取り、フォーマットサポート付きレポートの生成。"
+description: "Microsoft Excelファイル（.xlsx）の読み書き。ワークブックの作成、シートの管理、セル値の読み取り、レポートの出力。"
 ---
 
 # Excelスプレッドシート
@@ -9,7 +9,7 @@ description: "Microsoft Excelファイル（.xlsx）の読み書き。ワーク�
 <secondary-label ref="io"/>
 <secondary-label ref="external"/>
 
-Microsoft Excelファイル（.xlsx）の読み書き。ワークブックの作成、シートの管理、セル値の読み取り、フォーマットサポート付きレポートの生成。
+Microsoft Excelファイル（.xlsx）の読み書き。ワークブックの作成、シートの管理、セル値の読み取り、レポートの出力。
 
 ## ロード
 
@@ -199,7 +199,7 @@ end
 
 ### 行のストリーミング
 
-`wb:rows(sheet)`は1つのシートに対するストリーミングカーソルを開きます。シート全体をメモリに展開する`get_rows`とは異なり、シートは一定のメモリ使用量でインクリメンタルにデコードされます：
+`wb:rows(sheet)`は1つのシートに対するカーソルを開き、`get_rows`のようにすべての行を1つのテーブルに集めず、行をバッチ単位で読み取ります：
 
 ```lua
 local cursor, err = wb:rows("Report")
