@@ -59,7 +59,7 @@ return require("migration").define(function()
     migration("Create users table", function()
         database("sqlite", function()
             up(function(db)
-                local ok, err = db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    INTEGER PRIMARY KEY,
                         name  TEXT NOT NULL,
@@ -70,23 +70,26 @@ return require("migration").define(function()
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
 
         database("postgres", function()
             up(function(db)
-                db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    SERIAL PRIMARY KEY,
                         name  TEXT NOT NULL,
                         email TEXT NOT NULL UNIQUE
                     )
                 ]])
+                if err then error(err) end
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
     end)
@@ -115,7 +118,7 @@ Dentro da função passada para `migration.define`, as seguintes funções aninh
 | `up(fn)` / `down(fn)` | Define funções de avanço e reversão |
 | `after(fn)` | Hook opcional pós-migração (mesma transação) |
 
-Cada função `up`/`down`/`after` recebe um objeto de transação, não uma conexão bruta. Todas as três operações rodam em uma única transação que faz rollback em caso de erro.
+Em uma migração comum, `up` e o bloco opcional `after` recebem a mesma transação. Na reversão, `down` é executado em outra transação. Verifique cada chamada SQL e use `error(err)` em caso de falha para interromper a operação.
 
 ### Métodos da Transação
 
@@ -128,7 +131,9 @@ local stmt, err  = db:prepare(sql)          -- prepared statement
 Sempre use consultas parametrizadas:
 
 ```lua
-db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+-- SQLite
+local _, err = db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+if err then error(err) end
 ```
 
 ### Tratamento de Erros
@@ -183,6 +188,10 @@ Opções:
 |--------|-------------|
 | `tags` | Array de tags; apenas migrações cujo `meta.tags` possui interseção são consideradas |
 
+### `runner:run_next(options)`
+
+Tenta executar a primeira migração pendente que corresponde à lista não vazia `allowed_ids`. Aceita IDs atuais e aliases declarados. Uma lista vazia deixa a seleção irrestrita. Se nenhum ID for permitido, omita a chamada. `run()` e `get_next_migration()` ignoram essa lista.
+
 ### `runner:rollback(options)`
 
 Reverte migrações aplicadas na ordem inversa da aplicação. Sem opções, reverte apenas a migração aplicada mais recentemente:
@@ -198,7 +207,7 @@ Opções:
 | Opção | Descrição |
 |--------|-------------|
 | `count` | Número de migrações a reverter; padrão `1` |
-| `allowed_ids` | Array de ids de migração; apenas estes são elegíveis para rollback |
+| `allowed_ids` | Uma lista não vazia filtra por ID atual ou alias antes de aplicar `count`. Uma lista vazia permite todos os candidatos. |
 
 ### `runner:status(options)`
 
