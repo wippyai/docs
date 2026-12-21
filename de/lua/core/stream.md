@@ -7,21 +7,13 @@ description: "Stream-Lese-/Schreiboperationen zur effizienten Datenverarbeitung.
 <secondary-label ref="function"/>
 <secondary-label ref="process"/>
 
-Streams bieten inkrementelles I/O für HTTP-, Dateisystem- und andere Module. Die Module, denen die zugrunde liegenden Daten gehören, erstellen die Stream-Objekte. Diese Seite ist eine API-Referenz; die Scanner-Schleife verwendet einen anwendungsdefinierten Callback `process(token)`.
+Streams bieten inkrementelles I/O für HTTP- und andere Module. Die Module, denen die zugrunde liegenden Daten gehören, erstellen die Stream-Objekte. Diese Seite ist eine API-Referenz; die Scanner-Schleife verwendet einen anwendungsdefinierten Callback `process(token)`.
 
 ## Einen Stream beziehen
 
 ```lua
 -- From HTTP request body
 local stream, err = req:stream()
-if err then return nil, err end
-
--- From filesystem
-local fs = require("fs")
-local volume, err = fs.get("app:data")
-if err then return nil, err end
-
-local stream, err = volume:open("/file.txt", "r")
 if err then return nil, err end
 ```
 
@@ -90,7 +82,7 @@ local info, err = stream:stat()
 local ok, err = stream:close()
 ```
 
-`close` gibt die Ressourcen des Streams frei und kann mehrfach aufgerufen werden.
+`close` gibt die Ressourcen des Streams frei. Rufen Sie es einmal auf: Ein erneutes Schließen gibt `false, error` zurück.
 
 ## Scanner
 

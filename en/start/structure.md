@@ -165,6 +165,10 @@ entries:
         dark_mode: true
 ```
 
+A file can also hold a single entry with `namespace`, `name` and `kind` at the top level; see [Lua entry kinds](lua/entries.md).
+
+In a file with `entries:`, a document-level `meta` supplies defaults. An entry replaces them key by key; nested tables are not merged.
+
 ### Metadata
 
 Use `meta` for UI-friendly information:

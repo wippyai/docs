@@ -96,8 +96,7 @@ end
 
 **Devuelve:** `error, boolean`
 
-Cuando una operación falla, `error()` devuelve un wrapper `INTERNAL` no reintentable.
-Usa `result()` cuando deban conservarse el tipo y la reintentabilidad del error original.
+El error conserva el tipo y la reintentabilidad de la operación; un error sin tipo se informa como `INTERNAL`.
 
 ## Cancelar
 
@@ -112,15 +111,6 @@ local canceled, err = future:cancel()
 La operación puede aun completarse si ya esta en progreso.
 
 **Devuelve:** `boolean, error`
-
-<warning>
-En el runtime v0.3.32a, los futures de funciones y contratos comparten un único
-callback de cancelación global al proceso. Cuando se cargan ambos proveedores,
-<code>cancel()</code> y <code>is_canceled()</code> no son un contrato estable entre
-proveedores. No uses la cancelación para la corrección de la aplicación; aplica un
-timeout local e ignora un resultado tardío hasta que el runtime separe la cancelación
-de los proveedores.
-</warning>
 
 ## Patrón de Timeout
 
@@ -198,4 +188,4 @@ return value
 | Condición | Tipo |
 |-----------|------|
 | Operación cancelada | `CANCELED` |
-| Operación asincrona fallida | `result()` preserva el tipo de la operación; `error()` reporta `INTERNAL` |
+| Operación asincrona fallida | tipo de la operación |
