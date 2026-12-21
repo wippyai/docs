@@ -27,7 +27,6 @@ description: "使用 db.cdc.postgres 和 db.cdc.sqlite 从 Postgres 逻辑复制
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ description: "使用 db.cdc.postgres 和 db.cdc.sqlite 从 Postgres 逻辑复制
 | `username` | string | 必填 | 复制用户（必须具有 `REPLICATION` 权限） |
 | `password` | string | 必填 | 密码（内联或 `${env:NAME}`） |
 | `slot_name` | string | 必填 | 逻辑复制槽名称 |
-| `publication` | string | - | Postgres publication；当 `tables` 为空时必填 |
-| `tables` | []string | - | 要捕获的表（`schema.table`）；省略则使用 publication 的表 |
+| `publication` | string | - | 要读取的现有 publication；当 `tables` 为空时必填 |
+| `tables` | []string | - | 由 Wippy 管理的 publication `<slot_name>_pub` 的表（`schema.table`）；设置 `publication` 时不影响捕获 |
 | `snapshot` | bool | false | 按订阅者快照交接的条目默认值 |
 | `streaming` | bool | false | 使用流式 `pgoutput` 协议版本 |
 | `temporary` | bool | false | 使用临时复制槽（断开连接时移除） |
 | `failover` | bool | false | 启用故障转移槽模式（与 `temporary` 互斥） |
 | `standby_interval` | duration | `10s` | 备用状态消息间隔（例如 `10s`） |
-| `status_interval` | duration | `30s` | 向服务器发送状态更新的间隔 |
+| `status_interval` | duration | `30s` | 测量保留 WAL 滞后的间隔 |
 | `snapshot_fetch_size` | int | 1000 | 每个快照批次获取的行数（必须 >= 0） |
 | `max_transaction_changes` | int | 1000000 | 解码单个事务时缓冲的最大变更数 |
 | `max_transaction_bytes` | int | 268435456 | 解码单个事务时缓冲的最大逻辑字节数（256 MiB） |

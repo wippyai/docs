@@ -27,7 +27,6 @@ description: "db.cdc.postgres와 db.cdc.sqlite로 Postgres 논리 복제 또는 
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ description: "db.cdc.postgres와 db.cdc.sqlite로 Postgres 논리 복제 또는 
 | `username` | string | 필수 | 복제 사용자 (`REPLICATION` 권한 필요) |
 | `password` | string | 필수 | 비밀번호 (인라인 또는 `${env:NAME}`) |
 | `slot_name` | string | 필수 | 논리 복제 슬롯 이름 |
-| `publication` | string | - | Postgres publication, `tables`가 비어 있으면 필수 |
-| `tables` | []string | - | 캡처할 테이블 (`schema.table`), 생략하면 publication의 테이블 사용 |
+| `publication` | string | - | 읽어 올 기존 publication, `tables`가 비어 있으면 필수 |
+| `tables` | []string | - | Wippy가 관리하는 publication `<slot_name>_pub`의 테이블 (`schema.table`), `publication`을 설정하면 캡처에 영향 없음 |
 | `snapshot` | bool | false | 구독자별 스냅샷 인계에 대한 항목 기본값 |
 | `streaming` | bool | false | 스트리밍 `pgoutput` 프로토콜 버전 사용 |
 | `temporary` | bool | false | 임시 복제 슬롯 사용 (연결 해제 시 제거됨) |
 | `failover` | bool | false | 페일오버 슬롯 모드 활성화 (`temporary`와 상호 배타적) |
 | `standby_interval` | duration | `10s` | 스탠바이 상태 메시지 간격 (예: `10s`) |
-| `status_interval` | duration | `30s` | 서버로의 상태 업데이트 간격 |
+| `status_interval` | duration | `30s` | 보존된 WAL의 지연을 측정하는 간격 |
 | `snapshot_fetch_size` | int | 1000 | 스냅샷 배치당 가져오는 행 수 (0 이상이어야 함) |
 | `max_transaction_changes` | int | 1000000 | 트랜잭션 하나를 디코딩하는 동안 버퍼링하는 최대 변경 수 |
 | `max_transaction_bytes` | int | 268435456 | 트랜잭션 하나를 디코딩하는 동안 버퍼링하는 최대 논리 바이트 (256 MiB) |

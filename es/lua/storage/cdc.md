@@ -78,15 +78,25 @@ Los filtros solo restringen la entrega. El acceso a una fuente lo concede el per
 
 ### channel
 
-Retorna el canal que recibe los eventos de cambio. La primera llamada se suscribe a la fuente (cede el control); las llamadas siguientes retornan el mismo canal. `:receive()` bloquea hasta que llega el siguiente cambio, o retorna `nil` cuando el stream termina:
+Retorna el canal que recibe los eventos de cambio. La primera llamada se suscribe a la fuente (cede el control); las llamadas siguientes retornan el mismo canal. `:receive()` bloquea hasta que llega el siguiente cambio. Retorna `value, true` para un cambio o para el error que termina el stream, y `nil, false` tras el cierre:
 
 ```lua
-local stream = cdc.stream("app:pg_cdc")
-local ch = stream:channel()
+local stream, stream_err = cdc.stream("app:pg_cdc")
+if stream_err then return nil, stream_err end
+local ch, subscribe_err = stream:channel()
+if subscribe_err then
+    stream:close()
+    return nil, subscribe_err
+end
 
 while true do
-    local change = ch:receive()
-    if change == nil then break end   -- stream cerrado
+    local item, ok = ch:receive()
+    if not ok then break end
+    if type(item) ~= "table" then
+        stream:close()
+        return nil, item
+    end
+    local change = item :: cdc.Change
 
     if change.op == "snapshot" then
         seed_row(change.table, change.after)
@@ -98,6 +108,9 @@ while true do
         handle_delete(change.table, change.before)
     end
 end
+
+local _, close_err = stream:close()
+if close_err then return nil, close_err end
 ```
 
 El stream es perezoso: constrúyalo y luego llame a `channel()` antes de generar las escrituras que debe observar. Esto es observación en vivo, no reproducción de cambios hechos antes de la suscripción.
@@ -121,7 +134,7 @@ Cada mensaje recibido en el canal es una tabla de cambio:
 | `op` | Operación: `insert`, `update`, `delete`, `snapshot` o `truncate` |
 | `schema` | Esquema de la tabla |
 | `table` | Nombre de la tabla |
-| `relation` | Nombre cualificado de la relación |
+| `relation` | Nombre cualificado con el esquema en PostgreSQL, nombre simple de la tabla en SQLite |
 | `before` | Estado de la fila antes del cambio (`update`, `delete`). Una imagen completa de la fila solo se garantiza cuando la fuente tiene la capacidad `before_images`; `db.cdc.postgres` lo rellena con la tupla anterior que lleve el WAL, lo que controla el `REPLICA IDENTITY` de la tabla |
 | `after` | Estado de la fila después del cambio (`insert`, `update`, `snapshot`; ausente para `delete`) |
 | `source` | ID de entrada de la fuente |
@@ -154,7 +167,7 @@ Cada mensaje recibido en el canal es una tabla de cambio:
 | `slot` | Nombre del slot de replicación (`db.cdc.postgres`) |
 | `publication` | Publicación de Postgres, cuando está configurada |
 | `tables` | Tablas capturadas, cuando están configuradas |
-| `streaming` | `db.cdc.sqlite`: si la fuente está en ejecución; `db.cdc.postgres`: el ajuste de protocolo `streaming` de la entrada |
+| `streaming` | Si la fuente está en ejecución |
 | `failover` | Modo de slot de failover (`db.cdc.postgres`) |
 | `temporary` | Slot temporal (`db.cdc.postgres`) |
 | `snapshot` | Valor por defecto de snapshot a nivel de entrada |
@@ -166,7 +179,9 @@ Cada mensaje recibido en el canal es una tabla de cambio:
 Ramifique según `capabilities` en lugar de según `kind`:
 
 ```lua
-local info = cdc.source("app:changes")
+local info, err = cdc.source("app:changes")
+if err then return nil, err end
+if not info then return nil, "source is not registered" end
 if not info.capabilities.before_images then
     -- before no es una imagen completa de fila garantizada; mantenga su propio último estado conocido
 end
@@ -190,7 +205,7 @@ Una acción denegada retorna `errors.PERMISSION_DENIED`.
 | Sin contexto | `errors.INTERNAL` |
 | Se requiere el nombre de la fuente | `errors.INVALID` |
 | Opción de stream inválida o desconocida | `errors.INVALID` |
-| `after` sobre una fuente sin `capture_resume` | `errors.INVALID` |
+| `opts.after` con una fuente integrada | `errors.INVALID` |
 | Fuente no registrada | `errors.NOT_FOUND` |
 | Fuente no iniciada o siendo reemplazada | `errors.UNAVAILABLE` |
 | Capacidad de suscripción agotada | `errors.UNAVAILABLE` |

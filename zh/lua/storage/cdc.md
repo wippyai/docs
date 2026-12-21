@@ -78,15 +78,25 @@ local stream, err = cdc.stream("app:pg_cdc", {
 
 ### channel
 
-返回接收变更事件的通道。第一次调用会订阅该源（会让出）；后续调用返回同一个通道。`:receive()` 会阻塞直到下一个变更到达，或在流结束时返回 `nil`：
+返回接收变更事件的通道。第一次调用会订阅该源（会让出）；后续调用返回同一个通道。`:receive()` 会阻塞直到下一个变更到达。对于变更或终止流的错误返回 `value, true`，关闭后返回 `nil, false`：
 
 ```lua
-local stream = cdc.stream("app:pg_cdc")
-local ch = stream:channel()
+local stream, stream_err = cdc.stream("app:pg_cdc")
+if stream_err then return nil, stream_err end
+local ch, subscribe_err = stream:channel()
+if subscribe_err then
+    stream:close()
+    return nil, subscribe_err
+end
 
 while true do
-    local change = ch:receive()
-    if change == nil then break end   -- 流已关闭
+    local item, ok = ch:receive()
+    if not ok then break end
+    if type(item) ~= "table" then
+        stream:close()
+        return nil, item
+    end
+    local change = item :: cdc.Change
 
     if change.op == "snapshot" then
         seed_row(change.table, change.after)
@@ -98,6 +108,9 @@ while true do
         handle_delete(change.table, change.before)
     end
 end
+
+local _, close_err = stream:close()
+if close_err then return nil, close_err end
 ```
 
 流是惰性的：先构造它，然后在生成它应观察的写入之前调用 `channel()`。这是实时观察，而不是重放订阅之前所做的变更。
@@ -121,7 +134,7 @@ stream:close()
 | `op` | 操作：`insert`、`update`、`delete`、`snapshot` 或 `truncate` |
 | `schema` | 表 schema |
 | `table` | 表名 |
-| `relation` | 限定关系名 |
+| `relation` | PostgreSQL 为带模式的限定名，SQLite 仅为表名 |
 | `before` | 变更之前的行状态（`update`、`delete`）。只有当源具备 `before_images` 能力时才保证是完整的行镜像；`db.cdc.postgres` 用 WAL 中携带的旧元组来填充它，而这由表的 `REPLICA IDENTITY` 控制 |
 | `after` | 变更之后的行状态（`insert`、`update`、`snapshot`；`delete` 时不存在） |
 | `source` | 源条目 ID |
@@ -154,7 +167,7 @@ stream:close()
 | `slot` | 复制槽名称（`db.cdc.postgres`） |
 | `publication` | Postgres publication，当配置时 |
 | `tables` | 被捕获的表，当配置时 |
-| `streaming` | `db.cdc.sqlite`：源是否正在运行；`db.cdc.postgres`：条目的 `streaming` 协议设置 |
+| `streaming` | 源是否正在运行 |
 | `failover` | 故障转移槽模式（`db.cdc.postgres`） |
 | `temporary` | 临时槽（`db.cdc.postgres`） |
 | `snapshot` | 条目级快照默认值 |
@@ -166,7 +179,9 @@ stream:close()
 请基于 `capabilities` 而不是 `kind` 来分支：
 
 ```lua
-local info = cdc.source("app:changes")
+local info, err = cdc.source("app:changes")
+if err then return nil, err end
+if not info then return nil, "source is not registered" end
 if not info.capabilities.before_images then
     -- before 不保证是完整的行镜像；请自行保留最后已知状态
 end
@@ -190,7 +205,7 @@ end
 | 没有上下文 | `errors.INTERNAL` |
 | 需要源名称 | `errors.INVALID` |
 | 无效或未知的流选项 | `errors.INVALID` |
-| 在没有 `capture_resume` 的源上使用 `after` | `errors.INVALID` |
+| 对内置源使用 `opts.after` | `errors.INVALID` |
 | 源未注册 | `errors.NOT_FOUND` |
 | 源未启动或正在被替换 | `errors.UNAVAILABLE` |
 | 订阅容量耗尽 | `errors.UNAVAILABLE` |

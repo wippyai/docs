@@ -27,7 +27,6 @@ Ambos kinds exponen la misma API de Lua, el mismo registro de información de fu
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ Ambos kinds exponen la misma API de Lua, el mismo registro de información de fu
 | `username` | string | requerido | Usuario de replicación (debe tener el privilegio `REPLICATION`) |
 | `password` | string | requerido | Contraseña (en línea o `${env:NAME}`) |
 | `slot_name` | string | requerido | Nombre del slot de replicación lógica |
-| `publication` | string | - | Publicación de Postgres; requerida cuando `tables` está vacío |
-| `tables` | []string | - | Tablas a capturar (`schema.table`); omitir para usar las tablas de la publicación |
+| `publication` | string | - | Publicación existente que se lee; requerida cuando `tables` está vacío |
+| `tables` | []string | - | Tablas (`schema.table`) de la publicación `<slot_name>_pub` que administra Wippy; sin efecto en la captura cuando se define `publication` |
 | `snapshot` | bool | false | Valor por defecto de la entrada para el traspaso de snapshot por suscriptor |
 | `streaming` | bool | false | Usar la versión de streaming del protocolo `pgoutput` |
 | `temporary` | bool | false | Usar un slot de replicación temporal (se elimina al desconectar) |
 | `failover` | bool | false | Habilitar el modo de slot de failover (mutuamente excluyente con `temporary`) |
 | `standby_interval` | duration | `10s` | Intervalo del mensaje de estado standby (por ejemplo, `10s`) |
-| `status_interval` | duration | `30s` | Intervalo de actualización de estado hacia el servidor |
+| `status_interval` | duration | `30s` | Intervalo de medición del retraso del WAL retenido |
 | `snapshot_fetch_size` | int | 1000 | Filas obtenidas por lote de snapshot (debe ser >= 0) |
 | `max_transaction_changes` | int | 1000000 | Máximo de cambios almacenados en búfer al decodificar una transacción |
 | `max_transaction_bytes` | int | 268435456 | Máximo de bytes lógicos en búfer al decodificar una transacción (256 MiB) |

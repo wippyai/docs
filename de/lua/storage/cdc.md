@@ -78,15 +78,25 @@ Filter schränken nur die Zustellung ein. Zugriff auf eine Quelle wird durch die
 
 ### channel
 
-Gibt den Channel zurück, der Änderungsereignisse empfängt. Der erste Aufruf abonniert die Quelle (gibt ab); nachfolgende Aufrufe geben denselben Channel zurück. `:receive()` blockiert, bis die nächste Änderung eintrifft, oder gibt `nil` zurück, wenn der Stream endet:
+Gibt den Channel zurück, der Änderungsereignisse empfängt. Der erste Aufruf abonniert die Quelle (gibt ab); nachfolgende Aufrufe geben denselben Channel zurück. `:receive()` blockiert, bis die nächste Änderung eintrifft. Es gibt `value, true` für eine Änderung oder für den Fehler zurück, der den Stream beendet, und `nil, false` nach dem Schließen:
 
 ```lua
-local stream = cdc.stream("app:pg_cdc")
-local ch = stream:channel()
+local stream, stream_err = cdc.stream("app:pg_cdc")
+if stream_err then return nil, stream_err end
+local ch, subscribe_err = stream:channel()
+if subscribe_err then
+    stream:close()
+    return nil, subscribe_err
+end
 
 while true do
-    local change = ch:receive()
-    if change == nil then break end   -- Stream geschlossen
+    local item, ok = ch:receive()
+    if not ok then break end
+    if type(item) ~= "table" then
+        stream:close()
+        return nil, item
+    end
+    local change = item :: cdc.Change
 
     if change.op == "snapshot" then
         seed_row(change.table, change.after)
@@ -98,6 +108,9 @@ while true do
         handle_delete(change.table, change.before)
     end
 end
+
+local _, close_err = stream:close()
+if close_err then return nil, close_err end
 ```
 
 Der Stream ist lazy: Erstellen Sie ihn und rufen Sie dann `channel()` auf, bevor Sie die Schreibvorgänge erzeugen, die er beobachten soll. Das ist Live-Beobachtung, kein Nachspielen von Änderungen, die vor dem Abonnement erfolgt sind.
@@ -121,7 +134,7 @@ Jede auf dem Channel empfangene Nachricht ist eine Änderungstabelle:
 | `op` | Operation: `insert`, `update`, `delete`, `snapshot` oder `truncate` |
 | `schema` | Tabellenschema |
 | `table` | Tabellenname |
-| `relation` | Qualifizierter Relationsname |
+| `relation` | Schemaqualifizierter Name bei PostgreSQL, bloßer Tabellenname bei SQLite |
 | `before` | Zeilenzustand vor der Änderung (`update`, `delete`). Ein vollständiges Zeilenabbild ist nur garantiert, wenn die Quelle die Capability `before_images` hat; `db.cdc.postgres` füllt es aus dem alten Tupel, das das WAL gerade mitführt, was die `REPLICA IDENTITY` der Tabelle steuert |
 | `after` | Zeilenzustand nach der Änderung (`insert`, `update`, `snapshot`; fehlt bei `delete`) |
 | `source` | Entry-ID der Quelle |
@@ -154,7 +167,7 @@ Jede auf dem Channel empfangene Nachricht ist eine Änderungstabelle:
 | `slot` | Name des Replikations-Slots (`db.cdc.postgres`) |
 | `publication` | Postgres-Publication, sofern konfiguriert |
 | `tables` | Erfasste Tabellen, sofern konfiguriert |
-| `streaming` | `db.cdc.sqlite`: ob die Quelle läuft; `db.cdc.postgres`: die Protokolleinstellung `streaming` des Eintrags |
+| `streaming` | Ob die Quelle läuft |
 | `failover` | Failover-Slot-Modus (`db.cdc.postgres`) |
 | `temporary` | Temporärer Slot (`db.cdc.postgres`) |
 | `snapshot` | Snapshot-Standard auf Eintragsebene |
@@ -166,7 +179,9 @@ Jede auf dem Channel empfangene Nachricht ist eine Änderungstabelle:
 Verzweigen Sie über `capabilities`, nicht über `kind`:
 
 ```lua
-local info = cdc.source("app:changes")
+local info, err = cdc.source("app:changes")
+if err then return nil, err end
+if not info then return nil, "source is not registered" end
 if not info.capabilities.before_images then
     -- before ist kein garantiert vollständiges Zeilenabbild; halten Sie Ihren eigenen zuletzt bekannten Zustand
 end
@@ -190,7 +205,7 @@ Eine verweigerte Aktion gibt `errors.PERMISSION_DENIED` zurück.
 | Kein Kontext | `errors.INTERNAL` |
 | Quellname erforderlich | `errors.INVALID` |
 | Ungültige oder unbekannte Stream-Option | `errors.INVALID` |
-| `after` auf einer Quelle ohne `capture_resume` | `errors.INVALID` |
+| `opts.after` bei einer eingebauten Quelle | `errors.INVALID` |
 | Quelle nicht registriert | `errors.NOT_FOUND` |
 | Quelle nicht gestartet oder wird ersetzt | `errors.UNAVAILABLE` |
 | Abonnementkapazität erschöpft | `errors.UNAVAILABLE` |

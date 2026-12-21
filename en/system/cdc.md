@@ -27,7 +27,6 @@ Both kinds expose the same Lua API, the same source info record and the same cha
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ Both kinds expose the same Lua API, the same source info record and the same cha
 | `username` | string | required | Replication user (must have `REPLICATION` privilege) |
 | `password` | string | required | Password (inline or `${env:NAME}`) |
 | `slot_name` | string | required | Logical replication slot name |
-| `publication` | string | - | Postgres publication; required when `tables` is empty |
-| `tables` | []string | - | Tables to capture (`schema.table`); omit to use the publication's tables |
+| `publication` | string | - | Existing publication to read; required when `tables` is empty |
+| `tables` | []string | - | Tables (`schema.table`) for the publication Wippy manages; ignored by capture when `publication` is set |
 | `snapshot` | bool | false | Entry default for the per-subscriber snapshot handoff |
 | `streaming` | bool | false | Use the streaming `pgoutput` protocol version |
 | `temporary` | bool | false | Use a temporary replication slot (removed on disconnect) |
 | `failover` | bool | false | Enable failover slot mode (mutually exclusive with `temporary`) |
 | `standby_interval` | duration | `10s` | Standby status message interval (e.g. `10s`) |
-| `status_interval` | duration | `30s` | Status update interval to the server |
+| `status_interval` | duration | `30s` | Interval for sampling retained WAL lag |
 | `snapshot_fetch_size` | int | 1000 | Rows fetched per snapshot batch (must be >= 0) |
 | `max_transaction_changes` | int | 1000000 | Maximum changes buffered while decoding one transaction |
 | `max_transaction_bytes` | int | 268435456 | Maximum logical bytes buffered while decoding one transaction (256 MiB) |
@@ -64,13 +63,20 @@ Both kinds expose the same Lua API, the same source info record and the same cha
 | `options` | map | - | Extra connection options |
 | `lifecycle` | object | - | Lifecycle configuration |
 
+Set one of `publication` and `tables`:
+
+- With `publication`, the source captures what that publication contains. It must exist, or the source fails to start.
+- With `tables` alone, Wippy creates the publication `<slot_name>_pub` and sets its tables on every start.
+
+`slot_name` accepts lowercase ASCII letters, digits and underscores. The slot and publication names are limited to 63 bytes each, including the `_pub` suffix.
+
 Zero on any `max_*` field selects the default; the decoder is never unbounded. Negative values are rejected.
 
 Credentials resolve `${env:NAME}` placeholders through the [environment registry](system/env.md) at decode time.
 
 ## SQLite Configuration
 
-A SQLite source does not open its own database. It borrows an existing [`db.sql.sqlite`](system/database.md) resource and subscribes to that resource's committed-mutation observer, so it captures exactly the writes made through that Wippy SQL resource — writes by another process, another connection or an external tool are not observed.
+A SQLite source does not open its own database. It borrows an existing [`db.sql.sqlite`](system/database.md) resource and subscribes to that resource's committed-mutation observer, so it captures exactly the writes made through that Wippy SQL resource. Writes through another resource, another connection or an external tool are not observed.
 
 ```yaml
 - name: cdcdb
@@ -97,9 +103,11 @@ A SQLite source does not open its own database. It borrows an existing [`db.sql.
 | `name` | string | - | Accepted; the source name is always the entry ID |
 | `tables` | []string | - | Tables to capture; omit for all tables |
 | `snapshot` | bool | false | Entry default for the per-subscriber snapshot handoff |
-| `status_interval` | duration | `30s` | Status update interval |
+| `status_interval` | duration | `30s` | Status update interval; capture does not poll |
 | `subscriptions` | object | - | Subscription admission limits, see [Subscription Limits](#subscription-limits) |
 | `lifecycle` | object | - | Lifecycle configuration |
+
+Repeated changes to one row within a transaction arrive as one change with the initial and final row. TEMP tables, virtual tables and `WITHOUT ROWID` tables are not supported.
 
 The source declares the SQL resource as a lifecycle requirement, so the supervisor starts the database first and restarts the source when the database generation is replaced.
 
@@ -126,6 +134,8 @@ subscriptions:
 
 Zero selects the default; negative values are rejected. Exhausting a limit fails the subscription with a retryable `errors.UNAVAILABLE`.
 
+All sources together admit at most 4096 Lua streams and 1 GiB of reservations, where each stream counts twice its `max_bytes`. With the default 1 MiB per stream that is 512 streams, and 256 on a single source with the default `max_bytes`. Such a refusal does not raise the source's `admission.rejected` counter.
+
 ## How It Works
 
 1. A Postgres source connects as a replication user and creates (or resumes) the slot named by `slot_name`. A SQLite source borrows its `db_resource` and subscribes to that resource's committed-mutation observer.
@@ -133,6 +143,10 @@ Zero selects the default; negative values are rejected. Exhausting a limit fails
 3. A subscriber whose stream has `snapshot` enabled — from the entry's `snapshot` field or from `opts.snapshot` on the stream — first receives the existing rows as events with `op = "snapshot"`, then continues into live changes with no gap between the two.
 4. A Postgres source periodically acknowledges the LSN so the server can release WAL segments (`standby_interval`).
 5. The source registers under its entry ID; Lua code subscribes with [`cdc.stream`](lua/storage/cdc.md).
+
+A PostgreSQL snapshot requires a publication without row filters and column lists, for every table it contains; otherwise the subscription ends with `errors.INVALID`. Live changes that arrive during the scan wait in the subscriber's backlog, so a scan that outlasts `buffer` or `max_bytes` ends the stream with an error.
+
+After a lost stream, a new snapshot restores the current rows, not the changes in between.
 
 ## Capabilities
 

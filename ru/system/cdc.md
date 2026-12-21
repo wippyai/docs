@@ -27,7 +27,6 @@ description: "Потоковая передача построчных изме�
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ description: "Потоковая передача построчных изме�
 | `username` | string | обязательно | Пользователь репликации (должен иметь привилегию `REPLICATION`) |
 | `password` | string | обязательно | Пароль (напрямую или `${env:NAME}`) |
 | `slot_name` | string | обязательно | Имя слота логической репликации |
-| `publication` | string | - | Публикация Postgres; обязательна, когда `tables` пуст |
-| `tables` | []string | - | Захватываемые таблицы (`schema.table`); опустите, чтобы использовать таблицы публикации |
+| `publication` | string | - | Существующая публикация для чтения; обязательна, когда `tables` пуст |
+| `tables` | []string | - | Таблицы (`schema.table`) для публикации `<slot_name>_pub`, которой управляет Wippy; не влияет на захват, когда задана `publication` |
 | `snapshot` | bool | false | Значение по умолчанию на уровне записи для передачи снимка каждому подписчику |
 | `streaming` | bool | false | Использовать потоковую версию протокола `pgoutput` |
 | `temporary` | bool | false | Использовать временный слот репликации (удаляется при отключении) |
 | `failover` | bool | false | Включить режим слота отказоустойчивости (взаимоисключающий с `temporary`) |
 | `standby_interval` | duration | `10s` | Интервал сообщений о статусе резервного узла (например, `10s`) |
-| `status_interval` | duration | `30s` | Интервал обновления статуса на сервере |
+| `status_interval` | duration | `30s` | Интервал измерения отставания по удерживаемому WAL |
 | `snapshot_fetch_size` | int | 1000 | Число строк, выбираемых за пакет снимка (должно быть >= 0) |
 | `max_transaction_changes` | int | 1000000 | Максимум изменений в буфере при декодировании одной транзакции |
 | `max_transaction_bytes` | int | 268435456 | Максимум логических байт в буфере при декодировании одной транзакции (256 МиБ) |
