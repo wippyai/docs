@@ -290,7 +290,6 @@ local spawner = process.with_options({
         maximum_interval = 300000,
         maximum_attempts = 3,
     },
-    ["temporal.workflow.cron_schedule"] = "0 */6 * * *",
     ["temporal.workflow.search_attributes"] = {
         customer_id = "cust-123"
     },
@@ -298,7 +297,6 @@ local spawner = process.with_options({
         source = "api"
     },
     ["temporal.workflow.start_delay"] = "5m",
-    ["temporal.workflow.parent_close_policy"] = "terminate",
 })
 ```
 
@@ -318,8 +316,8 @@ local spawner = process.with_options({
 | `temporal.workflow.cron_schedule` | string | 用于周期性 workflow 的 cron 表达式 |
 | `temporal.workflow.memo` | table | 非索引 workflow 元数据 |
 | `temporal.workflow.search_attributes` | table | 可索引的可查询属性 |
-| `temporal.workflow.enable_eager_start` | boolean | 立即开始执行 |
-| `temporal.workflow.start_delay` | duration | Workflow 启动前的延迟 |
+| `temporal.workflow.enable_eager_start` | boolean | 请求在可用的本地工作器上立即启动。此操作可能绕过工作器版本控制。 |
+| `temporal.workflow.start_delay` | duration | 延迟分派首个工作流任务。不能与 `workflow.cron_schedule` 同时使用。 |
 | `temporal.workflow.parent_close_policy` | string | 父关闭时子 workflow 的行为 |
 | `temporal.workflow.wait_for_cancellation` | boolean | 等待取消完成 |
 | `temporal.workflow.namespace` | string | Temporal 命名空间覆盖 |

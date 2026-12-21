@@ -325,7 +325,6 @@ local spawner = process.with_options({
         maximum_interval = 300000,
         maximum_attempts = 3,
     },
-    ["workflow.cron_schedule"] = "0 */6 * * *",
     ["workflow.search_attributes"] = {
         customer_id = "cust-123"
     },
@@ -333,7 +332,6 @@ local spawner = process.with_options({
         source = "api"
     },
     ["workflow.start_delay"] = "5m",
-    ["workflow.parent_close_policy"] = "terminate",
 })
 ```
 
@@ -353,8 +351,8 @@ local spawner = process.with_options({
 | `temporal.workflow.cron_schedule` | string | 반복 워크플로우를 위한 cron 표현식 |
 | `temporal.workflow.memo` | table | 비인덱스 워크플로우 메타데이터 |
 | `temporal.workflow.search_attributes` | table | 인덱싱된 쿼리 가능 속성 |
-| `temporal.workflow.enable_eager_start` | boolean | 즉시 실행 시작 |
-| `temporal.workflow.start_delay` | duration | 워크플로우 시작 전 지연 |
+| `temporal.workflow.enable_eager_start` | boolean | 사용 가능한 로컬 워커에서 즉시 시작하도록 요청합니다. 워커 버전 관리가 적용되지 않을 수 있습니다. |
+| `temporal.workflow.start_delay` | duration | 첫 워크플로 태스크의 전달을 지연합니다. `workflow.cron_schedule`과 함께 사용할 수 없습니다. |
 | `temporal.workflow.parent_close_policy` | string | 부모 종료 시 자식 동작 |
 | `temporal.workflow.wait_for_cancellation` | boolean | 취소가 완료될 때까지 대기 |
 | `temporal.workflow.namespace` | string | Temporal 네임스페이스 오버라이드 |

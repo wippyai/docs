@@ -34,7 +34,7 @@ Die Ausschnitte sind API-Rezepte. Das Zahlungsbeispiel ist illustrativ und erfor
 | Feld | Erforderlich | Beschreibung |
 |------|--------------|--------------|
 | `worker` | Ja | Referenz auf `temporal.worker`-Eintrag |
-| `local` | Nein | Als lokale Activity ausführen (Standard: false) |
+| `local` | Nein | Standardwert ist `false`. Bei beiden Werten wird die Activity regulär ausgeführt. |
 | `name` | Nein | Benutzerdefinierter Activity-Typname (Standard: Eintrags-ID) |
 
 ## Implementierung
@@ -183,7 +183,7 @@ Verwenden Sie für neuen Code die kanonischen Namen `activity.*`. Die veralteten
 local executor = funcs.new():with_options({
     ["activity.summary"] = "Charge the order payment",
     ["activity.priority"] = {
-        priority_key = 10,
+        priority_key = 2,
         fairness_key = "customer-123",
         fairness_weight = 1.0,
     },

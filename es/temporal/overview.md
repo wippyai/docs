@@ -33,7 +33,7 @@ El tipo de entrada `temporal.client` define una conexión a un servidor Temporal
 | Campo | Por Defecto | Descripción |
 |-------|-------------|-------------|
 | `namespace` | "default" | Namespace de Temporal |
-| `tq_prefix` | "" | Prefijo de nombre de cola de tareas para todas las operaciones |
+| `tq_prefix` | "" | Se antepone literalmente al nombre base de la cola del worker. Los nombres de cola explícitos de workflows y actividades se usan sin cambios. |
 | `connection_timeout` | "10s" | Timeout de conexión |
 | `keep_alive_time` | "30s" | Intervalo de keep-alive |
 | `keep_alive_timeout` | "10s" | Timeout de keep-alive |

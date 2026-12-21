@@ -33,7 +33,7 @@ The `temporal.client` entry kind defines a connection to a Temporal server.
 | Field | Default | Description |
 |-------|---------|-------------|
 | `namespace` | "default" | Temporal namespace |
-| `tq_prefix` | "" | Task queue name prefix for all operations |
+| `tq_prefix` | "" | Prefix for the task queue name of a worker. Explicit workflow and activity queue options are used unchanged. |
 | `connection_timeout` | "10s" | Connection timeout |
 | `keep_alive_time` | "30s" | Keep-alive interval |
 | `keep_alive_timeout` | "10s" | Keep-alive timeout |

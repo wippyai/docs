@@ -34,7 +34,7 @@ Temporalアクティビティは非決定論的な操作を実行します。`fu
 | フィールド | 必須 | 説明 |
 |-----------|------|------|
 | `worker` | はい | `temporal.worker`エントリへの参照 |
-| `local` | いいえ | ローカルアクティビティとして実行（デフォルト: false） |
+| `local` | いいえ | デフォルトは `false` です。どちらの値でも通常のアクティビティとして実行されます。 |
 | `name` | いいえ | カスタムのアクティビティ型名（デフォルトはエントリID） |
 
 ## 実装
@@ -183,7 +183,7 @@ duration値は文字列（`"5s"`、`"10m"`、`"1h"`）またはミリ秒の数�
 local executor = funcs.new():with_options({
     ["activity.summary"] = "Charge the order payment",
     ["activity.priority"] = {
-        priority_key = 10,
+        priority_key = 2,
         fairness_key = "customer-123",
         fairness_weight = 1.0,
     },
