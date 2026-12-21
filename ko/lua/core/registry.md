@@ -31,6 +31,26 @@ local registry = require("registry")
 
 `dependency_root`는 `changes:create()`와 `changes:update()`가 받는 쓰기 측 필드입니다. `ns.dependency` 엔트리를 배포 루트로 표시하는 불리언입니다. 엔트리 API가 이를 반환하는 일은 없으며, 레지스트리 소유 상태는 [`snap:state()`](lua/core/registry.md#snapshot-state)로 읽습니다.
 
+## 파일에서 정의 읽기
+
+별도의 `loader` 모듈은 레지스트리를 변경하지 않고 항목 파일을 읽습니다. `modules`에 `loader`를 추가하고 파일 시스템 항목의 ID를 전달하십시오. 경로는 해당 파일 시스템 기준 상대 경로입니다:
+
+```lua
+local loader = require("loader")
+
+local source, err = loader.new("app:definitions")
+if err then return nil, err end
+
+local entries, load_err = source:load_directory("services")
+if load_err then return nil, load_err end
+
+for _, entry in ipairs(entries) do
+    print(entry.id, entry.kind)
+end
+```
+
+`source:load_file(path)`는 파일 하나를 읽습니다. 두 메서드 모두 항목 배열을 반환하거나 `nil`과 오류를 반환합니다.
+
 ## 엔트리 가져오기
 
 ```lua

@@ -39,11 +39,25 @@ description: "监督器管理服务生命周期，处理启动顺序、自动重
 | 字段 | 默认值 | 说明 |
 |------|--------|------|
 | `auto_start` | `false` | 监督器启动时自动启动 |
+| `startup` | `required` | `required` 在失败时阻止启动。`optional` 允许独立分支启动。`complete` 等待进程成功完成。 |
 | `start_timeout` | `10s` | 允许的最大启动时间 |
 | `stop_timeout` | `10s` | 优雅关闭的最长时间 |
 | `stable_threshold` | `5s` | 视为稳定的运行时长 |
-| `requires` | `[]` | 必须先运行的服务（旧别名：`depends_on`） |
-| `startup` | `required` | `required` 会把失败或受阻的自动启动报告为事务错误；`optional` 则让服务在后台持续重试而不使批次失败 |
+| `requires` | `[]` | 启动前提条件（别名 `depends_on`） |
+
+### 等待启动任务完成
+
+对于只需执行一次的启动任务，请按以下方式配置 `process.service` 条目。
+
+```yaml
+lifecycle:
+  auto_start: true
+  startup: complete
+```
+
+Lua 正常返回即视为成功，即使返回的是 `return false` 或 `return {ok = false}`。如果初始化失败，请用 `error(err)` 抛出错误，使启动失败并阻止命令执行。任务完成前被取消也会导致启动失败。
+
+重启依赖此任务的服务会保留成功结果。替换或重新运行任务后，需要再次等待任务成功完成。
 
 ## 依赖解析
 
@@ -60,7 +74,7 @@ graph LR
     C --> E[缓存]
 ```
 
-依赖先于依赖它们的服务启动。如果服务 C 依赖 A 和 B，则 A 和 B 必须先达到 `Running` 状态，C 才能启动。
+如果 C 依赖 A 和 B，启动 C 前两者都必须处于运行状态，或已在 `startup: complete` 模式下成功完成。
 
 <tip>
 无需在 <code>requires</code> 中声明数据库等基础设施入口。监督器会自动从入口配置中的注册表引用提取依赖关系。

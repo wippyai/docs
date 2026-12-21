@@ -775,4 +775,4 @@ override:
 wippy run -o app:db:kind=db.sql.postgres -o app:gateway:addr=:9090
 ```
 
-CLI（`-o`）值按形态强制转换（`true`/`false` 转为 bool，数字转为数字，其他转为 string）；`override:` 区段的值保留其 YAML 类型。如需覆盖全局[配置](guides/configuration.md)区段而非入口，请使用 `--set`。
+`wippy run -o` 识别 `true` 和 `false` 时不区分大小写。`8080` 会转换为整数，`08080` 和 `+8080` 仍为字符串。`1.5` 和 `1e3` 会转换为浮点数。`override:` 区段的值保留其 YAML 类型。如需覆盖全局[配置](guides/configuration.md)区段而非入口，请使用 `--set`。

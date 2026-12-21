@@ -31,6 +31,26 @@ local registry = require("registry")
 
 `dependency_root` — поле стороны записи, принимаемое `changes:create()` и `changes:update()`. Это булево значение, помечающее запись `ns.dependency` как корень развёртывания. API записей его никогда не возвращают; состояние, принадлежащее реестру, читается через [`snap:state()`](lua/core/registry.md#snapshot-state).
 
+## Чтение определений из файлов
+
+Отдельный модуль `loader` читает файлы записей, не изменяя реестр. Добавьте `loader` в `modules` и передайте ID записи файловой системы; пути задаются относительно этой файловой системы:
+
+```lua
+local loader = require("loader")
+
+local source, err = loader.new("app:definitions")
+if err then return nil, err end
+
+local entries, load_err = source:load_directory("services")
+if load_err then return nil, load_err end
+
+for _, entry in ipairs(entries) do
+    print(entry.id, entry.kind)
+end
+```
+
+`source:load_file(path)` читает один файл. Оба метода возвращают массив записей либо `nil` и ошибку.
+
 ## Получение записи
 
 ```lua
