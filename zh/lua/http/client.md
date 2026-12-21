@@ -155,8 +155,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- form field name
             filename = "report.pdf",  -- original filename
-            content = pdf_data,       -- file content
-            content_type = "application/pdf"
+            content = pdf_data        -- file content
         }
     }
 })
@@ -294,21 +293,23 @@ resp.stream:close()
 并发执行多个请求。
 
 ```lua
-local responses, errors = http_client.request_batch({
+local requests = {
     {"GET", "https://api.example.com/users"},
     {"GET", "https://api.example.com/products"},
     {"POST", "https://api.example.com/log", {body = "event"}}
-})
+}
+local responses, batch_errors = http_client.request_batch(requests)
 
-if errors then
-    for i, err in ipairs(errors) do
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- All succeeded
-    for i, resp in ipairs(responses) do
+if not responses then
+    return nil, batch_errors  -- whole-batch dispatch or validation failure
+end
+
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
     end
 end
@@ -401,8 +402,9 @@ local resp, err = http_client.get("http://192.168.1.1/admin")
 | 不安全 TLS 被拒绝 | `errors.PERMISSION_DENIED` | 否 |
 | 无效的 URL 或选项 | `errors.INVALID` | 否 |
 | 无上下文 | `errors.INTERNAL` | 否 |
-| 网络故障 | `errors.INTERNAL` | 是 |
-| 超时 | `errors.INTERNAL` | 是 |
+| URL 格式错误或不受支持，或其他传输故障 | `errors.INTERNAL` | 是 |
+| 连接、DNS 或 TLS 故障 | `errors.UNAVAILABLE` | 是 |
+| 超时 | `errors.TIMEOUT` | 是 |
 
 ```lua
 local resp, err = http_client.get(url)

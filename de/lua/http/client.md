@@ -176,8 +176,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- form field name
             filename = "report.pdf",  -- original filename
-            content = pdf_data,       -- file content
-            content_type = "application/pdf"
+            content = pdf_data        -- file content
         }
     }
 })
@@ -194,9 +193,9 @@ if err then return nil, err end
 
 *Entweder `content` oder `reader` ist erforderlich.
 
-Die festgelegte Runtime liest einen `reader` vor dem Dispatch vollständig in den Speicher, schließt ihn nicht und meldet einen Leseabbruch ungleich EOF nicht separat; sie kann die bis zum Fehler gesammelten Bytes senden. Verwenden Sie für bereits begrenzte Daten vorzugsweise `content` und schließen Sie vom Aufrufer besessene Reader nach der Anfrage. `content_type` wird in Runtime `v0.3.32a` zwar geparst, aber nicht an den Transport weitergereicht; Upload-Parts verwenden daher dessen Standardwert.
+Ein `reader` wird vor dem Senden vollständig in den Speicher gelesen. Schlägt das Lesen fehl, gibt der Aufruf `nil, error` zurück und es wird nichts gesendet. Der Client schließt den Reader nicht; schließen Sie ihn nach der Anfrage. `content_type` wird nicht weitergereicht; Upload-Parts verwenden immer `application/octet-stream`.
 
-Reader-basierte Dateien werden in dieser Version nur bei Einzelanfragen unterstützt. `request_batch` reicht das Feld `content` weiter, verwirft jedoch einen geparsten `reader`; Batch-Datei-Uploads müssen `content` bereitstellen.
+`request_batch` akzeptiert keinen `reader` und lehnt den gesamten Batch ab; übergeben Sie stattdessen `content`.
 
 ### Timeout
 
@@ -346,16 +345,12 @@ if not responses then
     return nil, batch_errors  -- whole-batch dispatch or validation failure
 end
 
-if batch_errors then
-    for i = 1, #requests do
-        local err = batch_errors[i]
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- All succeeded
-    for i, resp in ipairs(responses) do
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
     end
 end
@@ -451,8 +446,9 @@ Siehe [Sicherheitsmodell](system/security.md) für Richtlinienkonfiguration.
 | Unsichere TLS verweigert | `errors.PERMISSION_DENIED` | nein |
 | Ungültiges Batch-Element, Batch-Streaming oder ungültiges URI-Escape | `errors.INVALID` | nein |
 | Kein Kontext | `errors.INTERNAL` | nein |
-| Fehlerhafte Transport-URL oder Netzwerkfehler | `errors.INTERNAL` | ja |
-| Timeout | `errors.INTERNAL` | ja |
+| Fehlerhafte oder nicht unterstützte URL, sonstiger Transportfehler | `errors.INTERNAL` | ja |
+| Verbindungs-, DNS- oder TLS-Fehler | `errors.UNAVAILABLE` | ja |
+| Timeout | `errors.TIMEOUT` | ja |
 
 ```lua
 local resp, err = http_client.get(url)
