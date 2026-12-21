@@ -274,7 +274,7 @@ Cada tabla de host contiene:
 | `workers` | number | Tamaño del pool de workers |
 | `processes` | number | Procesos activos en este host |
 | `executed` | number | Total de pasos ejecutados |
-| `stolen` | number | Pasos robados de otros hosts |
+| `stolen` | number | Pasos tomados de otros workers de este host |
 | `queue_depth` | number | Elementos pendientes en la cola del host |
 
 Listar procesos ejecutándose en un host específico:
@@ -418,7 +418,7 @@ local stats, err = system.raft.stats()           -- raw stats map (string -> str
 
 ### Bloqueos distribuidos
 
-`system.lock` proporciona exclusión mutua a nivel de cluster. Un bloqueo es un nombre globalmente único propiedad del proceso que llama. Está construido sobre el almacén KV del sistema replicado por Raft, por lo que puede existir como máximo un titular en todo el cluster, y el bloqueo se libera automáticamente cuando el proceso titular sale o su nodo se va — no hay bloqueo atascado que limpiar.
+`system.lock` proporciona exclusión mutua a nivel de cluster. Un bloqueo es un nombre globalmente único propiedad del proceso que llama. Está construido sobre el almacén KV del sistema replicado por Raft, por lo que puede existir como máximo un titular en todo el cluster. El bloqueo se libera cuando el proceso titular termina. Si un nodo solo desaparece del cluster, sus bloqueos se mantienen, porque sus procesos pueden seguir en ejecución.
 
 ```lua
 local ok, err = system.lock.acquire("orders.migration")

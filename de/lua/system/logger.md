@@ -61,7 +61,7 @@ logger:error("message", {key = "value"})
 
 Alle vier Log-Methoden akzeptieren dieselben Parameter. Nur Zeichenkettenschlüssel werden zu Feldnamen. Zeichenketten, Zahlen, Ganzzahlen, boolesche Werte, Fehler und strukturierte Lua-Werte werden in Log-Felder konvertiert; andere Schlüssel werden ignoriert.
 
-Bei `logger:error` wird ein Feld namens `error` als Fehlerfeld ausgegeben und aus der übergebenen Tabelle entfernt, bevor die übrigen Felder verarbeitet werden. Verwenden Sie diese Tabelle nicht erneut, wenn der Eintrag `error` erhalten bleiben muss.
+`logger:error` gibt das Feld `error` als Fehlerfeld aus. Die Tabelle wird nicht verändert.
 
 ## Logger-Anpassung
 

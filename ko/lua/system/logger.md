@@ -63,7 +63,7 @@ logger:error("message", {key = "value"})
 
 string key만 field name이 됩니다. string, number, integer, boolean, error 및 structured Lua value는 log field로 변환되고 non-string key는 무시됩니다.
 
-`logger:error`에서 이름이 `error`인 field는 error field로 emit되고 나머지 field를 처리하기 전에 제공된 table에서 제거됩니다. `error` entry를 그대로 유지해야 한다면 해당 table을 재사용하지 마십시오.
+`logger:error`는 `error` 필드를 오류 필드로 기록합니다. 테이블은 변경되지 않습니다.
 
 ## 로거 커스터마이징
 

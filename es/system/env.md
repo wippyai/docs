@@ -96,7 +96,7 @@ Siempre de solo lectura. Las operaciones de escritura retornan `PERMISSION_DENIE
 
 ### Almacén Router
 
-Un router encadena varios almacenes. Cuando no encuentra un valor, las lecturas los recorren en orden hasta hallarlo; el router almacena en caché el valor encontrado, por lo que los cambios directos posteriores en un almacén de respaldo dejan de ser visibles a través de ese router. Un error distinto de `NOT_FOUND` detiene la búsqueda alternativa. Las escrituras se dirigen únicamente al primer almacén.
+Un router encadena varios almacenes. Las lecturas los recorren en orden hasta encontrar un valor. Un error distinto de `NOT_FOUND` detiene la búsqueda. Las escrituras se dirigen únicamente al primer almacén.
 
 ```yaml
 - name: config
@@ -176,7 +176,7 @@ Las variables registradas se incorporan a la configuración de las entradas con 
 
 Un campo cuyo valor completo sea un único marcador adopta el tipo de su valor predeterminado en línea. Por ejemplo, `${env:PORT|8080}` produce un entero y convierte un valor almacenado a entero, mientras que `${env:PORT|"8080"}` sigue siendo una cadena. Un marcador mezclado con texto circundante siempre produce una cadena. El `default` propio de la variable se respeta antes que el `|default` en línea del marcador. Una referencia que no resuelve ningún valor y carece de valor predeterminado hace fallar la decodificación.
 
-La resolución ocurre solo en el momento de la decodificación: la entrada almacenada en el registro conserva los placeholders sin resolver, de modo que los secretos resueltos nunca aparecen en los resultados de `registry.get` ni en el estado persistido. Las entradas que referencian una variable por ID de entrada (`${env:ns:name}`) se ordenan automáticamente en el arranque después de esa variable; una referencia por nombre público no crea ninguna arista de dependencia.
+La resolución ocurre solo en el momento de la decodificación: la entrada almacenada en el registro conserva los placeholders sin resolver, de modo que los secretos resueltos nunca aparecen en los resultados de `registry.get` ni en el estado persistido. Las entradas que referencian una variable por ID de entrada (`${env:ns:name}`) se ordenan automáticamente en el arranque después de esa variable; lo mismo ocurre con una referencia por nombre público.
 
 <note>
 Las configuraciones antiguas usan una directiva hermana <code>&lt;field&gt;_env</code> (por ejemplo <code>cert_env: app.env:tls_cert</code>) que se resuelve de la misma forma. Esta forma está <b>obsoleta</b>: mígrela al marcador <code>${env:NAME}</code>. Una clave <code>&lt;field&gt;_env</code> que nombra una variable no registrada no se trata como directiva y se deja tal cual; una que nombra una variable registrada pero vacía conserva el valor en línea de <code>&lt;field&gt;</code>. Solo un <code>${env:NAME}</code> explícito sin valor predeterminado falla de forma estricta ante una variable ausente.

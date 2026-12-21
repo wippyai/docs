@@ -25,14 +25,9 @@ local env = require("env")
 Retrieve an environment variable.
 
 ```lua
--- Get database connection string
-local db_url = env.get("DATABASE_URL")
-if not db_url then
-    return nil, errors.new({ kind = errors.INVALID, message = "DATABASE_URL not configured" })
-end
-
-local port, port_err = get_or("PORT", "8080")
-if port_err then return nil, port_err end
+local page_size, err = env.get("PAGE_SIZE")
+if err then return nil, err end
+return page_size
 ```
 
 | Parameter | Type | Description |
@@ -41,11 +36,11 @@ if port_err then return nil, port_err end
 
 **Returns:** `string, error`
 
-The function returns `nil, error` when the variable does not exist.
+A stored value that is missing or empty counts as not set: the default of the variable is returned, or `nil, error` without one.
 
 ## `set`
 
-Set an environment variable.
+Set a registered variable. Its storage must be writable.
 
 ```lua
 -- Set runtime configuration
@@ -63,30 +58,18 @@ return updated
 
 ## `get_all`
 
-Retrieve all environment variables accessible to the caller.
+Read all stored values the caller may read:
 
 ```lua
-local logger = require("logger")
-
-local vars, vars_err = env.get_all()
-if vars_err then return nil, vars_err end
-
--- Log names only. Values such as connection URLs may contain credentials even
--- when their keys do not include words like SECRET or KEY.
-local accessible_keys = {}
-for key in pairs(vars) do table.insert(accessible_keys, key) end
-logger:debug("accessible environment variables", {keys = accessible_keys})
-
--- Check required variables
-local required = {"DATABASE_URL", "REDIS_URL", "API_KEY"}
-for _, key in ipairs(required) do
-    if not vars[key] then
-        return nil, errors.new({ kind = errors.INVALID, message = "Missing required env var: " .. key })
-    end
-end
+local vars, err = env.get_all()
+if err then return nil, err end
+local has_stored_page_size = vars["PAGE_SIZE"] ~= nil
+return has_stored_page_size
 ```
 
 **Returns:** `table, error`
+
+The result contains stored values only, without defaults, and leaves out storages that cannot be listed. Use `env.get` to check a single setting. Do not log the values: they can contain credentials.
 
 ## Permissions
 
@@ -107,7 +90,8 @@ Security policy evaluation applies to environment access.
 local security = require("security")
 
 if security.can("env.get", "DATABASE_URL") then
-    local url = env.get("DATABASE_URL")
+    local url, err = env.get("DATABASE_URL")
+    if err then return nil, err end
 end
 ```
 
@@ -119,7 +103,8 @@ See [Security Model](system/security.md) for policy configuration.
 |-----------|------|-----------|
 | Empty key | `errors.INVALID` | no |
 | Variable not found | `errors.NOT_FOUND` | no |
-| Permission denied | `errors.PERMISSION_DENIED` | no |
+| Permission denied or read-only write | `errors.PERMISSION_DENIED` | no |
+| Missing runtime context or environment registry | `errors.INTERNAL` | no |
 
 See [Error Handling](lua/core/errors.md) for working with errors.
 

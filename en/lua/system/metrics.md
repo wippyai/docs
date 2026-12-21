@@ -16,7 +16,9 @@ Every function returns `true, nil` after passing the observation to the active c
 
 Labels are optional. Only entries with both a string key and a string value are recorded; other entries are silently ignored. A non-table labels argument is treated as if no labels were supplied.
 
-Metric names are forwarded without local validation.
+Metric names are not validated. Always use one metric with the same type, unit and label keys. Label values must be strings, so write `status = "200"`; do not use request IDs or other unbounded values.
+
+Export is asynchronous: export errors do not reach the caller, and observations are dropped when the queue is full.
 
 ## Loading
 
@@ -61,7 +63,7 @@ return recorded
 
 **Returns:** `boolean, error`
 
-The runtime forwards the value unchanged and does not require it to be positive.
+Use non-negative increments; Prometheus rejects negative ones. For a value that can decrease, use a gauge.
 
 ## Gauges
 
@@ -121,7 +123,7 @@ return recorded
 
 ### `metrics.histogram`
 
-Record a histogram observation.
+Record a histogram observation, in the unit of the metric name: 123 ms is `0.123` in `duration_seconds`.
 
 ```lua
 local recorded, err = metrics.histogram("duration_seconds", 0.123, {method = "GET"})
