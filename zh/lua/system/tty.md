@@ -27,7 +27,7 @@ local tty = require("tty")
 
 **Viewport** 是本地的、结构化的终端边界，使一个进程可以托管另一个进程的 surface，而无需共享字节流。shell 决定 viewport 内容出现的位置，并把输入转换到子进程的坐标系；子进程看到的是普通终端端口，并不知道自己是全屏、平铺、标签页还是隐藏状态。
 
-Viewport 局限于单个运行时节点。授权和句柄是不透明的本地能力，而不是可序列化的网络引用。
+生产方授权和普通句柄仅在单个运行时节点内有效。mount 也可以让其他节点上的查看方接入。
 
 ## 输入循环
 
@@ -35,29 +35,27 @@ Viewport 局限于单个运行时节点。授权和句柄是不透明的本地�
 
 ```lua
 local tty = require("tty")
-local io = require("io")
 
-local function handler()
-    local events = tty.events()
-    tty.start()
+local function main()
+    local input, subscribe_err = tty.events()
+    if subscribe_err then return nil, subscribe_err end
+
+    local started, start_err = tty.start()
+    if start_err then return nil, start_err end
 
     while true do
-        local ev = events:receive()
-        if not ev then break end
-
-        if ev.type == "key" then
-            if ev.key == "q" or (ev.ctrl and ev.key == "c") then
-                break
-            end
-            io.print("Key: " .. ev.key)
-
-        elseif ev.type == "resize" then
-            io.print("Size: " .. ev.width .. "x" .. ev.height)
-        end
+        local ev, open = input:receive()
+        if not open or not ev then break end
+        if ev.type == "close" then break end
+        if ev.type == "key" and ev.action == "press" and ev.key == "q" then break end
     end
 
-    tty.stop()
+    local _, stop_err = tty.stop()
+    if stop_err then return nil, stop_err end
+    return started
 end
+
+return {main = main}
 ```
 
 请在 `start()` 之前调用 `events()`，这样第一批事件到达时已经有消费者就绪。在虚拟端口上，`start()` 会打开从查看方到生产方的事件投递，`stop()` 则关闭它：在该区间之外调用 `Viewport:send()` 会失败，而不是静默丢弃输入。resize 的投递与输入状态无关。
@@ -340,7 +338,7 @@ end
 | `rows` | string[] | 生产方最近发布的行 |
 | `cursor` | table | 以 1 起始的坐标 `{x, y, visible}`，在生产方发布显式光标状态之前不存在 |
 | `images` | table[] | 保留图像的放置元数据 |
-| `layers` | table[] | 有序的呈现层 |
+| `layers` | string[] | 有序的呈现层 |
 | `images_omitted` | boolean | 存在图像资源，但此普通快照未保留这些资源 |
 
 page 会将终端默认单元格和省略的行解析为明确的颜色。创建方可以使用 `viewport:set_page(page)` 修改它；传入 `nil` 会恢复生产方的原始行。page 变化会推进修订号，无需生产方重绘。
@@ -557,7 +555,7 @@ io.print(box:render(title:render("Hello"), "World"))
 
 | 方法 | 参数 | 说明 |
 |--------|-----------|-------------|
-| `foreground(color)` | string | 文本颜色（十六进制 `"#FF0000"`、ANSI `"9"` 或名称） |
+| `foreground(color)` | string | 文本颜色：`"#RGB"`、`"#RRGGBB"` 或调色板序号 `"0"` 到 `"255"`。不支持颜色名称 |
 | `background(color)` | string | 背景颜色 |
 | `bold(enable?)` | boolean | 粗体文本（默认：true） |
 | `italic(enable?)` | boolean | 斜体文本 |

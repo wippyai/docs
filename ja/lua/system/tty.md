@@ -27,7 +27,7 @@ local tty = require("tty")
 
 **ビューポート**は、バイトストリームを共有せずに1つのプロセスが別のプロセスのサーフェスをホストできるようにする、ローカルで構造化されたターミナル境界です。シェルはビューポートの内容をどこに表示するかを決め、入力を子プロセスの座標系へ変換します。子プロセスは通常のターミナルポートを見ており、自身が全画面なのか、タイル表示なのか、タブ内なのか、非表示なのかを知りません。
 
-ビューポートは1つのランタイムノード内にローカルです。グラントとハンドルは不透明なローカルケーパビリティであり、シリアライズ可能なネットワーク参照ではありません。
+プロデューサーのグラントと通常のハンドルは、1つのランタイムノード内でのみ有効です。マウントを使うと、別のノードのビューアも接続できます。
 
 ## 入力ループ
 
@@ -35,34 +35,27 @@ local tty = require("tty")
 
 ```lua
 local tty = require("tty")
-local io = require("io")
 
-local function handler()
-    local events = tty.events()
-    tty.start()
+local function main()
+    local input, subscribe_err = tty.events()
+    if subscribe_err then return nil, subscribe_err end
+
+    local started, start_err = tty.start()
+    if start_err then return nil, start_err end
 
     while true do
-        local ev, open = events:receive()
-        if not open then break end
-
-        if ev.type == "key" then
-            if ev.key == "q" or (ev.ctrl and ev.key == "c") then
-                break
-            end
-            local _, print_err = io.print("Key: " .. ev.key)
-            if print_err then loop_err = print_err; break end
-
-        elseif ev.type == "resize" then
-            local _, print_err = io.print("Size: " .. ev.width .. "x" .. ev.height)
-            if print_err then loop_err = print_err; break end
-        end
+        local ev, open = input:receive()
+        if not open or not ev then break end
+        if ev.type == "close" then break end
+        if ev.type == "key" and ev.action == "press" and ev.key == "q" then break end
     end
 
     local _, stop_err = tty.stop()
-    if loop_err then return nil, loop_err end
     if stop_err then return nil, stop_err end
     return started
 end
+
+return {main = main}
 ```
 
 最初のイベントが届いたときに受信側が準備できているよう、`events()` は `start()` より前に呼び出してください。仮想ポートでは `start()` がビューアからプロデューサーへのイベント配信を開き、`stop()` がそれを閉じます。この区間の外での `Viewport:send()` は、入力を黙って破棄するのではなく失敗します。リサイズの配信は入力状態とは独立しています。
@@ -347,7 +340,7 @@ end
 | `rows` | string[] | プロデューサーが最後に公開した行 |
 | `cursor` | table | 1始まり座標での `{x, y, visible}`。プロデューサーが明示的なカーソル状態を公開するまでは存在しない |
 | `images` | table[] | 保持された画像配置のメタデータ |
-| `layers` | table[] | 順序付けられたプレゼンテーションレイヤー |
+| `layers` | string[] | 順序付けられたプレゼンテーションレイヤー |
 | `images_omitted` | boolean | 画像リソースは存在するが、通常のスナップショットでは保持されていない |
 
 ページはターミナルのデフォルトセルと省略行を明示的な色へ解決します。
@@ -577,7 +570,7 @@ if print_err then return nil, print_err end
 
 | メソッド | パラメータ | 説明 |
 |--------|-----------|-------------|
-| `foreground(color)` | string | テキストカラー（hex `"#FF0000"`、ANSI `"9"`、または名前） |
+| `foreground(color)` | string | テキストカラー: `"#RGB"`、`"#RRGGBB"`、またはパレット番号`"0"`〜`"255"`。色名は使用できません |
 | `background(color)` | string | 背景色 |
 | `bold(enable?)` | boolean | 太字テキスト（デフォルト: true） |
 | `italic(enable?)` | boolean | イタリック体テキスト |

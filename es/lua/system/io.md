@@ -50,7 +50,7 @@ io.print("value1", "value2", 123)
 
 **Devuelve:** `boolean, error`
 
-Cuando la búsqueda del contexto de terminal tiene éxito, los errores de escritura se ignoran y la función devuelve `true`. Si falta el contexto de terminal, devuelve `nil, "no terminal context"`.
+Sin terminal, la llamada devuelve `nil` y un error `errors.UNAVAILABLE`; una escritura fallida devuelve `nil` y un error `errors.INTERNAL`.
 
 ## Escribir a Stderr
 
@@ -66,7 +66,7 @@ io.eprint("Error:", message)
 
 **Devuelve:** `boolean, error`
 
-Cuando la búsqueda del contexto de terminal tiene éxito, los errores de escritura se ignoran y la función devuelve `true`. Si falta el contexto de terminal, devuelve `nil, "no terminal context"`.
+Sin terminal, la llamada devuelve `nil` y un error `errors.UNAVAILABLE`; una escritura fallida devuelve `nil` y un error `errors.INTERNAL`.
 
 ## Leer Bytes
 

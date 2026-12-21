@@ -63,7 +63,7 @@ Los cuatro métodos de nivel de log aceptan los mismos parámetros:
 
 Solo las claves string se convierten en nombres de campos. Strings, números, enteros, booleanos, errores y valores Lua estructurados se convierten en campos de log; las claves que no son strings se ignoran.
 
-En `logger:error`, un campo llamado `error` se emite como campo de error y se elimina de la tabla proporcionada antes de procesar los demás campos. No reutilice esa tabla si necesita conservar la entrada `error`.
+`logger:error` escribe el campo `error` como campo de error. La tabla no se modifica.
 
 ## Personalizacion de Logger
 

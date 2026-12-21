@@ -50,7 +50,7 @@ io.print("value1", "value2", 123)
 
 **戻り値:** `boolean, error`
 
-ターミナルコンテキストの取得に成功した後は、出力書き込みエラーを無視して `true` を返します。ターミナルコンテキストがない場合は `nil, "no terminal context"` を返します。
+ターミナルがない場合は`nil`と`errors.UNAVAILABLE`エラーを、書き込みに失敗した場合は`nil`と`errors.INTERNAL`エラーを返します。
 
 ## Stderrへの書き込み
 
@@ -66,7 +66,7 @@ io.eprint("Error:", message)
 
 **戻り値:** `boolean, error`
 
-ターミナルコンテキストの取得に成功した後は、出力書き込みエラーを無視して `true` を返します。ターミナルコンテキストがない場合は `nil, "no terminal context"` を返します。
+ターミナルがない場合は`nil`と`errors.UNAVAILABLE`エラーを、書き込みに失敗した場合は`nil`と`errors.INTERNAL`エラーを返します。
 
 ## バイトの読み取り
 

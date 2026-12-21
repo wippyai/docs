@@ -27,7 +27,7 @@ Um **Canvas** é um buffer de composição de células estilizadas dentro do pro
 
 Um **Viewport** é um limite de terminal local e estruturado que permite a um processo hospedar a surface de outro processo sem compartilhar streams de bytes. O shell decide onde o conteúdo do viewport aparece e traduz a entrada para as coordenadas do filho; o filho vê uma porta de terminal comum e não sabe se está em tela cheia, lado a lado, em abas ou oculto.
 
-Viewports são locais a um nó de runtime. Concessões e handles são capacidades locais opacas, não referências de rede serializáveis.
+Concessões de produtor e handles comuns valem apenas em um nó de runtime. Um mount também pode admitir um viewer em outro nó.
 
 ## Loop de Entrada
 
@@ -35,34 +35,27 @@ Inicia a entrega de entrada, inscreve-se nos eventos e os processa em loop:
 
 ```lua
 local tty = require("tty")
-local io = require("io")
 
-local function handler()
-    local events = tty.events()
-    tty.start()
+local function main()
+    local input, subscribe_err = tty.events()
+    if subscribe_err then return nil, subscribe_err end
+
+    local started, start_err = tty.start()
+    if start_err then return nil, start_err end
 
     while true do
-        local ev, open = events:receive()
-        if not open then break end
-
-        if ev.type == "key" then
-            if ev.key == "q" or (ev.ctrl and ev.key == "c") then
-                break
-            end
-            local _, print_err = io.print("Key: " .. ev.key)
-            if print_err then loop_err = print_err; break end
-
-        elseif ev.type == "resize" then
-            local _, print_err = io.print("Size: " .. ev.width .. "x" .. ev.height)
-            if print_err then loop_err = print_err; break end
-        end
+        local ev, open = input:receive()
+        if not open or not ev then break end
+        if ev.type == "close" then break end
+        if ev.type == "key" and ev.action == "press" and ev.key == "q" then break end
     end
 
     local _, stop_err = tty.stop()
-    if loop_err then return nil, loop_err end
     if stop_err then return nil, stop_err end
     return started
 end
+
+return {main = main}
 ```
 
 Chame `events()` antes de `start()` para que um consumidor esteja pronto quando os primeiros eventos chegarem. Em uma porta virtual, `start()` abre a entrega de eventos do viewer para o produtor e `stop()` a fecha: um `Viewport:send()` fora desse intervalo falha em vez de descartar a entrada silenciosamente. A entrega de resize é independente do estado da entrada.
@@ -347,7 +340,7 @@ end
 | `rows` | string[] | Linhas publicadas por último pelo produtor |
 | `cursor` | table | `{x, y, visible}` em coordenadas baseadas em 1, ausente até o produtor publicar um estado de cursor explícito |
 | `images` | table[] | Metadados dos posicionamentos de imagens retidas |
-| `layers` | table[] | Camadas de apresentação ordenadas |
+| `layers` | string[] | Camadas de apresentação ordenadas |
 | `images_omitted` | boolean | Recursos de imagem existem, mas este snapshot simples não os retém |
 
 Uma página resolve células padrão do terminal e linhas omitidas em cores explícitas. O
@@ -577,7 +570,7 @@ Todos os métodos retornam um novo `Style` e podem ser encadeados.
 
 | Método | Parâmetro | Descrição |
 |--------|-----------|-------------|
-| `foreground(color)` | string | Cor do texto (hex `"#FF0000"`, ANSI `"9"`, ou nome) |
+| `foreground(color)` | string | Cor do texto: `"#RGB"`, `"#RRGGBB"` ou índice de paleta de `"0"` a `"255"`. Nomes de cores não são aceitos |
 | `background(color)` | string | Cor de fundo |
 | `bold(enable?)` | boolean | Texto em negrito (padrão: true) |
 | `italic(enable?)` | boolean | Texto em itálico |

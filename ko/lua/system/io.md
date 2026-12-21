@@ -36,7 +36,7 @@ local ok, err = io.write("text", "more")
 
 **반환:** `boolean, error`
 
-terminal context lookup이 성공한 뒤에는 output write error가 무시되고 function이 `true`를 반환합니다. terminal context가 없으면 `nil, "no terminal context"`를 반환합니다.
+터미널이 없으면 `nil`과 `errors.UNAVAILABLE` 오류를, 쓰기에 실패하면 `nil`과 `errors.INTERNAL` 오류를 반환합니다.
 
 ## 개행과 함께 출력
 
@@ -52,7 +52,7 @@ io.print("value1", "value2", 123)
 
 **반환:** `boolean, error`
 
-terminal context lookup이 성공한 뒤에는 output write error가 무시되고 function이 `true`를 반환합니다. terminal context가 없으면 `nil, "no terminal context"`를 반환합니다.
+터미널이 없으면 `nil`과 `errors.UNAVAILABLE` 오류를, 쓰기에 실패하면 `nil`과 `errors.INTERNAL` 오류를 반환합니다.
 
 ## Stderr에 쓰기
 
