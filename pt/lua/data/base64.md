@@ -73,7 +73,7 @@ print(decoded)  -- "Hello, World!"
 -- Decode with error handling
 local data, err = base64.decode(user_input)
 if err then
-    return nil, errors.new("Invalid base64 data"):kind(errors.INVALID)
+    return nil, err
 end
 
 -- Decode binary data
@@ -85,7 +85,10 @@ fs.get("app:data"):writefile("output.jpg", image_data)
 
 -- Decodificar um documento JSON envolvido em base64
 local json = require("json")
-local doc = json.decode(base64.decode(encoded_json))
+local raw, raw_err = base64.decode(encoded_json)
+if raw_err then return nil, raw_err end
+local doc, json_err = json.decode(raw)
+if json_err then return nil, json_err end
 ```
 
 O bloco final demonstra apenas o tratamento de delimitadores. Ele não analisa nem verifica um formato de token assinado.

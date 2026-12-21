@@ -21,6 +21,10 @@ local compress = require("compress")
 
 Add `compress` to the executable entry's `modules:` list before requiring it.
 
+## Limits
+
+Input must be a non-empty string. An option of the wrong type or outside its range returns `errors.INVALID`. Every decoder accepts `max_size`; when the decoded data is larger, the call returns an error and no data.
+
 ## GZIP
 
 Gzip is defined by RFC 1952.
@@ -75,7 +79,7 @@ if content_encoding == "gzip" then
     if body_err then return nil, body_err end
     local decompressed, err = compress.gzip.decode(body)
     if err then
-        return nil, errors.new("Invalid gzip data"):kind(errors.INVALID)
+        return nil, err
     end
     body = decompressed
 end
@@ -83,7 +87,7 @@ end
 -- Decompress with size limit (prevent zip bombs)
 local decompressed, err = compress.gzip.decode(data, {max_size = 10 * 1024 * 1024})
 if err then
-    return nil, errors.new("Decompressed size exceeds 10MB limit"):kind(errors.INVALID)
+    return nil, err
 end
 ```
 
@@ -96,7 +100,7 @@ end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 
 **Returns:** `string, error`
 
@@ -153,7 +157,7 @@ if err then return nil, err end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 
 **Returns:** `string, error`
 
@@ -209,10 +213,12 @@ end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 | `dict` | string? | Zstd dictionary bytes (must match the dict used to encode) |
 
 **Returns:** `string, error`
+
+Levels 1–3, 4–6, 7–9 and 10–22 each select one of four encoder presets; levels within a group give the same result.
 
 ### Dictionaries {id="zstd-dictionaries"}
 
@@ -231,10 +237,12 @@ if decode_err then return nil, decode_err end
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `samples` | string[] | Training samples (at least one >= 8 bytes) |
-| `options` | table? | `size` (integer, target dict bytes, 256-1048576, default 114688), `id` (integer, default 0), `level` (integer, 1-22) |
+| `samples` | string[] | Non-empty strings, at least one of 8 bytes or more |
+| `options` | table? | `size` (integer, target dict bytes, 256-1048576, default 114688), `id` (integer, 0–4294967295, default 0), `level` (integer, 1-22) |
 
 **Returns:** `string, error` (the dictionary bytes)
+
+With `id` omitted or 0 the trainer chooses an ID.
 
 #### inspect_dict(dict)
 
@@ -243,6 +251,8 @@ if decode_err then return nil, decode_err end
 | `dict` | string | Dictionary bytes |
 
 **Returns:** `table, error` — `{id: integer, content_size: integer}`
+
+`content_size` excludes the dictionary header; `#dict` is the full length.
 
 ## Deflate
 
@@ -284,7 +294,7 @@ if err then return nil, err end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 
 **Returns:** `string, error`
 
@@ -328,7 +338,7 @@ if err then return nil, err end
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `max_size` | integer | Max decompressed size in bytes (default: 128MB, max: 1GB) |
+| `max_size` | integer | Max decompressed size in bytes (default: 128 MiB, max: 1 GiB) |
 
 **Returns:** `string, error`
 
@@ -421,8 +431,9 @@ This partial handler parses exact coding tokens and RFC q-values, honors explici
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
 | Empty input | `errors.INVALID` | no |
-| Level out of range | `errors.INVALID` | no |
-| Invalid compressed data | `errors.INVALID` | no |
+| Option of the wrong type or out of range | `errors.INVALID` | no |
+| Invalid gzip or zlib header | `errors.INVALID` | no |
+| Corrupt data stream | `errors.INTERNAL` (gzip, zlib, zstd) / `errors.INVALID` (deflate, brotli) | no |
 | Decompressed size exceeds limit | `errors.INTERNAL` (gzip, zlib, zstd) / `errors.INVALID` (deflate, brotli) | no |
 
 See [Error Handling](lua/core/errors.md) for working with errors.

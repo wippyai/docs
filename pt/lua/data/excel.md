@@ -1,6 +1,6 @@
 ---
 title: "Planilhas Excel"
-description: "Leia e escreva arquivos Microsoft Excel (.xlsx). Crie workbooks, gerencie planilhas, leia valores de celulas e gere relatorios com suporte a…"
+description: "Leia e escreva arquivos Microsoft Excel (.xlsx). Crie workbooks, gerencie planilhas, leia valores de celulas e exporte relatorios."
 ---
 
 # Planilhas Excel
@@ -9,7 +9,7 @@ description: "Leia e escreva arquivos Microsoft Excel (.xlsx). Crie workbooks, g
 <secondary-label ref="io"/>
 <secondary-label ref="external"/>
 
-Leia e escreva arquivos Microsoft Excel (.xlsx). Crie workbooks, gerencie planilhas, leia valores de celulas e gere relatorios com suporte a formatação.
+Leia e escreva arquivos Microsoft Excel (.xlsx). Crie workbooks, gerencie planilhas, leia valores de celulas e exporte relatorios.
 
 ## Carregamento
 
@@ -199,7 +199,7 @@ Todos os valores de celula retornados como strings. Booleans como "TRUE" ou "FAL
 
 ### Streaming de Linhas
 
-`wb:rows(sheet)` abre um cursor de streaming sobre uma planilha. A planilha é decodificada incrementalmente em memória constante, ao contrário de `get_rows` que materializa a planilha inteira:
+`wb:rows(sheet)` abre um cursor sobre uma planilha e lê as linhas em lotes, em vez de reunir todas em uma tabela como `get_rows`:
 
 ```lua
 local cursor, err = wb:rows("Report")

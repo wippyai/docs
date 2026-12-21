@@ -41,7 +41,7 @@ local names = archive.formats()  -- {"zip", "tar", "tar.gz", "tar.zst", ...}
 |-----|---------|---------|
 | `format` | 자동 | `"zip"`, `"tar"`, `"tar.gz"`, `"tar.zst"`, 자동 = 매직 감지, 실패 시 확장자 |
 | `max_entries` | 100000 | 항목 수가 더 많은 아카이브를 거부 (압축 폭탄 방어) |
-| `max_total_bytes` | 2 GiB | 읽기/추출 중 누적 비압축 출력 상한 |
+| `max_total_bytes` | 2 GiB | `extract_all` 호출 한 번의 비압축 출력 상한 |
 | `max_file_bytes` | 1 GiB | 단일 항목의 비압축 크기 상한 |
 | `max_inline_bytes` | 16 MiB | RAM에 실체화하는 `read()` 호출의 절대 상한, 그 이상은 `stream()`/`extract()` 사용 |
 | `buffer_bytes` | 64 KiB | 읽기/추출/추가를 위한 스트리밍 복사 버퍼 |
@@ -61,7 +61,7 @@ local archive = require("archive")
 -- fs 핸들 + 경로로 열기 (모듈이 파일을 열고 라이프사이클을 소유)
 local r, err = archive.open(fs.get("app:uploads"), "incoming.zip")
 -- 또는 이미 열린 탐색 가능한 fs.File에서
--- local r = archive.open(fs:get("app:uploads"):open("x.zip"))
+-- local r = archive.open(fs.get("app:uploads"):open("x.zip", "r"))
 -- 또는 원시 바이트에서 (작은 아카이브만)
 -- local r = archive.open(zip_bytes, { format = "zip" })
 -- 또는 다른 모듈이 소유한 랜덤 액세스 리더에서
@@ -107,7 +107,8 @@ local data, err = r:read("docs/readme.md")  -- 작은 항목만
 ```lua
 local es, err = r:stream("big.csv")
 while true do
-    local chunk = es:read(65536)
+    local chunk, read_err = es:read(65536)
+    if read_err then return nil, read_err end
     if not chunk then break end
     process(chunk)
 end
@@ -136,7 +137,7 @@ local count, err = r:extract_all(fs.get("app:out"), {
 })
 ```
 
-항목 이름은 추출 시 정리됩니다. `..` 세그먼트, 절대 경로, Windows 드라이브/UNC 접두사는 거부됩니다(zip-slip 방어).
+항목 이름은 추출 시 검사됩니다. `..` 세그먼트, 절대 경로, Windows 드라이브/UNC 접두사는 거부됩니다. 이런 이름에 대해 `extract`는 `errors.INVALID`를 반환하고 `extract_all`은 해당 항목을 건너뜁니다.
 
 ### close
 
@@ -154,7 +155,7 @@ r:close()
 local up = form.files.upload[1]:stream()        -- stream.Stream
 local s, err = archive.scan(up, { format = "zip" })
 
-for e, entry in s:walk() do                      -- entry는 stream.Stream
+for e, entry in s:walk() do                      -- entry는 stream.Stream, 디렉터리는 nil
     if not e.is_dir then
         fs.get("app:uploads"):writefile("job123/" .. e.name, entry)
     end
@@ -172,7 +173,9 @@ s:close()
 local count, err = s:extract_all(fs.get("app:uploads"), { prefix = "job123/" })
 ```
 
-`tar`, `tar.gz`, `tar.zst`는 네이티브로 스트리밍됩니다. `zip`은 항목별 로컬 헤더로 파싱되며, 스트리밍 데이터 디스크립터(크기/CRC가 데이터 뒤에 오는)로 작성된 항목은 항목 경계까지 압축을 해제해 읽습니다. 큰 업로드의 견고한 zip 처리를 위해서는 업로드를 먼저 파일로 내려놓은 뒤(제한된 순차 복사) `archive.open`을 사용하십시오:
+`walk`는 손상된 아카이브처럼 더 진행할 수 없을 때 Lua 오류를 발생시킵니다.
+
+`tar`, `tar.gz`, `tar.zst`는 네이티브로 스트리밍됩니다. `zip`은 항목별 로컬 헤더로 파싱되며, 스트리밍 데이터 디스크립터(크기/CRC가 데이터 뒤에 오는)로 작성된 항목은 항목 경계까지 압축을 해제해 읽습니다. 압축 없이 저장되고 디스크립터가 뒤에 오는 항목은 순차 스캔할 수 없습니다. 큰 업로드의 견고한 zip 처리를 위해서는 업로드를 먼저 파일로 내려놓은 뒤(제한된 순차 복사) `archive.open`을 사용하십시오:
 
 ```lua
 local dst = fs.get("app:tmp")
@@ -238,11 +241,11 @@ w:close()
 |-----------|------|
 | 소스가 fs 핸들, fs 파일, 바이트, 랜덤 액세스 리더 중 어느 것도 아님 | `errors.INVALID` |
 | 알 수 없거나 일치하지 않는 포맷 | `errors.INVALID` |
-| 손상되었거나 잘린 아카이브 | `errors.INVALID` |
-| 한도 초과 (항목 수 / 전체 / 파일 / 인라인) | `errors.INVALID` |
+| 손상된 아카이브 또는 `max_entries` / `max_file_bytes` 초과 | `errors.INTERNAL` |
+| `max_total_bytes` 또는 `max_inline_bytes` 초과 | `errors.INVALID` |
 | 스트림 전용 포맷에 대한 랜덤 액세스 (`scan` 사용) | `errors.UNAVAILABLE` |
 | 항목 이름을 찾을 수 없음 | `errors.NOT_FOUND` |
-| 소스를 읽을 수 없거나 대상에 쓸 수 없음 | `errors.PERMISSION_DENIED` |
+| `archive.read` 또는 `archive.write`가 허용되지 않음 | `errors.PERMISSION_DENIED` |
 | 순회가 진행된 뒤 오래된 스트리밍 항목을 읽음 | `errors.INTERNAL` |
 
 오류를 다루는 방법은 [오류 처리](lua/core/errors.md)를 참조하십시오.

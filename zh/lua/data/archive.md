@@ -41,7 +41,7 @@ local names = archive.formats()  -- {"zip", "tar", "tar.gz", "tar.zst", ...}
 |-----|---------|---------|
 | `format` | 自动 | `"zip"`、`"tar"`、`"tar.gz"`、`"tar.zst"`；自动 = 嗅探魔术字节，否则用扩展名 |
 | `max_entries` | 100000 | 拒绝条目数超过此值的归档（解压炸弹防御） |
-| `max_total_bytes` | 2 GiB | 读取/解压期间累计未压缩输出的上限 |
+| `max_total_bytes` | 2 GiB | 单次 `extract_all` 调用的未压缩输出上限 |
 | `max_file_bytes` | 1 GiB | 单个条目未压缩大小的上限 |
 | `max_inline_bytes` | 16 MiB | 会在 RAM 中物化的 `read()` 调用的硬上限；超过它请使用 `stream()`/`extract()` |
 | `buffer_bytes` | 64 KiB | 读取/解压/添加时的流式复制缓冲区 |
@@ -61,7 +61,7 @@ local archive = require("archive")
 -- 通过 fs 句柄 + 路径打开（模块打开文件并拥有其生命周期）
 local r, err = archive.open(fs.get("app:uploads"), "incoming.zip")
 -- 或从一个已打开的可寻址 fs.File 打开
--- local r = archive.open(fs:get("app:uploads"):open("x.zip"))
+-- local r = archive.open(fs.get("app:uploads"):open("x.zip", "r"))
 -- 或从原始字节打开（仅限小归档）
 -- local r = archive.open(zip_bytes, { format = "zip" })
 -- 或从另一个模块拥有的随机访问读取器打开
@@ -107,7 +107,8 @@ local data, err = r:read("docs/readme.md")  -- 仅限小条目
 ```lua
 local es, err = r:stream("big.csv")
 while true do
-    local chunk = es:read(65536)
+    local chunk, read_err = es:read(65536)
+    if read_err then return nil, read_err end
     if not chunk then break end
     process(chunk)
 end
@@ -136,7 +137,7 @@ local count, err = r:extract_all(fs.get("app:out"), {
 })
 ```
 
-条目名称在解压时会被净化——`..` 分段、绝对路径以及 Windows 驱动器/UNC 前缀都会被拒绝（zip-slip 防御）。
+条目名称在解压时会被检查：`..` 分段、绝对路径以及 Windows 驱动器/UNC 前缀都会被拒绝。对于此类名称，`extract` 返回 `errors.INVALID`，`extract_all` 跳过该条目。
 
 ### close
 
@@ -154,7 +155,7 @@ r:close()
 local up = form.files.upload[1]:stream()        -- stream.Stream
 local s, err = archive.scan(up, { format = "zip" })
 
-for e, entry in s:walk() do                      -- entry 是一个 stream.Stream
+for e, entry in s:walk() do                      -- entry 是一个 stream.Stream，目录为 nil
     if not e.is_dir then
         fs.get("app:uploads"):writefile("job123/" .. e.name, entry)
     end
@@ -172,7 +173,9 @@ Walker 同样支持 `extract_all`，其选项与随机访问读取器相同，�
 local count, err = s:extract_all(fs.get("app:uploads"), { prefix = "job123/" })
 ```
 
-`tar`、`tar.gz` 和 `tar.zst` 原生支持流式处理。`zip` 通过每个条目的本地头解析；用流式数据描述符（大小/CRC 跟在数据之后）写入的条目通过解压到条目边界来读取。若要稳健地处理大型上传的 zip，先把上传落成一个文件（一次有界的顺序复制），然后使用 `archive.open`：
+`walk` 无法继续前进时会抛出 Lua 错误，例如归档已损坏。
+
+`tar`、`tar.gz` 和 `tar.zst` 原生支持流式处理。`zip` 通过每个条目的本地头解析；用流式数据描述符（大小/CRC 跟在数据之后）写入的条目通过解压到条目边界来读取。未压缩存储且描述符位于数据之后的条目无法顺序扫描。若要稳健地处理大型上传的 zip，先把上传落成一个文件（一次有界的顺序复制），然后使用 `archive.open`：
 
 ```lua
 local dst = fs.get("app:tmp")
@@ -238,11 +241,11 @@ w:close()
 |-----------|------|
 | 源不是 fs 句柄、fs 文件、字节或随机访问读取器 | `errors.INVALID` |
 | 未知/不匹配的格式 | `errors.INVALID` |
-| 归档损坏或被截断 | `errors.INVALID` |
-| 超出限制（条目数/总量/单文件/内联） | `errors.INVALID` |
+| 归档已损坏，或超过 `max_entries` / `max_file_bytes` | `errors.INTERNAL` |
+| 超过 `max_total_bytes` 或 `max_inline_bytes` | `errors.INVALID` |
 | 对仅支持流式的格式做随机访问（请使用 `scan`） | `errors.UNAVAILABLE` |
 | 未找到条目名称 | `errors.NOT_FOUND` |
-| 源不可读/目标不可写 | `errors.PERMISSION_DENIED` |
+| 不允许 `archive.read` 或 `archive.write` | `errors.PERMISSION_DENIED` |
 | 在遍历前进后读取过期的流式条目 | `errors.INTERNAL` |
 
 参见[错误处理](lua/core/errors.md)了解错误处理方法。

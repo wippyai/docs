@@ -41,7 +41,7 @@ Alle Einstiegspunkte akzeptieren eine optionale `opts`-Tabelle:
 |-----|---------|---------|
 | `format` | auto | `"zip"`, `"tar"`, `"tar.gz"`, `"tar.zst"`; auto = Magic Bytes prüfen, sonst Dateiendung |
 | `max_entries` | 100000 | Archive mit mehr Einträgen ablehnen (Schutz vor Dekomprimierungsbomben) |
-| `max_total_bytes` | 2 GiB | Obergrenze für die kumulierte unkomprimierte Ausgabe beim Lesen/Extrahieren |
+| `max_total_bytes` | 2 GiB | Obergrenze für die unkomprimierte Ausgabe eines `extract_all`-Aufrufs |
 | `max_file_bytes` | 1 GiB | Obergrenze für die unkomprimierte Größe eines einzelnen Eintrags |
 | `max_inline_bytes` | 16 MiB | Harte Obergrenze für den RAM-materialisierenden `read()`-Aufruf; darüber `stream()`/`extract()` verwenden |
 | `buffer_bytes` | 64 KiB | Streaming-Kopierpuffer für Lesen/Extrahieren/Hinzufügen |
@@ -61,7 +61,7 @@ local archive = require("archive")
 -- Öffnen per fs-Handle + Pfad (das Modul öffnet die Datei und besitzt ihren Lebenszyklus)
 local r, err = archive.open(fs.get("app:uploads"), "incoming.zip")
 -- Oder aus einer bereits geöffneten, suchbaren fs.File
--- local r = archive.open(fs:get("app:uploads"):open("x.zip"))
+-- local r = archive.open(fs.get("app:uploads"):open("x.zip", "r"))
 -- Oder aus rohen Bytes (nur kleine Archive)
 -- local r = archive.open(zip_bytes, { format = "zip" })
 -- Oder aus einem Reader mit wahlfreiem Zugriff, der einem anderen Modul gehört
@@ -107,7 +107,8 @@ Gibt den Eintrag als `stream.Stream` zurück, der bei Bedarf dekomprimiert. Läs
 ```lua
 local es, err = r:stream("big.csv")
 while true do
-    local chunk = es:read(65536)
+    local chunk, read_err = es:read(65536)
+    if read_err then return nil, read_err end
     if not chunk then break end
     process(chunk)
 end
@@ -136,7 +137,7 @@ local count, err = r:extract_all(fs.get("app:out"), {
 })
 ```
 
-Eintragsnamen werden beim Extrahieren bereinigt — `..`-Segmente, absolute Pfade und Windows-Laufwerks-/UNC-Präfixe werden abgelehnt (Zip-Slip-Schutz).
+Eintragsnamen werden beim Extrahieren bereinigt: `..`-Segmente, absolute Pfade und Windows-Laufwerks-/UNC-Präfixe werden abgelehnt. `extract` liefert für einen solchen Namen `errors.INVALID`; `extract_all` überspringt den Eintrag.
 
 ### close
 
@@ -154,7 +155,7 @@ r:close()
 local up = form.files.upload[1]:stream()        -- stream.Stream
 local s, err = archive.scan(up, { format = "zip" })
 
-for e, entry in s:walk() do                      -- entry ist ein stream.Stream
+for e, entry in s:walk() do                      -- entry ist ein stream.Stream, bei Verzeichnissen nil
     if not e.is_dir then
         fs.get("app:uploads"):writefile("job123/" .. e.name, entry)
     end
@@ -172,7 +173,9 @@ Ein Walker unterstützt außerdem `extract_all` mit denselben Optionen wie der R
 local count, err = s:extract_all(fs.get("app:uploads"), { prefix = "job123/" })
 ```
 
-`tar`, `tar.gz` und `tar.zst` streamen nativ. `zip` wird über lokale Header pro Eintrag geparst; Einträge, die mit einem Streaming-Data-Descriptor geschrieben wurden (Größe/CRC folgen den Daten), werden gelesen, indem bis zur Eintragsgrenze dekomprimiert wird. Für robuste Zip-Verarbeitung großer Uploads legen Sie den Upload zuerst als Datei ab (eine begrenzte sequenzielle Kopie) und verwenden dann `archive.open`:
+`walk` löst einen Lua-Fehler aus, wenn es nicht weiterschalten kann, zum Beispiel bei einem beschädigten Archiv.
+
+`tar`, `tar.gz` und `tar.zst` streamen nativ. `zip` wird über lokale Header pro Eintrag geparst; Einträge, die mit einem Streaming-Data-Descriptor geschrieben wurden (Größe/CRC folgen den Daten), werden gelesen, indem bis zur Eintragsgrenze dekomprimiert wird. Ein unkomprimiert gespeicherter Eintrag mit nachgestelltem Descriptor kann nicht sequenziell gelesen werden. Für robuste Zip-Verarbeitung großer Uploads legen Sie den Upload zuerst als Datei ab (eine begrenzte sequenzielle Kopie) und verwenden dann `archive.open`:
 
 ```lua
 local dst = fs.get("app:tmp")
@@ -238,11 +241,11 @@ w:close()
 |-----------|------|
 | Quelle ist kein fs-Handle, keine fs-Datei, keine Bytes und kein Reader mit wahlfreiem Zugriff | `errors.INVALID` |
 | Unbekanntes / nicht passendes Format | `errors.INVALID` |
-| Beschädigtes oder abgeschnittenes Archiv | `errors.INVALID` |
-| Grenzwert überschritten (Einträge / gesamt / Datei / inline) | `errors.INVALID` |
+| Beschädigtes Archiv oder `max_entries` / `max_file_bytes` überschritten | `errors.INTERNAL` |
+| `max_total_bytes` oder `max_inline_bytes` überschritten | `errors.INVALID` |
 | Wahlfreier Zugriff auf ein reines Stream-Format (`scan` verwenden) | `errors.UNAVAILABLE` |
 | Eintragsname nicht gefunden | `errors.NOT_FOUND` |
-| Quelle nicht lesbar / Ziel nicht beschreibbar | `errors.PERMISSION_DENIED` |
+| `archive.read` oder `archive.write` ist nicht erlaubt | `errors.PERMISSION_DENIED` |
 | Lesen eines veralteten gestreamten Eintrags, nachdem der Walk weitergeschaltet hat | `errors.INTERNAL` |
 
 Siehe [Fehlerbehandlung](lua/core/errors.md) für den Umgang mit Fehlern.

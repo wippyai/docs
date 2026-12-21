@@ -64,6 +64,8 @@ yaml.encode(server)
 | `data` | table | Lua table to encode |
 | `options` | table? | Optional encoding options |
 
+A table that mixes array indices and string keys returns an error, also when it is nested.
+
 #### Options
 
 | Field | Type | Description |
@@ -99,6 +101,8 @@ yaml.encode(entry, {sort_unordered = true})
 -- zebra: 1
 ```
 
+The order also applies to nested mappings. Remaining keys are sorted as text, so `x10` precedes `x2`.
+
 **Returns:** `string, error`
 
 ## Decoding
@@ -127,11 +131,13 @@ print(config.server.port)     -- 8080
 print(config.features[1])     -- "auth"
 
 -- Parse from file content
-local content = fs.get("app:config"):readfile("config.yaml")
-local settings, err = yaml.decode(content)
-if err then
-    return nil, errors.wrap(err, "invalid config file")
-end
+local fs = require("fs")
+local volume, volume_err = fs.get("app:config")
+if volume_err then return nil, volume_err end
+local content, read_err = volume:readfile("config.yaml")
+if read_err then return nil, read_err end
+local settings, decode_err = yaml.decode(content)
+if decode_err then return nil, decode_err end
 
 -- Handle mixed types
 local data, data_err = yaml.decode([[
@@ -155,11 +161,14 @@ print(type(data.tags))     -- "table"
 
 **Returns:** `any, error` — the value type depends on the YAML content
 
+Unquoted `007` decodes as the number 7 and an unquoted date as a Unix timestamp in seconds; quote such values to keep them as text. A `null` mapping value is absent from the Lua table. Only the first document of a multi-document stream is decoded.
+
 ## Errors
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
 | Input not a table (encode) | `errors.INVALID` | no |
+| Table mixes array indices and string keys (encode) | `errors.INVALID` | no |
 | Input not a string (decode) | `errors.INVALID` | no |
 | Empty string (decode) | `errors.INVALID` | no |
 | Invalid YAML syntax | `errors.INTERNAL` | no |

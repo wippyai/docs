@@ -73,7 +73,7 @@ print(decoded)  -- "Hello, World!"
 -- Decode with error handling
 local data, err = base64.decode(user_input)
 if err then
-    return nil, errors.new("Invalid base64 data"):kind(errors.INVALID)
+    return nil, err
 end
 
 -- Decode binary data
@@ -85,7 +85,10 @@ fs.get("app:data"):writefile("output.jpg", image_data)
 
 -- base64로 감싼 JSON 문서 디코딩
 local json = require("json")
-local doc = json.decode(base64.decode(encoded_json))
+local raw, raw_err = base64.decode(encoded_json)
+if raw_err then return nil, raw_err end
+local doc, json_err = json.decode(raw)
+if json_err then return nil, json_err end
 ```
 
 마지막 block은 delimiter 처리만 보여 줍니다. signed token format을 parse하거나 verify하지 않습니다.
