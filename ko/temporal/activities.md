@@ -34,7 +34,7 @@ Temporal 액티비티는 비결정론적 작업을 실행합니다. `function.lu
 | 필드 | 필수 | 설명 |
 |-------|----------|-------------|
 | `worker` | 예 | `temporal.worker` 엔트리 참조 |
-| `local` | 아니오 | 로컬 액티비티로 실행 (기본값: false) |
+| `local` | 아니오 | 기본값은 `false`입니다. 두 값 모두 일반 액티비티로 실행됩니다. |
 | `name` | 아니오 | 커스텀 액티비티 타입 이름 (기본값: 엔트리 ID) |
 
 ## 구현
@@ -183,7 +183,7 @@ duration 값은 문자열 (`"5s"`, `"10m"`, `"1h"`) 또는 밀리초 숫자를 �
 local executor = funcs.new():with_options({
     ["activity.summary"] = "Charge the order payment",
     ["activity.priority"] = {
-        priority_key = 10,
+        priority_key = 2,
         fairness_key = "customer-123",
         fairness_weight = 1.0,
     },

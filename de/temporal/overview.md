@@ -33,7 +33,7 @@ Der `temporal.client`-Entry-Typ definiert eine Verbindung zu einem Temporal-Serv
 | Feld | Standard | Beschreibung |
 |------|----------|--------------|
 | `namespace` | "default" | Temporal-Namespace |
-| `tq_prefix` | "" | Task-Queue-Namenspräfix für alle Operationen |
+| `tq_prefix` | "" | Wird dem Basisnamen der Worker-Queue unverändert vorangestellt. Explizite Queue-Namen für Workflows und Aktivitäten bleiben unverändert. |
 | `connection_timeout` | "10s" | Verbindungs-Timeout |
 | `keep_alive_time` | "30s" | Keep-Alive-Intervall |
 | `keep_alive_timeout` | "10s" | Keep-Alive-Timeout |
