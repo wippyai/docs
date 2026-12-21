@@ -324,7 +324,7 @@ local child = assert(process.with_options({terminal = grant})
     :spawn_monitored("app:child", "app:workers"))
 ```
 
-Admission consumes the grant transactionally: a rejected start restores an unresolved grant, while a process that has resolved the port consumes it permanently. A host that does not support terminal attachments rejects the spawn instead of dropping the option. See [Processes](lua/core/process.md#spawner-with-options).
+A rejected start leaves the grant usable; once the process has opened the port, the grant is consumed. `view:grant()` returns an error while a producer is attached and a new grant after it has exited. A host that does not support terminal attachments rejects the spawn instead of dropping the option. See [Processes](lua/core/process.md#spawner-with-options).
 
 **Returns:** `string, error`
 

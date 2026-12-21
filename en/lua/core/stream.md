@@ -1,13 +1,13 @@
 ---
 title: "Streams"
-description: "Stream read/write operations for handling data efficiently. Stream objects are obtained from other modules (HTTP, filesystem, etc.)."
+description: "Stream read/write operations for handling data efficiently. Read and write chunks, inspect capabilities, and handle scanner errors."
 ---
 
 # Streams
 <secondary-label ref="function"/>
 <secondary-label ref="process"/>
 
-Streams provide incremental I/O for HTTP, filesystem, and other modules. The modules that own the underlying data create stream objects. This page is an API reference; the scanner loop uses an application-defined `process(token)` callback.
+Streams provide incremental I/O for sources such as HTTP request bodies. The modules that own the underlying data create stream objects. This page is an API reference; the scanner loop uses an application-defined `process(token)` callback.
 
 ## Obtaining a Stream
 
@@ -15,15 +15,9 @@ Streams provide incremental I/O for HTTP, filesystem, and other modules. The mod
 -- From HTTP request body
 local stream, err = req:stream()
 if err then return nil, err end
-
--- From filesystem
-local fs = require("fs")
-local volume, err = fs.get("app:data")
-if err then return nil, err end
-
-local stream, err = volume:open("/file.txt", "r")
-if err then return nil, err end
 ```
+
+A [filesystem](lua/storage/filesystem.md) volume returns an `fs.File` from `volume:open()`, which has its own methods and is not a stream.
 
 ## Reading
 
@@ -33,9 +27,11 @@ local chunk, err = stream:read(size)
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `size` | integer | Bytes to read (0 = default 32KB chunk) |
+| `size` | integer | Bytes to read (omitted or 0 selects the default 32 KiB chunk) |
 
 **Returns:** `string?, error?` — `nil, nil` on EOF
+
+A read returns at most 64 KiB and can return less than requested. Read until EOF.
 
 ## Writing
 
@@ -48,6 +44,8 @@ local bytes, err = stream:write(data)
 | `data` | string | Data to write |
 
 **Returns:** `integer, error` — bytes written
+
+A failed write can already have written part of the data.
 
 ## Seeking
 
@@ -68,7 +66,7 @@ local pos, err = stream:seek(whence, offset)
 local ok, err = stream:flush()
 ```
 
-`flush` writes buffered data to the underlying destination.
+`flush` writes buffered data to the underlying destination. It succeeds without effect when the stream has no buffer.
 
 ## Stream Information
 
@@ -79,7 +77,7 @@ local info, err = stream:stat()
 | Field | Type | Description |
 |-------|------|-------------|
 | `size` | integer | Total size (-1 if unknown) |
-| `position` | integer | Current position |
+| `position` | integer | Current position in bytes (-1 when unavailable) |
 | `readable` | boolean | Can read |
 | `writable` | boolean | Can write |
 | `seekable` | boolean | Can seek |
@@ -90,7 +88,7 @@ local info, err = stream:stat()
 local ok, err = stream:close()
 ```
 
-`close` releases the stream's resources and can be called more than once.
+`close` releases the stream's resources. Call it once: closing again returns `false, error`.
 
 ## Scanner
 
