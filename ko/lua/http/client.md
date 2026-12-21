@@ -190,8 +190,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- form field name
             filename = "report.pdf",  -- original filename
-            content = pdf_data,       -- file content
-            content_type = "application/pdf"
+            content = pdf_data        -- file content
         }
     }
 })
@@ -208,9 +207,9 @@ if err then return nil, err end
 
 *`content` 또는 `reader` 중 하나가 필수입니다.
 
-고정된 런타임은 전송 전에 `reader`를 메모리로 모두 읽고 닫지 않으며, EOF가 아닌 읽기 실패를 별도로 노출하지 않습니다. 이미 크기가 제한된 데이터에는 `content`를 사용하고 요청 후 호출자가 소유한 reader를 닫으세요. `content_type` 필드는 파싱되지만 런타임 `v0.3.32a`에서 전달되지 않습니다.
+`reader`는 전송 전에 메모리로 모두 읽습니다. 읽기에 실패하면 호출은 `nil, error`를 반환하고 아무것도 전송하지 않습니다. 클라이언트는 reader를 닫지 않으므로 요청 후 직접 닫으세요. `content_type` 필드는 전달되지 않으며 업로드 파트는 항상 `application/octet-stream`을 사용합니다.
 
-reader 기반 파일은 이 릴리스에서 단일 요청 호출만 지원합니다. `request_batch`는 `content`를 전달하지만 파싱된 `reader`는 버리므로 배치 파일 업로드는 `files[].content`를 제공해야 합니다.
+`request_batch`는 `reader`를 허용하지 않고 배치 전체를 거부합니다. 대신 `content`를 전달하세요.
 
 ### 타임아웃
 
@@ -362,16 +361,12 @@ if not responses then
     return nil, batch_errors  -- whole-batch dispatch or validation failure
 end
 
-if batch_errors then
-    for i = 1, #requests do
-        local err = batch_errors[i]
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- All succeeded
-    for i, resp in ipairs(responses) do
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
     end
 end
@@ -469,8 +464,9 @@ local resp, err = http_client.get("http://192.168.1.1/admin")
 | 안전하지 않은 TLS 거부 | `errors.PERMISSION_DENIED` | 아니오 |
 | 잘못된 배치 항목, 배치 스트리밍 또는 잘못된 URI escape | `errors.INVALID` | 아니오 |
 | 컨텍스트 없음 | `errors.INTERNAL` | 아니오 |
-| 잘못된 전송 URL 또는 네트워크 실패 | `errors.INTERNAL` | 예 |
-| 타임아웃 | `errors.INTERNAL` | 예 |
+| 잘못되었거나 지원되지 않는 URL, 기타 전송 실패 | `errors.INTERNAL` | 예 |
+| 연결, DNS 또는 TLS 실패 | `errors.UNAVAILABLE` | 예 |
+| 타임아웃 | `errors.TIMEOUT` | 예 |
 
 지원되지 않는 옵션 값은 구조화된 에러 대신 무시되는 경우가 많습니다. 잘못된 Lua 인자 타입과 빈 배치는 Lua 인자 에러를 발생시킵니다.
 

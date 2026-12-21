@@ -120,10 +120,10 @@ Cada `parameter.name` coincide con un requirement; su `value` se inyecta en los 
 
 Cómo se enlaza un nombre de parámetro con un requirement:
 
-- **Nombre simple** (`target_db`) coincide con un requirement de ese nombre perteneciente al componente que se está montando. No cruza a requirements de otro módulo.
+- Un nombre simple como `target_db` coincide con todos los requisitos de ese nombre en el espacio de nombres declarado por `ns.definition` del componente y en sus espacios secundarios.
 - **Nombre cualificado** (`acme.jobs:target_db`) coincide exactamente con ese ID. Úsalo para desambiguar al conectar dependencias transitivas.
 
-Si dos dependencias proporcionan valores **distintos** para el mismo requirement, se informa de un conflicto; los valores idénticos son válidos.
+Para cada ID de requisito coincidente, los valores asignados en la raíz del despliegue tienen prioridad sobre los de las dependencias transitivas. Los valores restantes deben coincidir también en el tipo. Por ejemplo, `8080` y `"8080"` entran en conflicto. Un nombre cualificado limita las coincidencias sin cambiar la prioridad.
 
 ## Cuándo se resuelven los valores
 

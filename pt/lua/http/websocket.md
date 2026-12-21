@@ -200,7 +200,11 @@ while true do
     }
 
     if r.channel == timeout then
-        client:ping()  -- Keep-alive
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         timeout, timeout_err = time.after("30s")
         if timeout_err then
             client:close()
@@ -243,8 +247,8 @@ if close_err then return nil, close_err end
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `code` | number | Código de fechamento (1000-4999), padrão 1000 |
-| `reason` | string | Motivo do fechamento (opcional) |
+| `code` | number | Código de fechamento (1000–1003, 1005, 1007–1014 ou 3000–4999), padrão 1000. Um código inválido retorna `nil, error` e a conexão continua aberta |
+| `reason` | string | Motivo do fechamento (opcional), UTF-8 válido com até 123 bytes |
 
 Suspende até que o frame de close seja enviado.
 
@@ -370,7 +374,11 @@ if encode_err then
     client:close()
     return nil, encode_err
 end
-client:send(subscribe_payload)
+local sent, send_err = client:send(subscribe_payload)
+if not sent then
+    client:close()
+    return nil, send_err
+end
 
 local ch, channel_err = client:channel()
 if channel_err then
@@ -391,7 +399,11 @@ while true do
     }
 
     if r.channel == heartbeat then
-        client:ping()
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         heartbeat, heartbeat_err = time.after("30s")
         if heartbeat_err then
             client:close()

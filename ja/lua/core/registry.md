@@ -31,6 +31,26 @@ local registry = require("registry")
 
 `dependency_root`は`changes:create()`と`changes:update()`が受け付ける書き込み側フィールド。`ns.dependency`エントリをデプロイメントルートとしてマークするブール値。エントリAPIから返されることはなく、レジストリ所有の状態は[`snap:state()`](lua/core/registry.md#snapshot-state)を通じて読み取る。
 
+## ファイルから定義を読み込む
+
+独立した`loader`モジュールは、レジストリを変更せずにエントリファイルを読み込みます。`modules`に`loader`を追加し、ファイルシステムエントリのIDを渡します。パスはそのファイルシステムからの相対パスです:
+
+```lua
+local loader = require("loader")
+
+local source, err = loader.new("app:definitions")
+if err then return nil, err end
+
+local entries, load_err = source:load_directory("services")
+if load_err then return nil, load_err end
+
+for _, entry in ipairs(entries) do
+    print(entry.id, entry.kind)
+end
+```
+
+`source:load_file(path)`は単一のファイルを読み込みます。どちらのメソッドもエントリの配列、または`nil`とエラーを返します。
+
 ## エントリの取得
 
 ```lua

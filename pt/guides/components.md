@@ -120,10 +120,10 @@ Cada `parameter.name` corresponde a um requirement; seu `value` é o que é inje
 
 Como um nome de parâmetro se vincula a um requirement:
 
-- **Nome simples** (`target_db`) corresponde a um requirement com esse nome pertencente ao componente sendo montado. Não cruza para os requirements de um módulo diferente.
+- Um nome simples como `target_db` corresponde a todos os requisitos com esse nome no namespace declarado pela `ns.definition` do componente e nos namespaces filhos.
 - **Nome qualificado** (`acme.jobs:target_db`) corresponde exatamente a esse id de requirement. Use-o para desambiguar ao ligar dependências transitivas.
 
-Se duas dependências fornecem valores **diferentes** para o mesmo requirement, isso é um conflito e é reportado (valores idênticos são aceitáveis).
+Para cada ID de requisito correspondente, os valores atribuídos na raiz da implantação têm prioridade sobre os das dependências transitivas. Os valores restantes devem coincidir inclusive no tipo. Por exemplo, `8080` e `"8080"` entram em conflito. Um nome qualificado restringe as correspondências sem mudar a prioridade.
 
 ## Quando os valores resolvem
 

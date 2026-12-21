@@ -59,7 +59,7 @@ return require("migration").define(function()
     migration("Create users table", function()
         database("sqlite", function()
             up(function(db)
-                local ok, err = db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    INTEGER PRIMARY KEY,
                         name  TEXT NOT NULL,
@@ -70,23 +70,26 @@ return require("migration").define(function()
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
 
         database("postgres", function()
             up(function(db)
-                db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    SERIAL PRIMARY KEY,
                         name  TEXT NOT NULL,
                         email TEXT NOT NULL UNIQUE
                     )
                 ]])
+                if err then error(err) end
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
     end)
@@ -115,7 +118,7 @@ end)
 | `up(fn)` / `down(fn)` | 定义正向和回滚函数 |
 | `after(fn)` | 可选的迁移后钩子（同一事务） |
 
-每个 `up`/`down`/`after` 函数接收的是事务对象，而非原始连接。三个操作都在单一事务中运行，出错时会回滚。
+在普通迁移中，`up` 和可选的 `after` 接收同一个事务。回退迁移时，`down` 在单独的事务中执行。请检查每次 SQL 调用的结果，出现错误时调用 `error(err)` 中止操作。
 
 ### 事务方法
 
@@ -128,7 +131,9 @@ local stmt, err  = db:prepare(sql)          -- prepared statement
 始终使用参数化查询：
 
 ```lua
-db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+-- SQLite
+local _, err = db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+if err then error(err) end
 ```
 
 ### 错误处理
@@ -183,6 +188,10 @@ local status = runner:status()   -- list applied + pending migrations
 |--------|-------------|
 | `tags` | 标签数组；仅考虑 `meta.tags` 与之有交集的迁移 |
 
+### `runner:run_next(options)`
+
+尝试执行与非空 `allowed_ids` 列表匹配的第一个待执行迁移。当前 ID 和已声明的别名都可以匹配。空列表不限制选择。如果没有允许的 ID，请跳过调用。`run()` 和 `get_next_migration()` 会忽略此列表。
+
 ### `runner:rollback(options)`
 
 按与应用相反的顺序回滚已应用的迁移。不带选项时，它只回滚最近应用的那一个迁移：
@@ -198,7 +207,7 @@ runner:rollback({ allowed_ids = { "app:01_create_users_table" } }) -- restrict t
 | 选项 | 说明 |
 |--------|-------------|
 | `count` | 要回滚的迁移数量；默认为 `1` |
-| `allowed_ids` | 迁移 id 数组；只有这些 id 有资格被回滚 |
+| `allowed_ids` | 非空列表会先按当前 ID 或别名筛选，再应用 `count`。空列表允许所有候选迁移。 |
 
 ### `runner:status(options)`
 

@@ -42,12 +42,25 @@ Dienste registrieren sich beim Supervisor mit einem `lifecycle`-Block. Für Proz
 | Feld | Standard | Beschreibung |
 |------|----------|--------------|
 | `auto_start` | `false` | Beim Start des Supervisors automatisch starten |
-| `startup` | `required` | Startrichtlinie für eine Auto-Start-Wurzel: `required` blockiert den Boot bei Fehlern; `optional` darf fehlschlagen und weitere Versuche ausführen, ohne unabhängige Zweige zu blockieren |
+| `startup` | `required` | `required` blockiert bei Fehlern. `optional` erlaubt unabhängigen Zweigen den Start. `complete` wartet auf den erfolgreichen Abschluss. |
 | `start_timeout` | `10s` | Maximale erlaubte Zeit für den Start |
 | `stop_timeout` | `10s` | Maximale Zeit für Graceful Shutdown |
 | `stable_threshold` | `5s` | Laufzeit bevor Dienst als stabil gilt |
-| `requires` | `[]` | Dienste, die zuerst laufen müssen (Legacy-Alias: `depends_on`) |
-| `startup` | `required` | `required` meldet einen fehlgeschlagenen oder blockierten Auto-Start als Transaktionsfehler; `optional` lässt den Dienst im Hintergrund weiter versuchen, ohne den Batch scheitern zu lassen |
+| `requires` | `[]` | Voraussetzungen für den Start (auch `depends_on`) |
+
+### Einmalige Startvoraussetzungen
+
+Konfigurieren Sie für einen einmaligen Startschritt den Eintrag `process.service` wie folgt.
+
+```yaml
+lifecycle:
+  auto_start: true
+  startup: complete
+```
+
+Eine normale Lua-Rückkehr erfüllt die Voraussetzung, auch bei `return false` oder `return {ok = false}`. Melden Sie Fehler mit `error(err)`, damit der Start fehlschlägt und der Befehl ausbleibt. Ein Abbruch vor dem Abschluss lässt den Start ebenfalls scheitern.
+
+Beim Neustart eines abhängigen Dienstes bleibt der erfolgreiche Abschluss gültig. Ein ersetzter oder erneut gestarteter Startschritt muss wieder erfolgreich enden.
 
 ## Abhängigkeitsauflösung
 
@@ -64,7 +77,7 @@ graph LR
     C --> E[Cache]
 ```
 
-Abhängigkeiten starten vor Abhängigen. Wenn Dienst C von A und B abhängt, müssen sowohl A als auch B den `Running`-Zustand erreichen, bevor C startet.
+Hängt C von A und B ab, muss jeder dieser Dienste laufen oder bei `startup: complete` erfolgreich beendet sein, bevor C startet.
 
 <tip>
 Sie müssen Infrastruktur-Einträge wie Datenbanken nicht in <code>requires</code> deklarieren. Der Supervisor extrahiert Abhängigkeiten automatisch aus Registry-Referenzen in Ihrer Entry-Konfiguration.
