@@ -196,8 +196,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- form field name
             filename = "report.pdf",  -- original filename
-            content = pdf_data,       -- file content
-            content_type = "application/pdf"
+            content = pdf_data        -- file content
         }
     }
 })
@@ -214,14 +213,9 @@ if err then return nil, err end
 
 *Se requiere `content` o `reader`.
 
-El runtime fijado lee por completo un `reader` en memoria antes del dispatch, no lo
-cierra y no informa por separado de fallos distintos de EOF; puede enviar los bytes
-acumulados antes del fallo. Prefiere `content` para datos ya limitados y cierra los
-readers propiedad del caller. En `v0.3.32a`, `content_type` se analiza pero no se reenvía.
+Un `reader` se lee por completo en memoria antes de enviar la solicitud. Si la lectura falla, la llamada devuelve `nil, error` y no se envía nada. El cliente no cierra el reader; ciérrelo después de la solicitud. `content_type` no se reenvía; las partes subidas usan siempre `application/octet-stream`.
 
-Los archivos respaldados por reader solo se admiten en llamadas individuales.
-`request_batch` reenvía `content` pero descarta un `reader`; las cargas en lote deben
-usar `content`.
+`request_batch` no acepta un `reader` y rechaza el lote completo; use `content` en su lugar.
 
 ### Timeout
 
@@ -376,16 +370,12 @@ if not responses then
     return nil, batch_errors  -- whole-batch dispatch or validation failure
 end
 
-if batch_errors then
-    for i = 1, #requests do
-        local err = batch_errors[i]
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- All succeeded
-    for i, resp in ipairs(responses) do
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
     end
 end
@@ -483,8 +473,9 @@ Consulte [Modelo de Seguridad](system/security.md) para configuración de politi
 | TLS inseguro denegado | `errors.PERMISSION_DENIED` | no |
 | Elemento de lote, streaming en lote o escape URI no válido | `errors.INVALID` | no |
 | Sin contexto | `errors.INTERNAL` | no |
-| URL de transporte malformada o fallo de red | `errors.INTERNAL` | sí |
-| Timeout | `errors.INTERNAL` | si |
+| URL malformada o no admitida, otro fallo de transporte | `errors.INTERNAL` | sí |
+| Fallo de conexión, DNS o TLS | `errors.UNAVAILABLE` | sí |
+| Timeout | `errors.TIMEOUT` | sí |
 
 ```lua
 local resp, err = http_client.get(url)

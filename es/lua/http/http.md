@@ -248,7 +248,7 @@ if is_xml then
 end
 
 -- Avoid logging raw request bodies; record only non-sensitive metadata.
-logger.debug("Request body read", {length = #body})
+logger:debug("Request body read", {length = #body})
 ```
 
 `body()`, `body_json()`, `stream()` y `parse_multipart()` consumen el mismo cuerpo.
@@ -307,7 +307,7 @@ los handlers que la admitan deben intentar el reader elegido y tratar su error.
 
 ### `is_content_type`
 
-Comprueba si la solicitud tiene el tipo de contenido indicado.
+Comprueba si el header Content-Type empieza por el texto indicado. La comparación distingue mayúsculas y minúsculas.
 
 ```lua
 local is_json, type_check_err = req:is_content_type("application/json")
@@ -467,9 +467,9 @@ if close_err then return nil, close_err end
 
 ### `set_status`
 
-Establece el código de estado. `set_status()` también confirma inmediatamente los
-headers. Llama primero a `set_header()`, `set_content_type()` o `set_transfer()`;
-los cambios posteriores devuelven `errors.INVALID`.
+Establece el código de estado.
+
+El estado y los headers se envían con la primera escritura o flush, o cuando el handler retorna. Hasta entonces ambos pueden cambiarse; después, un cambio devuelve `errors.INVALID`.
 
 ```lua
 local status_err = res:set_status(http.STATUS.CREATED)

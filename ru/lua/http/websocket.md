@@ -146,7 +146,11 @@ while true do
     }
 
     if r.channel == timeout then
-        client:ping()  -- Keep-alive
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         timeout = time.after("30s")
     else
         local data = json.decode(r.value.data)
@@ -177,8 +181,8 @@ client:close(websocket.CLOSE_CODES.INTERNAL_ERROR, "Processing failed")
 
 | Параметр | Тип | Описание |
 |----------|-----|----------|
-| `code` | number | Код закрытия (1000-4999), по умолчанию 1000 |
-| `reason` | string | Причина закрытия (опционально) |
+| `code` | number | Код закрытия (1000–1003, 1005, 1007–1014 или 3000–4999), по умолчанию 1000. При недопустимом коде возвращается `nil, error`, а соединение остаётся открытым |
+| `reason` | string | Причина закрытия (опционально), корректный UTF-8 длиной до 123 байт |
 
 Приостанавливает выполнение до отправки кадра закрытия.
 
@@ -285,7 +289,11 @@ while true do
     }
 
     if r.channel == heartbeat then
-        client:ping()
+        local alive, ping_err = client:ping()
+        if not alive then
+            client:close()
+            return nil, ping_err
+        end
         heartbeat = time.after("30s")
     elseif not r.ok then
         break  -- Соединение закрыто
