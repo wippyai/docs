@@ -47,7 +47,7 @@ end
 | `err:retryable()` | boolean/nil | Можно ли повторить операцию |
 | `err:details()` | table/nil | Структурированные метаданные |
 | `err:stack()` | string | Lua стек трейс |
-| `tostring(err)` | string | Полное представление |
+| `tostring(err)` | string | Сообщение об ошибке |
 
 ## Проверка типа
 

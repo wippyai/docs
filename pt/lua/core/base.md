@@ -358,7 +358,6 @@ Os seguintes recursos padrão de Lua não estão disponíveis nos processos do W
 | `os.execute`, `os.exit`, `os.getenv`, `os.remove`, `os.rename`, `os.tmpname` | Use módulos [Command Execution](lua/dynamic/exec.md), [Environment](lua/system/env.md) |
 | `string.dump` | Não disponível |
 | `debug.*` | Não disponível |
-| `utf8.*` | Não disponível |
 | `package.loadlib` | Bibliotecas nativas não suportadas |
 
 ## Veja Também

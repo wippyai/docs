@@ -57,7 +57,7 @@ if err then
 end
 local meeting = time.date(2024, time.JANUARY, 15, 14, 0, 0, 0, ny)
 
--- Defaults to local timezone if not specified
+-- Defaults to UTC if no location is given
 local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 ```
 
@@ -70,7 +70,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 | `minute` | number | Minuto (0-59) |
 | `second` | number | Segundo (0-59) |
 | `nanosecond` | number | Nanosegundo (0-999999999) |
-| `location` | Location | Zona horaria (opcional, por defecto local) |
+| `location` | Location | Zona horaria (opcional, por defecto UTC) |
 
 **Devuelve:** `Time`
 
@@ -110,7 +110,7 @@ end
 -- Parse custom format
 local t, err = time.parse("2006-01-02", "2024-12-29")
 local t, err = time.parse("15:04:05", "14:30:00")
-local t, err = time.parse("2006-01-02 15:04:05 MST", "2024-12-29 14:30:00 EST")
+local t, err = time.parse("2006-01-02 15:04:05 -0700", "2024-12-29 14:30:00 -0500")
 
 -- Parse in specific timezone
 local ny, _ = time.load_location("America/New_York")
@@ -121,7 +121,7 @@ local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 |-----------|------|-------------|
 | `layout` | string | Patrón de formato de hora de Go |
 | `value` | string | Cadena que se analizará |
-| `location` | Location | Zona horaria por defecto (opcional) |
+| `location` | Location | Zona horaria para valores sin zona (opcional, por defecto UTC) |
 
 **Devuelve:** `Time, error`
 
@@ -226,7 +226,7 @@ t:is_zero()     -- true if zero value
 local t = time.now()
 
 t:utc()                    -- convert to UTC
-t:in_local()               -- convert to local timezone
+t:in_local()               -- UTC
 t:in_location(ny)          -- convert to specific timezone
 t:location()               -- get current Location
 t:location():string()      -- get timezone name
@@ -235,7 +235,7 @@ t:location():string()      -- get timezone name
 | Método | Parámetros | Devuelve | Descripción |
 |--------|------------|----------|-------------|
 | `utc()` | - | Time | Convertir a UTC |
-| `in_local()` | - | Time | Convertir a zona horaria local |
+| `in_local()` | - | Time | Convertir a UTC |
 | `in_location(loc)` | Location | Time | Convertir a una zona horaria especificada |
 | `location()` | - | Location | Devolver la zona horaria actual |
 
@@ -346,7 +346,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0, ist)
 
 ```lua
 time.utc      -- UTC timezone
-time.localtz  -- Local system timezone
+time.localtz  -- UTC
 ```
 
 ## Programación

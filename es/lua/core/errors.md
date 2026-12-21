@@ -49,7 +49,7 @@ end
 | `err:retryable()` | boolean/nil | Si la operación puede reintentarse |
 | `err:details()` | table/nil | Metadatos estructurados |
 | `err:stack()` | string | Traza de pila Lua |
-| `tostring(err)` | string | Representación completa |
+| `tostring(err)` | string | Mensaje de error |
 
 ## Comprobación de la clase
 
