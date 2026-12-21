@@ -1,6 +1,6 @@
 ---
 title: "Excel Spreadsheets"
-description: "Read and write Microsoft Excel files (.xlsx). Create workbooks, manage sheets, read cell values, and generate reports with formatting support."
+description: "Read and write Microsoft Excel files (.xlsx). Create workbooks, manage sheets, read cell values, and export reports."
 ---
 
 # Excel Spreadsheets
@@ -9,7 +9,7 @@ description: "Read and write Microsoft Excel files (.xlsx). Create workbooks, ma
 <secondary-label ref="io"/>
 <secondary-label ref="external"/>
 
-Read and write Microsoft Excel files (.xlsx). Create workbooks, manage sheets, read cell values, and generate reports with formatting support.
+Read and write Microsoft Excel files (.xlsx). Create workbooks, manage sheets, read cell values, and export reports.
 
 ## Loading
 
@@ -21,26 +21,25 @@ local excel = require("excel")
 
 ### New Workbook
 
-Creates a new empty Excel workbook.
+Creates an in-memory workbook with one sheet named `Sheet1`. Use `bytes()` or `write_to()` to export it before closing.
 
 ```lua
 local wb, err = excel.new()
-if err then
-    return nil, err
-end
+if err then return nil, err end
 
--- Create sheets and add data
-wb:new_sheet("Report")
-wb:set_cell_value("Report", "A1", "Title")
-
+local err = wb:set_cell_value("Sheet1", "A1", "Title")
+if err then wb:close() return nil, err end
+local data, err = wb:bytes()
 wb:close()
+if err then return nil, err end
+return data
 ```
 
 **Returns:** `Workbook, error`
 
 ### Open Workbook
 
-Opens an Excel workbook from a reader object.
+Opens a workbook from a reader such as an open file. The whole input is read into memory, so the file can be closed right after opening. A path or a byte string raises an argument error.
 
 ```lua
 local fs = require("fs")
@@ -56,19 +55,14 @@ if err then
 end
 
 local wb, err = excel.open(file)
-if err then
-    file:close()
-    return nil, err
-end
+local _, close_err = file:close()
+if err then return nil, err end
+if close_err then wb:close() return nil, close_err end
 
--- Read data from workbook
-local rows = wb:get_rows("Sheet1")
-for i, row in ipairs(rows) do
-    print("Row " .. i .. ": " .. table.concat(row, ", "))
-end
-
+local rows, err = wb:get_rows("Sheet1")
 wb:close()
-file:close()
+if err then return nil, err end
+return rows
 ```
 
 | Parameter | Type | Description |
@@ -81,18 +75,20 @@ file:close()
 
 ### Create Sheet
 
-Creates a new sheet or returns existing sheet index.
+Creates a sheet and returns its zero-based index. An existing name, compared without case, returns the index of that sheet.
 
 ```lua
-local wb = excel.new()
+local wb, err = excel.new()
+if err then return nil, err end
 
--- Create sheets
-local idx1 = wb:new_sheet("Summary")
-local idx2 = wb:new_sheet("Details")
-local idx3 = wb:new_sheet("Charts")
+local index, err = wb:new_sheet("Summary")
+if err then wb:close() return nil, err end
+local sheets, err = wb:get_sheet_list()
+wb:close()
+if err then return nil, err end
 
--- If sheet exists, returns its index
-local existing = wb:new_sheet("Summary")  -- returns same as idx1
+-- Sheet1 is first, so Summary has index 1 and occupies sheets[2].
+assert(sheets[index + 1] == "Summary")
 ```
 
 | Parameter | Type | Description |
@@ -106,17 +102,17 @@ local existing = wb:new_sheet("Summary")  -- returns same as idx1
 Returns list of all sheet names in workbook.
 
 ```lua
-local wb = excel.new()
-wb:new_sheet("Sales")
-wb:new_sheet("Expenses")
-wb:new_sheet("Summary")
+local wb, err = excel.new()
+if err then return nil, err end
 
-local sheets = wb:get_sheet_list()
--- sheets = {"Sheet1", "Sales", "Expenses", "Summary"}
-
-for _, name in ipairs(sheets) do
-    print("Sheet:", name)
+for _, name in ipairs({"Sales", "Expenses", "Summary"}) do
+    local _, err = wb:new_sheet(name)
+    if err then wb:close() return nil, err end
 end
+local sheets, err = wb:get_sheet_list()
+wb:close()
+if err then return nil, err end
+return sheets  -- {"Sheet1", "Sales", "Expenses", "Summary"}
 ```
 
 **Returns:** `string[], error`
@@ -125,28 +121,26 @@ end
 
 ### Set Cell Value
 
-Sets value of a single cell.
+Sets one cell. The only return value is an error, or `nil` on success.
 
 ```lua
-local wb = excel.new()
-wb:new_sheet("Data")
+local wb, err = excel.new()
+if err then return nil, err end
 
--- Set different value types
-wb:set_cell_value("Data", "A1", "Product Name")  -- string
-wb:set_cell_value("Data", "B1", "Price")         -- string
-wb:set_cell_value("Data", "C1", "In Stock")      -- string
-
-wb:set_cell_value("Data", "A2", "Widget")
-wb:set_cell_value("Data", "B2", 29.99)           -- number
-wb:set_cell_value("Data", "C2", true)            -- boolean
-
-wb:set_cell_value("Data", "A3", "Gadget")
-wb:set_cell_value("Data", "B3", 49.99)
-wb:set_cell_value("Data", "C3", false)
-
--- Cell references support columns beyond Z
-wb:set_cell_value("Data", "AA1", "Extended Column")
-wb:set_cell_value("Data", "AB100", "Far cell")
+local _, err = wb:new_sheet("Data")
+if err then wb:close() return nil, err end
+for _, cell in ipairs({
+    {"A1", "Product"}, {"B1", "Price"}, {"C1", "In Stock"},
+    {"A2", "Widget"}, {"B2", 29.99}, {"C2", false},
+    {"AA1", "Extended Column"}
+}) do
+    local write_err = wb:set_cell_value("Data", cell[1], cell[2])
+    if write_err then wb:close() return nil, write_err end
+end
+local data, err = wb:bytes()
+wb:close()
+if err then return nil, err end
+return data
 ```
 
 | Parameter | Type | Description |
@@ -162,31 +156,22 @@ wb:set_cell_value("Data", "AB100", "Far cell")
 Gets all rows from a sheet as 2D array.
 
 ```lua
-local wb = excel.new()
-wb:new_sheet("Report")
-wb:set_cell_value("Report", "A1", "Name")
-wb:set_cell_value("Report", "B1", "Score")
-wb:set_cell_value("Report", "A2", "Alice")
-wb:set_cell_value("Report", "B2", 95)
-wb:set_cell_value("Report", "A3", "Bob")
-wb:set_cell_value("Report", "B3", 87)
+local wb, err = excel.new()
+if err then return nil, err end
 
+local _, err = wb:new_sheet("Report")
+if err then wb:close() return nil, err end
+for _, cell in ipairs({
+    {"A1", "Name"}, {"B1", "Score"},
+    {"A2", "Alice"}, {"B2", 95}
+}) do
+    local write_err = wb:set_cell_value("Report", cell[1], cell[2])
+    if write_err then wb:close() return nil, write_err end
+end
 local rows, err = wb:get_rows("Report")
-if err then
-    return nil, err
-end
-
--- rows[1] = {"Name", "Score"}
--- rows[2] = {"Alice", "95"}
--- rows[3] = {"Bob", "87"}
-
-for i, row in ipairs(rows) do
-    if i == 1 then
-        print("Headers:", row[1], row[2])
-    else
-        print("Data:", row[1], "scored", row[2])
-    end
-end
+wb:close()
+if err then return nil, err end
+return rows  -- {{"Name", "Score"}, {"Alice", "95"}}
 ```
 
 | Parameter | Type | Description |
@@ -195,13 +180,14 @@ end
 
 **Returns:** `string[][], error`
 
-All cell values returned as strings. Booleans as "TRUE" or "FALSE", numbers as string representation.
+All cell values are strings; booleans are `"TRUE"` and `"FALSE"`. An empty cell before a filled one is `""`; trailing empty cells are left out.
 
 ### Stream Rows
 
-`wb:rows(sheet)` opens a streaming cursor over one sheet. The sheet is decoded incrementally in constant memory, unlike `get_rows` which materializes the entire sheet:
+`wb:rows(sheet)` opens a streaming cursor over one sheet. It reads the rows in batches instead of collecting them all in one table as `get_rows` does.
 
 ```lua
+-- The caller owns the open workbook.
 local cursor, err = wb:rows("Report")
 if err then
     return nil, err
@@ -217,58 +203,55 @@ while true do
         break                       -- end of sheet
     end
     for _, row in ipairs(batch) do
-        process(row)
+        print(table.concat(row, ", "))
     end
 end
-cursor:close()
+local close_err = cursor:close()
+if close_err then return nil, close_err end
 ```
 
 | Method | Description |
 |--------|-------------|
 | `cursor:read(n?)` | Read the next batch of up to `n` rows (default 1, max 10000). Returns `string[][], error`; `nil, nil` at end of sheet |
-| `cursor:close()` | Release the cursor (idempotent; cursors also close with the workbook) |
+| `cursor:close()` | Release the cursor (idempotent; active cursors also close with the workbook) |
 
-Cell values format identically to `get_rows`. Empty rows come back as empty tables, and trailing empty rows are preserved rather than trimmed. After end-of-sheet or an error, subsequent reads keep returning that same state.
+Cell values format identically to `get_rows`. Empty rows come back as empty tables, and trailing empty rows are preserved rather than trimmed.
+
+A count that is not a positive integer returns `errors.INVALID` without advancing. After the end of the sheet or a read error, further reads repeat that result. Reading a closed cursor returns an error.
 
 ## File Operations
 
 ### Write to File
 
-Writes workbook to a writer object.
+Writes the workbook to an open file. A failed write can leave a partial file.
 
 ```lua
 local fs = require("fs")
-local wb = excel.new()
-
--- Build report
-wb:new_sheet("Monthly Report")
-wb:set_cell_value("Monthly Report", "A1", "Month")
-wb:set_cell_value("Monthly Report", "B1", "Revenue")
-wb:set_cell_value("Monthly Report", "A2", "January")
-wb:set_cell_value("Monthly Report", "B2", 45000)
-wb:set_cell_value("Monthly Report", "A3", "February")
-wb:set_cell_value("Monthly Report", "B3", 52000)
-
--- Write to file
 local vol, err = fs.get("app:output")
-if err then
-    wb:close()
-    return nil, err
+if err then return nil, err end
+
+local wb, err = excel.new()
+if err then return nil, err end
+
+local _, err = wb:new_sheet("Monthly Report")
+if err then wb:close() return nil, err end
+for _, cell in ipairs({
+    {"A1", "Month"}, {"B1", "Revenue"},
+    {"A2", "January"}, {"B2", 45000}
+}) do
+    local write_err = wb:set_cell_value("Monthly Report", cell[1], cell[2])
+    if write_err then wb:close() return nil, write_err end
 end
 
 local file, err = vol:open("/reports/monthly.xlsx", "w")
-if err then
-    wb:close()
-    return nil, err
-end
+if err then wb:close() return nil, err end
 
-local err = wb:write_to(file)
-file:close()
+local write_err = wb:write_to(file)
+local _, close_err = file:close()
 wb:close()
-
-if err then
-    return nil, err
-end
+if write_err then return nil, write_err end
+if close_err then return nil, close_err end
+return true
 ```
 
 | Parameter | Type | Description |
@@ -282,24 +265,15 @@ end
 Renders the workbook into an `xlsx` byte string, without a filesystem or a writer. Use it to hand a workbook to an HTTP response, an object store or a queue message.
 
 ```lua
-local cloudstorage = require("cloudstorage")
+local wb, err = excel.new()
+if err then return nil, err end
 
-local wb = excel.new()
-wb:new_sheet("Report")
-wb:set_cell_value("Report", "A1", "Total")
-wb:set_cell_value("Report", "B1", 45000)
-
+local err = wb:set_cell_value("Sheet1", "A1", 45000)
+if err then wb:close() return nil, err end
 local data, err = wb:bytes()
 wb:close()
-if err then
-    return nil, err
-end
-
-local storage = cloudstorage.get("app.infra:files")
-storage:upload_object("reports/monthly.xlsx", data, {
-    content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-})
-storage:release()
+if err then return nil, err end
+return data
 ```
 
 **Returns:** `string, error`
@@ -313,12 +287,13 @@ Calling `bytes()` on a closed workbook returns an `errors.INTERNAL` error.
 Closes workbook and releases resources.
 
 ```lua
-local wb = excel.new()
--- ... work with workbook ...
-wb:close()
+local wb, err = excel.new()
+if err then return nil, err end
 
+local close_err = wb:close()
+if close_err then return nil, close_err end
 -- Safe to call multiple times
-wb:close()
+return wb:close()
 ```
 
 **Returns:** `error`
@@ -330,7 +305,9 @@ wb:close()
 | No context | `errors.INTERNAL` | no |
 | Invalid workbook | `errors.INVALID` | no |
 | Workbook closed | `errors.INTERNAL` (`errors.INVALID` from `rows`) | no |
-| Not a writer (`write_to`) | `errors.INTERNAL` | no |
+| Invalid batch size, or read from a closed cursor | `errors.INVALID` | no |
+| `write_to` target is not a userdata | raised as an argument error | no |
+| `write_to` target is not writable | `errors.INTERNAL` | no |
 | Not a reader (`open`) | raised as an argument error | no |
 | Invalid Excel file | `errors.INTERNAL` | no |
 | Non-existent sheet | `errors.INTERNAL` (`errors.INVALID` from `rows`) | no |

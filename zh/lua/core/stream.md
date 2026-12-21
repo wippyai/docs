@@ -1,23 +1,19 @@
 ---
 title: "流"
-description: "用于高效处理数据的流读写操作。Stream 对象从其他模块（HTTP、文件系统等）获取。"
+description: "用于高效处理数据的流读写操作。Stream 对象从其他模块（HTTP 等）获取。"
 ---
 
 # 流
 <secondary-label ref="function"/>
 <secondary-label ref="process"/>
 
-用于高效处理数据的流读写操作。Stream 对象从其他模块（HTTP、文件系统等）获取。
+用于高效处理数据的流读写操作。Stream 对象从其他模块（HTTP 等）获取。
 
 ## 加载
 
 ```lua
 -- 从 HTTP 请求体
 local stream = req:stream()
-
--- 从文件系统
-local fs = require("fs")
-local stream = fs.get("app:data"):open("/file.txt", "r")
 ```
 
 ## 读取

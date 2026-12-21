@@ -20,6 +20,8 @@ For storage configuration, see [Cloud Storage](system/cloudstorage.md).
 local cloudstorage = require("cloudstorage")
 ```
 
+Declare `cloudstorage` in the executable entry's `modules` list.
+
 ## Acquiring Storage
 
 Acquire a cloud storage resource by registry ID:
@@ -245,6 +247,8 @@ storage:release()
 
 **Returns:** `table, error`
 
+Pass the continuation token back with the same listing options. A page can be empty and still have a continuation, so check `is_truncated`.
+
 Result contains `objects`, `is_truncated`, `next_continuation_token`. Each object has `key`, `size`, `etag`, `storage_class`, and optional `last_modified`, `version_id`, and `owner`.
 
 <note>
@@ -347,11 +351,11 @@ return deleted
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `keys` | string[] | Array of object keys to delete |
+| `keys` | string[] | Array of non-empty object keys to delete |
 
 **Returns:** `boolean, error`
 
-Every key is attempted. Deleting a key that does not exist is not an error. When the provider reports per-key failures, the call returns a single error naming each failed key and its provider error code.
+S3 accepts at most 1,000 keys per request. Deleting a key that does not exist is not an error. When the provider reports per-key failures, the call returns a single error naming each failed key and its provider error code.
 
 ## Download URLs
 
@@ -424,13 +428,17 @@ return {upload_url = url}
 A single presigned PUT caps an object at 5 GiB. A presigned multipart upload splits a larger object into parts that a client uploads directly, then assembles them server-side. Multipart is a provider capability: S3 implements it, and providers without it return `errors.UNAVAILABLE`.
 
 ```lua
-local storage = cloudstorage.get("app.infra:files")
+local storage, storage_err = cloudstorage.get("app.infra:files")
+if storage_err then return nil, storage_err end
 
 local mp, err = storage:create_multipart_upload("backups/huge.zip", {
     content_type = "application/zip",
     metadata = { source = "uploader" },
 })
-if err then return nil, err end
+if err then
+    storage:release()
+    return nil, err
+end
 
 local urls, err = storage:presigned_part_urls("backups/huge.zip", mp.upload_id, {
     count = 3,
@@ -438,6 +446,7 @@ local urls, err = storage:presigned_part_urls("backups/huge.zip", mp.upload_id, 
 })
 if err then
     storage:abort_multipart_upload("backups/huge.zip", mp.upload_id)
+    storage:release()
     return nil, err
 end
 
@@ -449,7 +458,11 @@ local done, err = storage:complete_multipart_upload("backups/huge.zip", mp.uploa
 })
 
 storage:release()
+if err then return nil, err end
+return done
 ```
+
+If completion times out, check whether the object exists before repeating or aborting the upload.
 
 ### create_multipart_upload
 
@@ -514,21 +527,29 @@ An upload that is never completed keeps its parts stored, and billed, until it i
 
 ```lua
 local archive = require("archive")
-local storage = cloudstorage.get("app.infra:files")
+local storage, storage_err = cloudstorage.get("app.infra:files")
+if storage_err then return nil, storage_err end
 
 local reader, err = storage:open_reader("uploads/huge.zip", {
     block_size = 8 * 1024 * 1024,
     cache_blocks = 4,
 })
-if err then return nil, err end
+if err then
+    storage:release()
+    return nil, err
+end
 
-local r = assert(archive.open(reader))
+local r, archive_err = archive.open(reader)
+if archive_err then
+    reader:close()
+    storage:release()
+    return nil, archive_err
+end
 for e in r:entries() do
     print(e.name, e.size)
 end
 r:close()
 reader:close()
-
 storage:release()
 ```
 

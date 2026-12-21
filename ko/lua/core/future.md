@@ -91,7 +91,7 @@ end
 
 **반환:** `error, boolean`
 
-operation이 실패하면 `error()`는 non-retryable `INTERNAL` wrapper를 반환합니다. called function의 original error kind와 retryability를 보존해야 하면 `result()`를 사용하십시오.
+오류는 작업의 종류와 재시도 가능 여부를 유지합니다. 종류가 없는 오류는 `INTERNAL`로 보고됩니다.
 
 ## 취소
 
@@ -106,10 +106,6 @@ local canceled, err = future:cancel()
 이미 진행 중이면 작업이 여전히 완료될 수 있습니다.
 
 **반환:** `boolean, error`
-
-<warning>
-runtime v0.3.32a에서 function과 contract future는 process-global cancellation callback 하나를 공유합니다. 두 provider가 모두 load되면 <code>cancel()</code>과 <code>is_canceled()</code>는 stable cross-provider contract가 아닙니다. application correctness에 cancellation을 사용하지 마십시오. runtime이 provider cancellation을 분리할 때까지 local timeout을 사용하고 late result를 무시하십시오.
-</warning>
 
 ## 타임아웃 패턴
 
@@ -187,4 +183,4 @@ return value
 | 조건 | 종류 |
 |------|------|
 | 작업 취소됨 | `CANCELED` |
-| 비동기 작업 실패 | `result()`는 작업의 종류를 보존; `error()`는 `INTERNAL`을 보고 |
+| 비동기 작업 실패 | 작업의 종류 |

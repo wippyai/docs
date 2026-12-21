@@ -7,7 +7,7 @@ description: "Configuration for Lua-based entries: functions, processes, workflo
 
 Lua entry kinds define how source code is loaded and executed as a function, process, workflow, or library.
 
-This page is a configuration reference. YAML blocks are partial entry definitions intended to be placed under an `entries:` mapping in a Wippy index; they are not complete applications by themselves. Referenced source files, imports, dependencies, process hosts, and security policies must exist in the surrounding project.
+This page is a configuration reference. YAML blocks are partial entry definitions intended to be placed in an `entries:` sequence in a Wippy index; they are not complete applications by themselves. Referenced source files, imports, dependencies, process hosts, and security policies must exist in the surrounding project.
 
 ## Entry Kinds
 
@@ -37,6 +37,28 @@ All Lua entries share these fields:
 | `meta` | no | Searchable metadata |
 
 `pool` applies only to `function.lua`. `security` applies to `function.lua` and `process.lua`.
+
+### From YAML to a registry entry
+
+A file holds either one entry or, under `entries:`, several. A single entry has namespace, name and kind at the document root:
+
+```yaml
+namespace: app.reports
+name: count
+kind: function.lua
+meta:
+  type: report
+method: run
+source: |
+  local function run(rows)
+      return #rows
+  end
+  return { run = run }
+```
+
+The [registry](lua/core/registry.md) shows it with `id = "app.reports:count"`, `meta.type = "report"`, `data.method = "run"` and the Lua text in `data.source`. If you write an explicit `data:` mapping, put every kind-specific field inside it; fields beside it are ignored.
+
+`source: file://count.lua` loads the text from a file relative to the definition file.
 
 ## `function.lua`
 
@@ -182,12 +204,12 @@ Use `pool` to configure how a function entry executes:
 
 | Type | Behavior |
 |------|----------|
-| `inline` | Synchronous execution in the caller's goroutine. No isolation between calls. |
-| `lazy` | Zero idle workers, spawn on demand, tear down when idle. |
+| `inline` | Synchronous execution in the caller's goroutine. Calls sharing the inline pool are serialized. |
+| `lazy` | Starts with no workers, creates them on demand and reclaims idle workers. |
 | `static` | Fixed-size channel-based pool. Predictable under steady load. |
 | `adaptive` | Auto-scaling pool — grows under load, shrinks when idle. |
 
-When `type` is omitted, the pool is auto-selected from the other fields: a lazy pool by default, a static pool if `workers` is set, an inline pool if only `size` is set.
+When `type` is omitted, the pool is selected from the other fields: static if `workers` is set, otherwise lazy if `max_size` is set, otherwise inline if `size` is set, otherwise lazy. So `pool: {size: 4}` runs one call at a time, while `pool: {type: static, size: 4}` runs four workers.
 
 ## Metadata
 

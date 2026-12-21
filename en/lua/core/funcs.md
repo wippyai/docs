@@ -202,9 +202,10 @@ The executor versions of `call` and `async` use its configured context and optio
 
 ```lua
 -- Build reusable executor with context
-local exec = funcs.new()
-    :with_context({trace_id = "abc-123"})
-    :with_options({retry = {max_attempts = 3}})
+local scoped, context_err = funcs.new():with_context({trace_id = "abc-123"})
+if context_err then return nil, context_err end
+local exec, options_err = scoped:with_options({retry = {max_attempts = 3}})
+if options_err then return nil, options_err end
 
 -- Make multiple calls with same context
 local users, users_err = exec:call("app.api:list_users")
@@ -262,7 +263,7 @@ local result, err = future:result()
 
 ### `is_canceled`
 
-Returns `true` after cancellation is requested. This does not mean the operation has finished. See the cancellation limitation below.
+Returns `true` after cancellation is requested. This does not mean the operation has finished.
 
 ```lua
 if future:is_canceled() then
@@ -302,7 +303,7 @@ end
 
 **Returns:** `error|nil, boolean`
 
-This method returns a non-retryable `INTERNAL` wrapper for a failed operation. Use `result()` to preserve the called function's original error metadata.
+The error keeps the kind and retryability of the operation; an error without a kind is reported as `INTERNAL`.
 
 ### `cancel`
 
@@ -313,11 +314,7 @@ local canceled, err = future:cancel()
 if err then return nil, err end
 ```
 
-**Returns:** `boolean, error`
-
-<warning>
-Function and contract futures share one process-global cancellation callback. When both providers are loaded, <code>cancel()</code> is not a stable cross-provider contract. Do not use cancellation for application correctness; time out locally and ignore a late result until the runtime separates provider cancellation.
-</warning>
+**Returns:** `true, nil` when the request is accepted, otherwise `nil, error`. The operation may still complete.
 
 ## Parallel Operations
 

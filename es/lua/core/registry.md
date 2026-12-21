@@ -31,6 +31,26 @@ Las entradas devueltas por `registry.get`, `registry.find`, `snap:entries()`, `s
 
 `dependency_root` es un campo del lado de escritura aceptado por `changes:create()` y `changes:update()`. Es un booleano que marca una entrada `ns.dependency` como raíz de despliegue. Nunca lo devuelven las APIs de entradas; el estado propiedad del registro se lee mediante [`snap:state()`](lua/core/registry.md#snapshot-state).
 
+## Leer definiciones desde archivos
+
+El módulo independiente `loader` lee archivos de entradas sin modificar el registro. Añada `loader` a `modules` y pase el ID de una entrada de sistema de archivos; las rutas son relativas a ese sistema de archivos:
+
+```lua
+local loader = require("loader")
+
+local source, err = loader.new("app:definitions")
+if err then return nil, err end
+
+local entries, load_err = source:load_directory("services")
+if load_err then return nil, load_err end
+
+for _, entry in ipairs(entries) do
+    print(entry.id, entry.kind)
+end
+```
+
+`source:load_file(path)` lee un solo archivo. Ambos métodos devuelven un arreglo de entradas, o `nil` y un error.
+
 ## Obtener Entrada
 
 ```lua

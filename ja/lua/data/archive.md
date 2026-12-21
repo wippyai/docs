@@ -41,7 +41,7 @@ local names = archive.formats()  -- {"zip", "tar", "tar.gz", "tar.zst", ...}
 |-----|---------|---------|
 | `format` | auto | `"zip"`、`"tar"`、`"tar.gz"`、`"tar.zst"`。auto = マジックバイトを判定し、なければ拡張子 |
 | `max_entries` | 100000 | これを超えるエントリ数のアーカイブを拒否（解凍爆弾への防御） |
-| `max_total_bytes` | 2 GiB | 読み取り/展開中の非圧縮出力の累積上限 |
+| `max_total_bytes` | 2 GiB | `extract_all` 1回の呼び出しでの非圧縮出力の上限 |
 | `max_file_bytes` | 1 GiB | 単一エントリの非圧縮サイズの上限 |
 | `max_inline_bytes` | 16 MiB | RAM上に実体化する`read()`呼び出しの厳格な上限。これを超える場合は`stream()`/`extract()`を使用 |
 | `buffer_bytes` | 64 KiB | 読み取り/展開/追加のストリーミングコピー用バッファ |
@@ -61,7 +61,7 @@ local archive = require("archive")
 -- fsハンドル + パスで開く（モジュールがファイルを開き、そのライフサイクルを所有する）
 local r, err = archive.open(fs.get("app:uploads"), "incoming.zip")
 -- または、すでに開いているシーク可能な fs.File から
--- local r = archive.open(fs:get("app:uploads"):open("x.zip"))
+-- local r = archive.open(fs.get("app:uploads"):open("x.zip", "r"))
 -- または、生のバイト列から（小さなアーカイブのみ）
 -- local r = archive.open(zip_bytes, { format = "zip" })
 -- または、他のモジュールが所有するランダムアクセスリーダーから
@@ -107,7 +107,8 @@ local data, err = r:read("docs/readme.md")  -- 小さなエントリのみ
 ```lua
 local es, err = r:stream("big.csv")
 while true do
-    local chunk = es:read(65536)
+    local chunk, read_err = es:read(65536)
+    if read_err then return nil, read_err end
     if not chunk then break end
     process(chunk)
 end
@@ -136,7 +137,7 @@ local count, err = r:extract_all(fs.get("app:out"), {
 })
 ```
 
-エントリ名は展開時にサニタイズされます。`..`セグメント、絶対パス、Windowsのドライブ/UNCプレフィックスは拒否されます（zip slipへの防御）。
+エントリ名は展開時に検査されます。`..`セグメント、絶対パス、Windowsのドライブ/UNCプレフィックスは拒否されます。そのような名前に対して`extract`は`errors.INVALID`を返し、`extract_all`はそのエントリをスキップします。
 
 ### close
 
@@ -154,7 +155,7 @@ r:close()
 local up = form.files.upload[1]:stream()        -- stream.Stream
 local s, err = archive.scan(up, { format = "zip" })
 
-for e, entry in s:walk() do                      -- entry は stream.Stream
+for e, entry in s:walk() do                      -- entry は stream.Stream。ディレクトリでは nil
     if not e.is_dir then
         fs.get("app:uploads"):writefile("job123/" .. e.name, entry)
     end
@@ -172,7 +173,9 @@ s:close()
 local count, err = s:extract_all(fs.get("app:uploads"), { prefix = "job123/" })
 ```
 
-`tar`、`tar.gz`、`tar.zst`はネイティブにストリーミングされます。`zip`はエントリごとのローカルヘッダーで解析されます。ストリーミング用のデータディスクリプタ（サイズ/CRCがデータの後に続く）で書かれたエントリは、エントリ境界まで解凍することで読み取られます。大きなアップロードでzipを堅牢に扱うには、まずアップロードをファイルとして受け取り（有限の逐次コピー）、その後に`archive.open`を使ってください:
+`walk`は、破損したアーカイブなどで先に進めない場合にLuaエラーを発生させます。
+
+`tar`、`tar.gz`、`tar.zst`はネイティブにストリーミングされます。`zip`はエントリごとのローカルヘッダーで解析されます。ストリーミング用のデータディスクリプタ（サイズ/CRCがデータの後に続く）で書かれたエントリは、エントリ境界まで解凍することで読み取られます。無圧縮で格納され、末尾にディスクリプタを持つエントリは逐次スキャンできません。大きなアップロードでzipを堅牢に扱うには、まずアップロードをファイルとして受け取り（有限の逐次コピー）、その後に`archive.open`を使ってください:
 
 ```lua
 local dst = fs.get("app:tmp")
@@ -238,11 +241,11 @@ w:close()
 |-----------|------|
 | ソースがfsハンドル、fsファイル、バイト列、ランダムアクセスリーダーのいずれでもない | `errors.INVALID` |
 | 未知の / 一致しないフォーマット | `errors.INVALID` |
-| 破損または切り詰められたアーカイブ | `errors.INVALID` |
-| 制限の超過（エントリ / 合計 / ファイル / インライン） | `errors.INVALID` |
+| 破損したアーカイブ、または`max_entries` / `max_file_bytes`の超過 | `errors.INTERNAL` |
+| `max_total_bytes`または`max_inline_bytes`の超過 | `errors.INVALID` |
 | ストリーム専用フォーマットへのランダムアクセス（`scan`を使用） | `errors.UNAVAILABLE` |
 | エントリ名が見つからない | `errors.NOT_FOUND` |
-| ソースが読み取り不可 / 宛先が書き込み不可 | `errors.PERMISSION_DENIED` |
+| `archive.read`または`archive.write`が許可されていない | `errors.PERMISSION_DENIED` |
 | ウォークが進んだ後に古いストリーミングエントリを読み取った | `errors.INTERNAL` |
 
 エラーの処理については[エラー処理](lua/core/errors.md)を参照。

@@ -7,21 +7,13 @@ description: "Operações de leitura/escrita de stream para manipular dados efic
 <secondary-label ref="function"/>
 <secondary-label ref="process"/>
 
-Streams fornecem I/O incremental para HTTP, filesystem e outros módulos. Os módulos proprietários dos dados subjacentes criam os objetos stream. Esta página é uma referência de API; o loop do scanner usa um callback `process(token)` definido pela aplicação.
+Streams fornecem I/O incremental para HTTP e outros módulos. Os módulos proprietários dos dados subjacentes criam os objetos stream. Esta página é uma referência de API; o loop do scanner usa um callback `process(token)` definido pela aplicação.
 
 ## Obtendo um Stream
 
 ```lua
 -- From HTTP request body
 local stream, err = req:stream()
-if err then return nil, err end
-
--- From filesystem
-local fs = require("fs")
-local volume, err = fs.get("app:data")
-if err then return nil, err end
-
-local stream, err = volume:open("/file.txt", "r")
 if err then return nil, err end
 ```
 
@@ -90,7 +82,7 @@ local info, err = stream:stat()
 local ok, err = stream:close()
 ```
 
-`close` libera os recursos do stream e pode ser chamado mais de uma vez.
+`close` libera os recursos do stream. Chame-o uma única vez: fechar de novo retorna `false, error`.
 
 ## Scanner
 

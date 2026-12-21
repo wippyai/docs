@@ -7,21 +7,13 @@ description: "データを効率的に処理するためのストリーム読み
 <secondary-label ref="function"/>
 <secondary-label ref="process"/>
 
-ストリームは、HTTP、ファイルシステム、その他のモジュールに対する増分 I/O を提供します。基になるデータを所有するモジュールがストリームオブジェクトを作成します。このページは API リファレンスです。スキャナーループの `process(token)` はアプリケーション側で定義するコールバックです。
+ストリームは、HTTP、その他のモジュールに対する増分 I/O を提供します。基になるデータを所有するモジュールがストリームオブジェクトを作成します。このページは API リファレンスです。スキャナーループの `process(token)` はアプリケーション側で定義するコールバックです。
 
 ## ストリームの取得
 
 ```lua
 -- From HTTP request body
 local stream, err = req:stream()
-if err then return nil, err end
-
--- From filesystem
-local fs = require("fs")
-local volume, err = fs.get("app:data")
-if err then return nil, err end
-
-local stream, err = volume:open("/file.txt", "r")
 if err then return nil, err end
 ```
 
@@ -90,7 +82,7 @@ local info, err = stream:stat()
 local ok, err = stream:close()
 ```
 
-`close` はストリームのリソースを解放します。複数回呼び出せます。
+`close` はストリームのリソースを解放します。呼び出しは一度だけにしてください。再度閉じると `false, error` を返します。
 
 ## スキャナ
 

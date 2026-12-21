@@ -27,7 +27,9 @@ local err = errors.new({
 })
 ```
 
-`errors.new` accepts either a string message or a table with at least a `message` field. The `(kind, message)` form is not supported.
+`errors.new` accepts either a string message or a table with a string `message` and optional `kind`, `retryable` and `details`. The `(kind, message)` form is not supported.
+
+An error is a value: `return nil, err` reports it to the caller, `error(err)` raises it. Its fields are set in the constructor; the methods below only read them.
 
 ## Wrapping Errors
 
@@ -40,6 +42,16 @@ if err then
 end
 ```
 
+The wrapper keeps the kind, retryability, details and message of the cause. The context appears in the stack:
+
+```lua
+local cause = errors.new({message = "missing row", kind = errors.NOT_FOUND})
+local err = errors.wrap(cause, "load invoice")
+assert(tostring(err) == "missing row")
+assert(string.find(err:stack(), "load invoice", 1, true))
+assert(errors.is(err, errors.NOT_FOUND))
+```
+
 ## Error Methods
 
 | Method | Returns | Description |
@@ -48,10 +60,12 @@ end
 | `err:message()` | string | Error message |
 | `err:retryable()` | boolean/nil | Whether operation can be retried |
 | `err:details()` | table/nil | Structured metadata |
-| `err:stack()` | string | Lua stack trace |
-| `tostring(err)` | string | Full representation |
+| `err:stack()` | string | Stack trace with the wrapping context |
+| `tostring(err)` | string | Error message |
 
 ## Checking Kind
+
+Compare with the constants in `errors`; the kind strings differ from the constant names, for example `errors.NOT_FOUND` is `"NotFound"`.
 
 ```lua
 if errors.is(err, errors.INVALID) then
@@ -63,6 +77,8 @@ if err:kind() == errors.NOT_FOUND then
     -- handle missing resource
 end
 ```
+
+`errors.is` returns `false` for values that are not structured errors, such as strings.
 
 ## Error Kinds
 
@@ -82,7 +98,7 @@ end
 
 ## Call Stack
 
-Use `errors.call_stack` to inspect a structured call stack:
+Use `errors.call_stack` to inspect a structured call stack. It returns `nil` when no frames were captured. Each frame has `level`, `source`, `line`, `name` and `type`:
 
 ```lua
 local stack = errors.call_stack(err)
@@ -96,15 +112,19 @@ end
 
 ## Retryable Errors
 
-Retryability is error metadata, not a property guaranteed by an error kind. Check the value returned by `err:retryable()` rather than inferring it from `err:kind()`. A result of `nil` means the error does not specify whether retrying is appropriate.
+Retryability is separate from the kind. Check `err:retryable()`:
 
-```lua
-if err:retryable() then
-    -- safe to retry
-end
-```
+| Result | Meaning |
+|--------|---------|
+| `true` | A retry may succeed |
+| `false` | A retry does not help |
+| `nil` | Not specified |
+
+`true` does not make a repeat safe: a write that timed out may already have taken effect.
 
 ## Error Details
+
+`details` is a table with string keys; other keys are dropped. `err:details()` returns a copy, or `nil` when there are none.
 
 ```lua
 local err = errors.new({

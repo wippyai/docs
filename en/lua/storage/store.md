@@ -96,16 +96,16 @@ return user
 
 **Returns:** `any, error`
 
-The method returns `nil` and an `errors.NOT_FOUND` error when the key does not exist or has expired.
+A missing key returns `nil` and `errors.NOT_FOUND`. The replicated stores can still return an expired value for a short time, see [TTL behavior](system/store.md#ttl-behavior).
 
 ## Checking Existence
 
 Check whether a key exists without retrieving its value:
 
 ```lua
-if cache:has("lock:" .. resource_id) then
-    return nil, errors.new({ kind = errors.CONFLICT, message = "Resource is locked" })
-end
+local exists, err = cache:has("report:" .. report_id)
+if err then return nil, err end
+return exists
 ```
 
 | Parameter | Type | Description |
@@ -113,6 +113,8 @@ end
 | `key` | string | Key to check |
 
 **Returns:** `boolean, error`
+
+The key can change right after the check. To claim a key atomically, use `put` with `only_if_absent`.
 
 ## Deleting Keys
 
@@ -163,7 +165,7 @@ end
 
 -- next page
 if page.has_more then
-    local next_page, next_err = cache:list({ prefix = "session:", after = page.cursor })
+    local next_page, next_err = cache:list({ prefix = "session:", after = page.cursor, limit = 100 })
     if next_err then return nil, next_err end
     page = next_page
 end
@@ -173,7 +175,7 @@ end
 |--------|------|-------------|
 | `prefix` | string | Only keys with this prefix |
 | `after` | string | Continue after this cursor (from a previous page) |
-| `limit` | integer | Max items per page |
+| `limit` | integer | Max items per page (default 100, max 1000) |
 
 **Returns:** `Page, error` — `{items: Entry[], cursor: string, has_more: boolean}`
 
@@ -187,7 +189,7 @@ local errors = require("errors")
 -- create only if the key does not exist
 local e, err = cache:put("lock:job-1", owner, { only_if_absent = true })
 if err and err:kind() == errors.ALREADY_EXISTS then
-    -- someone else holds it
+    return nil, err  -- another writer already created the key
 elseif err then
     return nil, err
 end
@@ -197,7 +199,7 @@ local cur, read_err = cache:entry("config")
 if read_err then return nil, read_err end
 local e2, err2 = cache:put("config", new_value, { if_version = cur.version })
 if err2 and err2:kind() == errors.CONFLICT then
-    -- a concurrent writer changed it; re-read and retry
+    return nil, err2  -- a concurrent writer changed it; re-read and retry
 elseif err2 then
     return nil, err2
 end
@@ -216,6 +218,10 @@ end
 <warning>
 Conditional writes require a store whose <code>info().conditional_put</code> is true (the memory and <code>store.kv.raft</code> stores). On <code>store.kv.crdt</code> and <code>store.sql</code> they return an <code>errors.INVALID</code> error — use <code>store.kv.raft</code> when you need conditional writes.
 </warning>
+
+With `if_version`, a stale version returns `errors.CONFLICT` and a missing key `errors.NOT_FOUND`. `store.kv.raft` rejects `if_version` combined with a `ttl`.
+
+For `set` and `put` the TTL is in seconds; omitted or zero means no expiry.
 
 ## Store Capabilities
 
@@ -241,8 +247,8 @@ if err then return nil, err end
 ```lua
 local info, err = cache:info()
 if err then return nil, err end
-if info.consistency == store.consistency.LINEARIZABLE then
-    -- safe to use compare-and-set
+if info.conditional_put and info.versioned then
+    -- safe to use put with if_version
 end
 ```
 

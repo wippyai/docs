@@ -49,7 +49,7 @@ end
 | `err:retryable()` | boolean/nil | 操作を再試行できるかどうか |
 | `err:details()` | table/nil | 構造化メタデータ |
 | `err:stack()` | string | Luaスタックトレース |
-| `tostring(err)` | string | 完全な表現 |
+| `tostring(err)` | string | エラーメッセージ |
 
 ## Kindのチェック
 

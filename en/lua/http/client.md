@@ -194,8 +194,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- form field name
             filename = "report.pdf",  -- original filename
-            content = pdf_data,       -- file content
-            content_type = "application/pdf"
+            content = pdf_data        -- file content
         }
     }
 })
@@ -206,15 +205,15 @@ if err then return nil, err end
 |------------|------|----------|-------------|
 | `name` | string | yes | Form field name |
 | `filename` | string | no | Original filename |
-| `content` | string | yes* | File content |
+| `content` | string | yes* | File content; an empty string sends an empty file |
 | `reader` | userdata | yes* | Alternative: io.Reader for content |
 | `content_type` | string | no | Currently ignored: each uploaded part is always sent with `Content-Type: application/octet-stream` regardless of this field |
 
 \* Either `content` or `reader` is required.
 
-The runtime fully reads a `reader` into memory before dispatch, does not close it, and does not surface a non-EOF read failure separately; it can send the bytes accumulated before that failure. Prefer `content` for already-bounded data, and close caller-owned readers after the request. The `content_type` field is parsed but not forwarded to the transport, so uploaded parts use the transport default.
+A `reader` is read into memory before the request is sent. If reading fails, the call returns `nil, error` and nothing is sent. The client does not close the reader; close it after the request.
 
-Reader-backed files are supported only by single-request calls in this release. `request_batch` forwards the `content` field but drops a parsed `reader`, so batch file uploads must provide `content`.
+`request_batch` does not accept a `reader` and rejects the whole batch; pass `content` instead.
 
 ### Timeout
 
@@ -366,16 +365,12 @@ if not responses then
     return nil, batch_errors  -- whole-batch dispatch or validation failure
 end
 
-if batch_errors then
-    for i = 1, #requests do
-        local err = batch_errors[i]
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- All succeeded
-    for i, resp in ipairs(responses) do
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
     end
 end
@@ -392,7 +387,8 @@ end
 - Requests execute concurrently
 - Streaming (`stream = true`) is not supported in batch
 - Reader-backed file uploads are not supported in batch; use `files[].content`
-- Result arrays match request order (1-indexed)
+- Both arrays use the request position (1-indexed). A failed request leaves a hole in `responses`, so loop over the request positions instead of `ipairs(responses)`
+- `errors` is `nil` when every request completed. A response with an error status such as 404 or 503 counts as completed
 
 ## URL Encoding
 
@@ -478,8 +474,11 @@ See [Security Model](system/security.md) for policy configuration.
 | Insecure TLS denied | `errors.PERMISSION_DENIED` | no |
 | Invalid batch item, batch streaming, or invalid URI escape | `errors.INVALID` | no |
 | No context | `errors.INTERNAL` | no |
-| Malformed transport URL or network failure | `errors.INTERNAL` | yes |
-| Timeout | `errors.INTERNAL` | yes |
+| Malformed or unsupported URL, other transport failure | `errors.INTERNAL` | yes |
+| Connection, DNS or TLS failure | `errors.UNAVAILABLE` | yes |
+| Timeout | `errors.TIMEOUT` | yes |
+
+After a timeout the server may already have applied the request, so repeat only operations that are safe to repeat.
 
 Many unsupported option values are ignored rather than returned as structured errors. Invalid Lua argument types and an empty batch raise Lua argument errors. Validate application-supplied option tables before calling the client.
 

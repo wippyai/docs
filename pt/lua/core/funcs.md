@@ -295,7 +295,7 @@ end
 
 ### `error`
 
-Este método retorna um wrapper `INTERNAL` não retentável para uma operação que falhou. Use `result()` para preservar os metadados originais do erro.
+O erro mantém o tipo e a retentabilidade da operação; um erro sem tipo é informado como `INTERNAL`.
 
 Retorna o erro se o future falhou.
 
@@ -318,10 +318,6 @@ if err then return nil, err end
 ```
 
 **Retorna:** `boolean, error`
-
-<warning>
-No runtime v0.3.32a, futures de funções e contratos compartilham um único callback de cancelamento global ao processo. Quando os dois providers estão carregados, <code>cancel()</code> e <code>is_canceled()</code> não formam um contrato estável entre providers. Não use o cancelamento para garantir a correção da aplicação; aplique um timeout local e ignore resultados tardios até que o runtime separe o cancelamento dos providers.
-</warning>
 
 ## Operações Paralelas
 

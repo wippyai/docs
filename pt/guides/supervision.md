@@ -42,12 +42,25 @@ Serviços se registram com o supervisor usando um bloco `lifecycle`. Para proces
 | Campo | Padrão | Descrição |
 |-------|--------|-----------|
 | `auto_start` | `false` | Inicia automaticamente quando supervisor inicia |
-| `startup` | `required` | Política de inicialização de uma raiz automática: `required` bloqueia o boot em caso de falha; `optional` pode falhar e continuar tentando sem bloquear ramos independentes |
+| `startup` | `required` | `required` bloqueia a inicialização em caso de falha. `optional` permite iniciar ramos independentes. `complete` aguarda a conclusão com sucesso. |
 | `start_timeout` | `10s` | Tempo máximo permitido para inicialização |
 | `stop_timeout` | `10s` | Tempo máximo para encerramento gracioso |
 | `stable_threshold` | `5s` | Tempo de execução antes do serviço ser considerado estável |
-| `requires` | `[]` | Serviços que devem estar executando primeiro (alias legado: `depends_on`) |
-| `startup` | `required` | `required` reporta um auto-start falho ou bloqueado como erro de transação; `optional` deixa o serviço continuar tentando em segundo plano sem falhar o lote |
+| `requires` | `[]` | Pré-requisitos de inicialização (também `depends_on`) |
+
+### Pré-requisitos de inicialização
+
+Para uma tarefa de inicialização executada uma vez, configure a entrada `process.service` desta forma.
+
+```yaml
+lifecycle:
+  auto_start: true
+  startup: complete
+```
+
+Um retorno normal de Lua satisfaz o requisito, inclusive `return false` ou `return {ok = false}`. Se a inicialização falhar, use `error(err)` para interromper o início e impedir a execução do comando. O cancelamento antes da conclusão também impede a inicialização.
+
+Reiniciar um serviço dependente preserva a conclusão bem-sucedida. Se a tarefa for substituída ou executada novamente, ela deverá terminar com sucesso outra vez.
 
 ## Resolução de Dependências
 
@@ -64,7 +77,7 @@ graph LR
     C --> E[Cache]
 ```
 
-Dependências iniciam antes dos dependentes. Se o Serviço C depende de A e B, ambos A e B devem alcançar o estado `Running` antes de C iniciar.
+Se C depende de A e B, ambos devem estar em execução ou ter terminado com sucesso com `startup: complete` antes que C inicie.
 
 <tip>
 Você não precisa repetir uma referência de infraestrutura em <code>requires</code> quando a extração de dependências do registro consegue rastrear essa referência até um serviço supervisionado. Use <code>requires</code> para dependências de ciclo de vida que ainda não estejam expressas por referências de entradas.

@@ -25,17 +25,17 @@ tostring(value)     -- Convert to string, calls __tostring metamethod
 ### Assertions and Errors
 
 ```lua
-assert(v [,msg])    -- Raises error if v is false/nil, returns v otherwise
+assert(v, ...)      -- Raises on false or nil, otherwise returns all arguments
 error(msg [,level]) -- Raises error at specified stack level (default 1)
-pcall(fn, ...)      -- Protected call, returns ok, result_or_error
-xpcall(fn, errh)    -- Protected call with error handler function
+pcall(fn, ...)      -- Returns true and all results, or false and the raised error
+xpcall(fn, errh, ...) -- Passes extra arguments to fn and handles raised errors with errh
 ```
 
 ### Table Iteration
 
 ```lua
 pairs(t)            -- Iterate all key-value pairs
-ipairs(t)           -- Iterate array portion (1, 2, 3, ...)
+ipairs(t)           -- Read consecutive raw integer slots from 1 until the first nil
 next(t [,index])    -- Get next key-value pair after index
 ```
 
@@ -52,7 +52,7 @@ Bypass metamethods for direct table access:
 
 ```lua
 rawget(t, k)        -- Get t[k] without __index
-rawset(t, k, v)     -- Set t[k]=v without __newindex
+rawset(t, k, v)     -- Set t[k]=v without __newindex and return t
 rawequal(a, b)      -- Compare without __eq
 ```
 
@@ -83,7 +83,7 @@ table.concat(t [,sep [,i [,j]]]) -- Concatenate array elements with separator
 table.sort(t [,comp])          -- Sort in place, comp(a,b) returns true if a < b
 table.unpack(t [,i [,j]])      -- Unpack table elements as multiple values
 table.create(narr, nhash)      -- Preallocate table with array and hash capacity
-table.freeze(t)                -- Make table immutable, returns t
+table.freeze(t)                -- Make table immutable, returns t; nested tables stay mutable
 table.isfrozen(t)              -- true if table is immutable
 ```
 
@@ -103,13 +103,22 @@ end)
 
 ## String Operations
 
+String functions work on bytes. The global [`utf8` library](lua/text/utf8.md) works on codepoints:
+
+```lua
+local s = utf8.char(72, 228, 8364) -- H, ä, €
+assert(#s == 6)
+assert(utf8.len(s) == 3)
+assert(utf8.offset(s, 3) == 4)     -- € begins at byte 4
+```
+
 String functions are also available as methods on string values.
 
 ### Pattern Matching
 
 ```lua
 string.find(s, pattern [,init [,plain]])   -- Find pattern, returns start, end, captures
-string.match(s, pattern [,init])           -- Extract matching substring
+string.match(s, pattern [,init])           -- Return the captures, or the whole match without captures
 string.gmatch(s, pattern)                  -- Iterator over all matches
 string.gsub(s, pattern, repl [,n])         -- Replace matches, returns string, count
 ```
@@ -125,11 +134,11 @@ string.lower(s)   -- Convert to lowercase
 
 ```lua
 string.sub(s, i [,j])      -- Substring from i to j (negative indexes from end)
-string.len(s)              -- String length (or use #s)
-string.byte(s [,i [,j]])   -- Numeric codes of characters
-string.char(...)           -- Create string from character codes
-string.rep(s, n)           -- Repeat string n times
-string.reverse(s)          -- Reverse string
+string.len(s)              -- Length in bytes (or use #s)
+string.byte(s [,i [,j]])   -- Numeric byte values, defaults i=1, j=i
+string.char(...)           -- Create string from byte values
+string.rep(s, n [,sep])    -- Repeat string n times, joined with sep
+string.reverse(s)          -- Reverse bytes; breaks multibyte UTF-8 text
 ```
 
 ### Formatting
@@ -138,7 +147,7 @@ string.reverse(s)          -- Reverse string
 string.format(fmt, ...)    -- Printf-style formatting
 string.pack(fmt, ...)      -- Pack values into a binary string
 string.unpack(fmt, s [,pos]) -- Unpack binary string, returns values and next position
-string.packsize(fmt)       -- Size in bytes of a packed format
+string.packsize(fmt)       -- Byte size of a fixed-width format
 ```
 
 Format specifiers: `%d` (integer), `%f` (float), `%s` (string), `%q` (quoted), `%x` (hex), `%o` (octal), `%e` (scientific), `%%` (literal %)
@@ -192,7 +201,7 @@ The `math` library provides numeric constants and common mathematical operations
 
 ```lua
 math.pi       -- 3.14159...
-math.huge     -- Largest representable float
+math.huge     -- Positive infinity
 math.mininteger  -- Minimum integer
 math.maxinteger  -- Maximum integer
 ```
@@ -236,7 +245,7 @@ math.rad(d)   -- Degrees to radians
 
 ```lua
 math.random()         -- Random float [0,1)
-math.random(n)        -- Random integer [1,n]
+math.random(n)        -- Random integer [1,n]; math.random(0) covers the full integer range
 math.random(m, n)     -- Random integer [m,n]
 math.randomseed(x)    -- No effect; the generator is auto-seeded
 ```
@@ -269,7 +278,7 @@ coroutine.wrap(fn)          -- Create coroutine as callable function
 Wippy adds `coroutine.spawn` for scheduler-managed concurrent work:
 
 ```lua
-coroutine.spawn(fn)         -- Spawn function as concurrent coroutine
+coroutine.spawn(fn)         -- Run fn as a concurrent coroutine, returns its thread
 ```
 
 ```lua
@@ -283,11 +292,11 @@ coroutine.spawn(function()
     end
 end)
 
--- Continue main execution immediately
+-- Continue when the scheduler resumes the caller
 process_request()
 ```
 
-This partial pattern assumes the entry lists `time` in `modules:` and provides the `check_health` and `process_request` functions. The spawned coroutine runs concurrently in the same Lua process; `process_request()` is reached immediately, and each health check is followed by a 30-second sleep.
+This partial pattern assumes the entry lists `time` in `modules:` and provides the `check_health` and `process_request` functions. The spawned coroutine runs concurrently in the same Lua process. Spawning yields to the scheduler, so the coroutine can start before `process_request()` runs. Use a channel to get a result back.
 
 ## Error Handling
 
@@ -339,7 +348,7 @@ local stack = errors.call_stack(err)
 
 ```lua
 err:message()    -- Get error message string
-err:kind()       -- Get error kind (e.g., "NOT_FOUND")
+err:kind()       -- Get error kind, compare with errors.NOT_FOUND etc.
 err:retryable()  -- true, false, or nil (unknown)
 err:details()    -- Get details table or nil
 err:stack()      -- Get stack trace as string
@@ -356,9 +365,8 @@ The following standard Lua features are unavailable in Wippy processes:
 | `rawlen` | Use `#` operator |
 | Standard `io.*` file library | Use [File System](lua/storage/filesystem.md) module; the `io` module in Wippy is [Terminal I/O](lua/system/io.md) |
 | `os.execute`, `os.exit`, `os.getenv`, `os.remove`, `os.rename`, `os.tmpname` | Use [Command Execution](lua/dynamic/exec.md), [Environment](lua/system/env.md) modules |
-| `string.dump` | Not available |
+| `string.dump` | Calling this function raises an error |
 | `debug.*` | Not available |
-| `utf8.*` | Not available |
 | `package.loadlib` | Native libraries not supported |
 
 ## See Also

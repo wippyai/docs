@@ -69,6 +69,8 @@ local err_p = payload.new(errors.new("something failed"))
 
 **Returns:** `Payload`
 
+The payload keeps a reference to a table, so later changes are visible through `p:data()`. A string that holds JSON stays a string: transcoding it to JSON encodes a JSON string.
+
 ## Getting Format
 
 Read the payload's format identifier:
@@ -143,6 +145,8 @@ end
 
 **Returns:** `Payload, error`
 
+The result is a new payload; the original keeps its format. Transcoding to the current format does not decode or check the data.
+
 ## Unmarshalling
 
 Decode a payload to a Lua value regardless of its source format:
@@ -160,9 +164,17 @@ end
 
 ## Async Results
 
-Asynchronous function calls return their values in payloads:
+`future:result()` returns the values of an asynchronous call as payloads:
 
-This example assumes `app.process:compute` returns exactly one value. With no result, `future:result()` returns `nil`; with multiple results, it returns a Lua table rather than one `Payload`, so callers must handle those shapes separately.
+| Delivered payloads | First value from `future:result()` |
+|---|---|
+| Zero | `nil` |
+| One | One `Payload` |
+| Several | A Lua table of `Payload` objects in delivery order |
+
+While the call is pending, `future:result()` returns `nil, nil`.
+
+This example expects `app.process:compute` to return one table with a `computed_value` field.
 
 ```lua
 local funcs = require("funcs")
@@ -183,8 +195,8 @@ local result_payload, result_err = future:result()
 if result_err then
     return nil, result_err
 end
-if result_payload == nil then
-    return nil, errors.new("compute returned no result")
+if result_payload == nil or type(result_payload) == "table" then
+    return nil, errors.new("expected one compute payload")
 end
 
 -- Extract data from payload
@@ -201,6 +213,8 @@ print(result.computed_value)
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
 | Transcoding failure | `errors.INTERNAL` | no |
-| Result not valid Lua value | `errors.INTERNAL` | no |
+| Invalid converted Lua value in `unmarshal()` | `errors.INTERNAL` | no |
+
+`data()`, `transcode()` and `unmarshal()` return `nil, error` when no conversion exists between the two formats.
 
 See [Error Handling](lua/core/errors.md) for working with errors.

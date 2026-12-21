@@ -28,7 +28,9 @@ local encoded, err = toml.encode({name = "worker", enabled = true})
 if err then return nil, err end
 ```
 
-Nested tables and arrays are supported. Output is limited to 512 KiB. Comments and source key order are not preserved, and there are no formatting options.
+Nested tables and arrays are supported. A table that mixes array indices and string keys returns an error.
+
+Output is limited to 512 KiB. Comments and source key order are not preserved, and there are no formatting options.
 
 ## Decoding
 
@@ -42,10 +44,13 @@ print(config.name) -- "worker"
 
 Tables become Lua tables with string keys; arrays use integer keys starting at 1. Integers, floats, booleans, and strings retain their corresponding Lua types. TOML dates and times become strings. Encoding those strings again produces quoted TOML strings, so date/time types do not survive a round trip.
 
+The decoder accepts at most 256 KiB, half of what the encoder can produce. An empty table encodes as an empty string, which the decoder rejects.
+
 ## Errors
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
+| Table mixes array indices and string keys (encode) | `errors.INVALID` | no |
 | Wrong input type, empty decode input, or byte limit exceeded | `errors.INVALID` | no |
 | Invalid TOML syntax or encoding/conversion failure | `errors.INTERNAL` | no |
 

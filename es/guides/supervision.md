@@ -42,11 +42,25 @@ Los servicios se registran en el supervisor mediante un bloque `lifecycle`. Para
 | Campo | Predeterminado | Descripción |
 |-------|---------|-------------|
 | `auto_start` | `false` | Iniciar automáticamente cuando el supervisor inicia |
+| `startup` | `required` | `required` bloquea el arranque en caso de fallo. `optional` permite iniciar ramas independientes. `complete` espera a que el proceso termine con éxito. |
 | `start_timeout` | `10s` | Tiempo máximo permitido para inicio |
 | `stop_timeout` | `10s` | Tiempo máximo para apagado graceful |
 | `stable_threshold` | `5s` | Tiempo de ejecución antes de considerarse estable |
-| `requires` | `[]` | Servicios que deben estar ejecutándose primero (alias heredado: `depends_on`) |
-| `startup` | `required` | `required` reporta un auto-arranque fallido o bloqueado como un error de transacción; `optional` deja que el servicio siga reintentando en segundo plano sin hacer fallar el lote |
+| `requires` | `[]` | Requisitos de inicio (también `depends_on`) |
+
+### Requisitos de inicio de una sola ejecución
+
+Para ejecutar una tarea previa al inicio, configura la entrada `process.service` de esta forma.
+
+```yaml
+lifecycle:
+  auto_start: true
+  startup: complete
+```
+
+Un retorno normal de Lua satisface el requisito, incluso `return false` o `return {ok = false}`. Si falla la inicialización, usa `error(err)` para detener el arranque e impedir que se ejecute el comando. Cancelar la tarea antes de que termine también impide el arranque.
+
+Reiniciar un servicio dependiente conserva el resultado satisfactorio. Si sustituyes la tarea o la vuelves a ejecutar, debe terminar con éxito otra vez.
 
 ## Resolución de dependencias
 
@@ -63,7 +77,7 @@ graph LR
     C --> E[Cache]
 ```
 
-Las dependencias se inician antes que sus dependents. Si el servicio C depende de A y B, ambas deben alcanzar el estado `Running` antes de iniciar C.
+Si C depende de A y B, cada uno debe estar en ejecución o haber finalizado con éxito con `startup: complete` antes de iniciar C.
 
 <tip>
 No hace falta repetir una referencia de infraestructura en <code>requires</code> cuando la extracción de dependencias del registro puede seguirla hasta un servicio supervisado. Usa <code>requires</code> para dependencias de ciclo de vida que no estén ya expresadas por referencias de entradas.

@@ -1,6 +1,6 @@
 ---
 title: "Hojas de Calculo Excel"
-description: "Leer y escribir archivos Microsoft Excel (.xlsx). Crear libros de trabajo, gestionar hojas, leer valores de celdas y generar reportes con soporte de…"
+description: "Leer y escribir archivos Microsoft Excel (.xlsx). Crear libros de trabajo, gestionar hojas, leer valores de celdas y exportar reportes."
 ---
 
 # Hojas de Calculo Excel
@@ -9,7 +9,7 @@ description: "Leer y escribir archivos Microsoft Excel (.xlsx). Crear libros de 
 <secondary-label ref="io"/>
 <secondary-label ref="external"/>
 
-Leer y escribir archivos Microsoft Excel (.xlsx). Crear libros de trabajo, gestionar hojas, leer valores de celdas y generar reportes con soporte de formato.
+Leer y escribir archivos Microsoft Excel (.xlsx). Crear libros de trabajo, gestionar hojas, leer valores de celdas y exportar reportes.
 
 ## Carga
 
@@ -199,7 +199,7 @@ Todos los valores de celda se devuelven como strings. Booleanos como "TRUE" o "F
 
 ### Stream de Filas
 
-`wb:rows(sheet)` abre un cursor de streaming sobre una hoja. La hoja se decodifica incrementalmente en memoria constante, a diferencia de `get_rows` que materializa la hoja completa:
+`wb:rows(sheet)` abre un cursor sobre una hoja y lee sus filas por lotes, en lugar de reunirlas todas en una tabla como `get_rows`:
 
 ```lua
 local cursor, err = wb:rows("Report")
