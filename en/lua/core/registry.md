@@ -31,6 +31,26 @@ Entries read back from `registry.get`, `registry.find`, `snap:entries()`, `snap:
 
 `dependency_root` is a write-side field accepted by `changes:create()` and `changes:update()`. It is a boolean that marks an `ns.dependency` entry as a deployment root. It is never returned by the entry APIs; registry-owned state is read through [`snap:state()`](lua/core/registry.md#snapshot-state).
 
+## Read Definitions from Files
+
+The separate `loader` module parses entry files without changing the registry. Add `loader` to `modules` and pass the ID of a filesystem entry; paths are relative to that filesystem:
+
+```lua
+local loader = require("loader")
+
+local source, err = loader.new("app:definitions")
+if err then return nil, err end
+
+local entries, load_err = source:load_directory("services")
+if load_err then return nil, load_err end
+
+for _, entry in ipairs(entries) do
+    print(entry.id, entry.kind)
+end
+```
+
+`source:load_file(path)` reads a single file. Both methods return an array of entries, or `nil` and an error.
+
 ## Get Entry
 
 ```lua

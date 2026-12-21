@@ -125,10 +125,10 @@ Each `parameter.name` matches a requirement; its `value` is what gets injected i
 
 How a parameter name binds to a requirement:
 
-- **Bare name** (`target_db`) matches a requirement of that name belonging to the component being mounted. It does not cross into a different module's requirements.
+- **Bare name** (`target_db`) matches every requirement of that name in the namespace of the component's `ns.definition` and in its child namespaces.
 - **Qualified name** (`acme.jobs:target_db`) matches that requirement id exactly. Use this to disambiguate when wiring transitive dependencies.
 
-If two dependencies supply **different** values for the same requirement, that is a conflict and is reported (identical values are fine).
+For each requirement, values set by the application itself win over values set by its dependencies. The remaining values must agree, including their type: `8080` and `"8080"` conflict.
 
 ## When Values Resolve
 

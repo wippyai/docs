@@ -59,7 +59,7 @@ return require("migration").define(function()
     migration("Create users table", function()
         database("sqlite", function()
             up(function(db)
-                local ok, err = db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    INTEGER PRIMARY KEY,
                         name  TEXT NOT NULL,
@@ -70,23 +70,26 @@ return require("migration").define(function()
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
 
         database("postgres", function()
             up(function(db)
-                db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    SERIAL PRIMARY KEY,
                         name  TEXT NOT NULL,
                         email TEXT NOT NULL UNIQUE
                     )
                 ]])
+                if err then error(err) end
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
     end)
@@ -115,7 +118,7 @@ end)
 | `up(fn)` / `down(fn)` | Определить функции применения и отката |
 | `after(fn)` | Опциональный хук после миграции (та же транзакция) |
 
-Каждая функция `up`/`down`/`after` получает объект транзакции, а не сырое соединение. Все три операции выполняются в одной транзакции, которая откатывается при ошибке.
+При обычной миграции `up` и необязательный обработчик `after` получают одну и ту же транзакцию. При откате миграции `down` выполняется в отдельной транзакции. Проверяйте результат каждого SQL-вызова и при ошибке вызывайте `error(err)`, чтобы прервать операцию.
 
 ### Методы транзакции
 
@@ -128,7 +131,9 @@ local stmt, err  = db:prepare(sql)          -- prepared statement
 Всегда используйте параметризованные запросы:
 
 ```lua
-db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+-- SQLite
+local _, err = db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+if err then error(err) end
 ```
 
 ### Обработка ошибок
@@ -183,6 +188,10 @@ local status = runner:status()   -- list applied + pending migrations
 |-------|----------|
 | `tags` | Массив тегов; рассматриваются только миграции, у которых `meta.tags` пересекаются |
 
+### `runner:run_next(options)`
+
+Пытается выполнить первую ожидающую миграцию, соответствующую непустому списку `allowed_ids`. Учитываются текущие ID и объявленные псевдонимы. Пустой список не ограничивает выбор. Если ни один ID не разрешён, пропустите вызов. Методы `run()` и `get_next_migration()` игнорируют этот список.
+
 ### `runner:rollback(options)`
 
 Откатывает применённые миграции в порядке, обратном порядку применения. Без опций откатывает единственную последнюю применённую миграцию:
@@ -198,7 +207,7 @@ runner:rollback({ allowed_ids = { "app:01_create_users_table" } }) -- restrict t
 | Опция | Описание |
 |-------|----------|
 | `count` | Количество откатываемых миграций; по умолчанию `1` |
-| `allowed_ids` | Массив идентификаторов миграций; только они допускаются к откату |
+| `allowed_ids` | Непустой список фильтрует миграции по текущему ID или псевдониму до применения `count`. Пустой список допускает все варианты. |
 
 ### `runner:status(options)`
 

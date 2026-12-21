@@ -59,7 +59,7 @@ return require("migration").define(function()
     migration("Create users table", function()
         database("sqlite", function()
             up(function(db)
-                local ok, err = db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    INTEGER PRIMARY KEY,
                         name  TEXT NOT NULL,
@@ -70,23 +70,26 @@ return require("migration").define(function()
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
 
         database("postgres", function()
             up(function(db)
-                db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    SERIAL PRIMARY KEY,
                         name  TEXT NOT NULL,
                         email TEXT NOT NULL UNIQUE
                     )
                 ]])
+                if err then error(err) end
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
     end)
@@ -115,7 +118,7 @@ end)
 | `up(fn)` / `down(fn)` | 前進およびロールバック関数を定義 |
 | `after(fn)` | オプションのマイグレーション後フック（同一トランザクション） |
 
-各 `up`/`down`/`after` 関数は、生の接続ではなくトランザクションオブジェクトを受け取ります。3 つの操作はすべて単一のトランザクション内で実行され、エラー時にはロールバックされます。
+通常のマイグレーションでは、`up` と任意の `after` に同じトランザクションが渡されます。マイグレーションを元に戻すときは、別のトランザクションで `down` が実行されます。各 SQL 呼び出しの結果を確認し、エラーがあれば `error(err)` で処理を中止してください。
 
 ### トランザクションメソッド
 
@@ -128,7 +131,9 @@ local stmt, err  = db:prepare(sql)          -- prepared statement
 常にパラメータ化クエリを使用してください:
 
 ```lua
-db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+-- SQLite
+local _, err = db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+if err then error(err) end
 ```
 
 ### エラー処理
@@ -183,6 +188,10 @@ local status = runner:status()   -- list applied + pending migrations
 |--------|-------------|
 | `tags` | タグの配列。`meta.tags` が交差するマイグレーションのみが対象となります |
 
+### `runner:run_next(options)`
+
+空でない `allowed_ids` リストに一致する最初の未適用のマイグレーションの実行を試みます。現在の ID と宣言済みのエイリアスの両方が対象です。空のリストは選択を制限しません。許可された ID がない場合は呼び出しを省略してください。`run()` と `get_next_migration()` はこのリストを無視します。
+
 ### `runner:rollback(options)`
 
 適用済みのマイグレーションを適用順とは逆の順序でロールバックします。オプションなしの場合、直近に適用された 1 件のみを取り消します:
@@ -198,7 +207,7 @@ runner:rollback({ allowed_ids = { "app:01_create_users_table" } }) -- restrict t
 | オプション | 説明 |
 |--------|-------------|
 | `count` | ロールバックするマイグレーションの件数。デフォルトは `1` |
-| `allowed_ids` | マイグレーション ID の配列。ロールバックの対象となるのはこれらのみ |
+| `allowed_ids` | 空でないリストの場合、現在の ID またはエイリアスで絞り込んでから `count` を適用します。空のリストではすべての候補が対象です。 |
 
 ### `runner:status(options)`
 
