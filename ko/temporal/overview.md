@@ -33,7 +33,7 @@ description: "Wippy는 내구성 있는 워크플로우 실행, 자동 리플레
 | 필드 | 기본값 | 설명 |
 |-------|---------|-------------|
 | `namespace` | "default" | Temporal 네임스페이스 |
-| `tq_prefix` | "" | 모든 작업에 대한 태스크 큐 이름 접두사 |
+| `tq_prefix` | "" | 워커의 기본 큐 이름 앞에 그대로 붙습니다. 워크플로와 액티비티에서 명시한 큐 이름은 변경되지 않습니다. |
 | `connection_timeout` | "10s" | 연결 타임아웃 |
 | `keep_alive_time` | "30s" | Keep-alive 간격 |
 | `keep_alive_timeout` | "10s" | Keep-alive 타임아웃 |

@@ -30,7 +30,7 @@ Activity 是执行非确定性操作的函数。任何 `function.lua` 或 `proce
 | 字段 | 必填 | 描述 |
 |-------|----------|-------------|
 | `worker` | 是 | 对 `temporal.worker` 条目的引用 |
-| `local` | 否 | 作为本地 activity 执行（默认: false） |
+| `local` | 否 | 默认值为 `false`。无论取值为 `true` 还是 `false`，均按普通 activity 执行。 |
 | `name` | 否 | 自定义 activity 类型名（默认为条目 ID） |
 
 ## 实现

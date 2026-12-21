@@ -325,7 +325,6 @@ local spawner = process.with_options({
         maximum_interval = 300000,
         maximum_attempts = 3,
     },
-    ["workflow.cron_schedule"] = "0 */6 * * *",
     ["workflow.search_attributes"] = {
         customer_id = "cust-123"
     },
@@ -333,7 +332,6 @@ local spawner = process.with_options({
         source = "api"
     },
     ["workflow.start_delay"] = "5m",
-    ["workflow.parent_close_policy"] = "terminate",
 })
 ```
 
@@ -353,8 +351,8 @@ local spawner = process.with_options({
 | `temporal.workflow.cron_schedule` | string | 定期ワークフローのcron式 |
 | `temporal.workflow.memo` | table | 非インデックスのワークフローメタデータ |
 | `temporal.workflow.search_attributes` | table | インデックス化されたクエリ可能な属性 |
-| `temporal.workflow.enable_eager_start` | boolean | 即時実行を開始 |
-| `temporal.workflow.start_delay` | duration | ワークフロー開始前の遅延 |
+| `temporal.workflow.enable_eager_start` | boolean | 利用可能なローカルワーカーでの即時開始を要求します。ワーカーのバージョン管理が適用されない場合があります。 |
+| `temporal.workflow.start_delay` | duration | 最初のワークフロータスクの配信を遅らせます。`workflow.cron_schedule` とは併用できません。 |
 | `temporal.workflow.parent_close_policy` | string | 親クローズ時の子の動作 |
 | `temporal.workflow.wait_for_cancellation` | boolean | キャンセル完了を待機 |
 | `temporal.workflow.namespace` | string | Temporal名前空間のオーバーライド |

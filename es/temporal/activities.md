@@ -34,7 +34,7 @@ Agregue `meta.temporal.activity` para registrar una función como activity:
 | Campo | Requerido | Descripción |
 |-------|-----------|-------------|
 | `worker` | Sí | Referencia a entrada `temporal.worker` |
-| `local` | No | Ejecutar como activity local (por defecto: false) |
+| `local` | No | El valor predeterminado es `false`. Ambos valores usan la ejecución estándar de activities. |
 | `name` | No | Nombre personalizado del tipo de activity (por defecto: el ID de la entrada) |
 
 ## Implementación
@@ -183,7 +183,7 @@ Use los nombres canónicos `activity.*` en código nuevo. Los alias heredados `t
 local executor = funcs.new():with_options({
     ["activity.summary"] = "Charge the order payment",
     ["activity.priority"] = {
-        priority_key = 10,
+        priority_key = 2,
         fairness_key = "customer-123",
         fairness_weight = 1.0,
     },
