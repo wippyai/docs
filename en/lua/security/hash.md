@@ -81,6 +81,34 @@ local raw = hash.sha512("data", true)
 
 **Returns:** `string, error`
 
+## Streaming digests
+
+`hash.new(algorithm)` hashes data in chunks. Supported algorithms are `"sha256"`, `"sha512"`, `"md5"` and `"sha1"`.
+
+| Method | Returns | Effect |
+|--------|---------|--------|
+| `hasher:update(chunk)` | `boolean, error` | Adds a string |
+| `hasher:sum(raw?)` | `string, error` | Digest of the data so far, as hex or as bytes when `raw` is true. More data can be added afterwards |
+| `hasher:reset()` | - | Starts again with the same algorithm |
+
+```lua
+local hash = require("hash")
+
+local function digest(chunks: {string})
+    local hasher, err = hash.new("sha256")
+    if err then return nil, err end
+    for _, chunk in ipairs(chunks) do
+        local ok, update_err = hasher:update(chunk)
+        if not ok then return nil, update_err end
+    end
+    return hasher:sum()
+end
+
+return {digest = digest}
+```
+
+The result for `{"hel", "lo"}` is the same as `hash.sha256("hello")`.
+
 ## HMACs
 
 ### HMAC-MD5

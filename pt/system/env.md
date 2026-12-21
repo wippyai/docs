@@ -96,7 +96,7 @@ Sempre somente leitura. Operações de escrita retornam `PERMISSION_DENIED`.
 
 ### Armazenamento Router
 
-Um router encadeia vários armazenamentos. Em um cache miss, as leituras os consultam em ordem até encontrar um valor; valores encontrados são armazenados no cache do router, portanto alterações diretas no backend deixam de ser visíveis por ele. Um erro diferente de `NOT_FOUND` interrompe a busca. Escritas vão apenas para o primeiro armazenamento.
+Um router encadeia vários armazenamentos. As leituras os consultam em ordem até encontrar um valor. Um erro diferente de `NOT_FOUND` interrompe a busca. Escritas vão apenas para o primeiro armazenamento.
 
 ```yaml
 - name: config
@@ -176,7 +176,7 @@ Variáveis registradas são trazidas para a configuração com placeholders `${e
 
 Um campo cujo valor inteiro é um único placeholder recebe o tipo de seu default inline. Por exemplo, `${env:PORT|8080}` produz um inteiro e converte o valor armazenado para inteiro, enquanto `${env:PORT|"8080"}` permanece string. Um placeholder misturado a outro texto sempre produz string. O `default` da própria variável prevalece sobre o `|default` inline. Uma referência sem valor nem default falha no decode.
 
-A resolução acontece apenas no momento do decode: a entrada armazenada no registro mantém os placeholders crus, então segredos resolvidos nunca aparecem em resultados de `registry.get` nem em estado persistido. Entradas que referenciam uma variável pelo ID da entrada (`${env:ns:name}`) são ordenadas automaticamente depois dessa variável no boot; uma referência pelo nome público não cria aresta de dependência.
+A resolução acontece apenas no momento do decode: a entrada armazenada no registro mantém os placeholders crus, então segredos resolvidos nunca aparecem em resultados de `registry.get` nem em estado persistido. Entradas que referenciam uma variável pelo ID da entrada (`${env:ns:name}`) são ordenadas automaticamente depois dessa variável no boot; o mesmo vale para uma referência pelo nome público.
 
 <note>
 Configurações mais antigas usam uma diretiva irmã <code>&lt;campo&gt;_env</code> (por exemplo <code>cert_env: app.env:tls_cert</code>) que resolve da mesma forma. Essa forma está <b>obsoleta</b> — migre-a para o placeholder <code>${env:NAME}</code>. Uma chave <code>&lt;campo&gt;_env</code> que nomeia uma variável não registrada não é tratada como diretiva e é deixada como está; uma que nomeia uma variável registrada mas vazia mantém o valor inline de <code>&lt;campo&gt;</code>. Apenas um <code>${env:NAME}</code> explícito sem default falha de forma definitiva com uma variável ausente.

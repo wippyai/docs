@@ -272,7 +272,7 @@ local hosts, err = system.hosts.list()
 | `workers` | number | Worker 池大小 |
 | `processes` | number | 此主机上的活跃进程数 |
 | `executed` | number | 已执行的总步数 |
-| `stolen` | number | 从其他主机窃取的步数 |
+| `stolen` | number | 从该主机的其他工作线程接管的步数 |
 | `queue_depth` | number | 主机队列中的待处理项数 |
 
 列出特定主机上运行的进程：
@@ -416,7 +416,7 @@ local stats, err = system.raft.stats()           -- 原始统计映射（string 
 
 ### 分布式锁
 
-`system.lock` 提供集群范围的互斥锁。锁是调用进程拥有的全局唯一名称。基于 Raft 复制的系统 KV 存储构建，因此整个集群最多只能有一个持有者，且持有者进程退出或其节点离开时锁自动释放——不会产生卡死的锁需要清理。
+`system.lock` 提供集群范围的互斥锁。锁是调用进程拥有的全局唯一名称。基于 Raft 复制的系统 KV 存储构建，因此整个集群最多只能有一个持有者。持有者进程退出时锁会释放。如果节点只是从集群中消失，它的锁仍会保留，因为其进程可能仍在运行。
 
 ```lua
 local ok, err = system.lock.acquire("orders.migration")

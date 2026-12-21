@@ -61,6 +61,8 @@ local inst, err = contract.open("app.services:flaky", nil, {
 
 **Returns:** `Instance, error`
 
+Numeric and `true`/`false` query values are converted. Pass strings such as `"007"` in the scope table. For a repeated query key the first value is used.
+
 ## Getting a Contract
 
 Retrieve a contract definition for introspection:
@@ -121,6 +123,8 @@ if err then
 end
 ```
 
+The order of the list is unspecified.
+
 ## Checking Implementation
 
 Check whether an already opened instance implements a contract:
@@ -132,6 +136,8 @@ end
 ```
 
 ## Calling Methods
+
+Call methods with colon syntax. A method the contract does not declare is `nil` on the instance, so calling it raises an error.
 
 A synchronous method call blocks until it completes:
 
@@ -204,6 +210,8 @@ local instance, err = c:open(nil, {user_id = 123})
 local instance, err = c:open("app.services:user_impl", {user_id = 123})
 ```
 
+Use `nil` as the binding to pass values to the default binding. For the same key, the scope table wins over the wrapper context, which wins over binding query values.
+
 ## Adding Context
 
 Create a wrapper with preconfigured context values:
@@ -242,7 +250,7 @@ if err then return nil, err end
 local result, err = inst:call()
 ```
 
-Options apply to every method call on the returned instance. Only retryable errors trigger retries; non-retryable errors return immediately. `with_options` can be chained with `with_context`, `with_actor`, and `with_scope`.
+Options apply to every method call on the returned instance. Each `with_options` replaces the previous options. Errors marked non-retryable are never retried. `with_options` can be chained with `with_context`, `with_actor`, and `with_scope`.
 
 | Option | Type | Description |
 |--------|------|-------------|
@@ -253,6 +261,8 @@ Options apply to every method call on the returned instance. Only retryable erro
 | `retry.jitter` | number | Random jitter fraction applied to each delay, default `0.1` |
 | `retry.retry_kinds` | string[] | Only retry errors of these kinds; by default every kind except `Invalid`, `PermissionDenied` and `Internal` is retried |
 | `retry.skip_kinds` | string[] | Never retry errors of these kinds |
+
+`skip_kinds` takes precedence over `retry_kinds`. Only retry methods whose effects are safe to repeat.
 
 ## Security Context
 
@@ -293,7 +303,7 @@ Without explicit `with_actor`/`with_scope`, an opened contract inherits the call
 | Invalid binding ID format | `errors.INVALID` |
 | Contract not found | `errors.NOT_FOUND` |
 | Binding not found | `errors.NOT_FOUND` |
-| Method not found | `errors.NOT_FOUND` |
+| Method missing from `c:method(name)` | `errors.NOT_FOUND` |
 | No default binding | `errors.NOT_FOUND` |
 | Permission denied | `errors.PERMISSION_DENIED` |
 | Call failed | kind of the implementation's error (preserved); `errors.INTERNAL` for dispatch failures |

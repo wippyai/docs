@@ -58,12 +58,12 @@ end
 ```lua
 -- 检查读取权限
 if not security.can("read", "user:" .. user_id) then
-    return nil, errors.new("Cannot read user data"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Cannot read user data" })
 end
 
 -- 检查写入权限
 if not security.can("write", "order:" .. order_id) then
-    return nil, errors.new("Cannot modify order"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Cannot modify order" })
 end
 
 -- 带元数据检查
@@ -229,7 +229,7 @@ local result = scope:evaluate(actor, "read", "document:123")
 -- "allow", "deny", 或 "undefined"
 
 if result ~= "allow" then
-    return nil, errors.new("Access denied"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Access denied" })
 end
 ```
 
@@ -298,7 +298,7 @@ local token, err = store:create(actor, scope, {
 ```lua
 local actor, scope, err = store:validate(token)
 if err then
-    return nil, errors.new("Invalid token"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Invalid token" })
 end
 ```
 

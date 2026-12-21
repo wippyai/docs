@@ -7,21 +7,13 @@ description: "효율적인 데이터 처리를 위한 스트림 읽기/쓰기 �
 <secondary-label ref="function"/>
 <secondary-label ref="process"/>
 
-stream은 HTTP, filesystem 및 기타 module에 incremental I/O를 제공합니다. underlying data를 소유한 module이 stream object를 생성합니다. 이 페이지는 API reference이며 scanner loop는 application-defined `process(token)` callback을 사용합니다.
+stream은 HTTP 및 기타 module에 incremental I/O를 제공합니다. underlying data를 소유한 module이 stream object를 생성합니다. 이 페이지는 API reference이며 scanner loop는 application-defined `process(token)` callback을 사용합니다.
 
 ## Stream 가져오기
 
 ```lua
 -- From HTTP request body
 local stream, err = req:stream()
-if err then return nil, err end
-
--- From filesystem
-local fs = require("fs")
-local volume, err = fs.get("app:data")
-if err then return nil, err end
-
-local stream, err = volume:open("/file.txt", "r")
 if err then return nil, err end
 ```
 
@@ -92,7 +84,7 @@ local info, err = stream:stat()
 local ok, err = stream:close()
 ```
 
-`close`는 stream resource를 release하며 두 번 이상 호출할 수 있습니다.
+`close`는 스트림의 리소스를 해제합니다. 한 번만 호출하세요. 다시 닫으면 `false, error`를 반환합니다.
 
 ## 스캐너
 

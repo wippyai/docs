@@ -81,17 +81,15 @@ end
 ```lua
 local vars = env.get_all()
 
--- 记录配置（注意不要记录密钥）
-for key, value in pairs(vars) do
-    if not key:match("SECRET") and not key:match("KEY") then
-        logger.debug("env", {[key] = value})
-    end
+-- 只记录名称：值可能包含密钥
+for key in pairs(vars) do
+    logger:debug("env", {name = key})
 end
 
 -- 检查必需变量
 local required = {"DATABASE_URL", "REDIS_URL", "API_KEY"}
 for _, key in ipairs(required) do
-    if not vars[key] then
+    if not env.get(key) then
         return nil, errors.new({ kind = errors.INVALID, message = "Missing required env var: " .. key })
     end
 end

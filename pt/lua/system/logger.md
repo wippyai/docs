@@ -61,7 +61,7 @@ logger:error("message", {key = "value"})
 
 Os quatro métodos de nível de log aceitam os mesmos parâmetros. Apenas chaves string se tornam nomes de campos. Strings, números, inteiros, booleanos, erros e valores Lua estruturados são convertidos em campos de log; chaves que não sejam strings são ignoradas.
 
-Em `logger:error`, um campo chamado `error` é emitido como campo de erro e removido da tabela fornecida antes do processamento dos demais campos. Não reutilize essa tabela se a entrada `error` precisar permanecer intacta.
+`logger:error` grava o campo `error` como campo de erro. A tabela não é alterada.
 
 ## Customização do Logger
 

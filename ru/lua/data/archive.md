@@ -41,7 +41,7 @@ local names = archive.formats()  -- {"zip", "tar", "tar.gz", "tar.zst", ...}
 |-----|---------|---------|
 | `format` | авто | `"zip"`, `"tar"`, `"tar.gz"`, `"tar.zst"`; авто = определение по магическим байтам, иначе по расширению |
 | `max_entries` | 100000 | Отклонять архивы с большим числом записей (защита от бомб сжатия) |
-| `max_total_bytes` | 2 ГиБ | Ограничение на суммарный несжатый вывод при чтении/распаковке |
+| `max_total_bytes` | 2 ГиБ | Ограничение на несжатый вывод одного вызова `extract_all` |
 | `max_file_bytes` | 1 ГиБ | Ограничение на несжатый размер одной записи |
 | `max_inline_bytes` | 16 МиБ | Жёсткое ограничение для вызова `read()`, материализующего данные в RAM; выше него используйте `stream()`/`extract()` |
 | `buffer_bytes` | 64 КиБ | Буфер потокового копирования для чтения/распаковки/добавления |
@@ -61,7 +61,7 @@ local archive = require("archive")
 -- Открытие по дескриптору fs + пути (модуль открывает файл и владеет его жизненным циклом)
 local r, err = archive.open(fs.get("app:uploads"), "incoming.zip")
 -- Или из уже открытого позиционируемого fs.File
--- local r = archive.open(fs:get("app:uploads"):open("x.zip"))
+-- local r = archive.open(fs.get("app:uploads"):open("x.zip", "r"))
 -- Или из сырых байтов (только для небольших архивов)
 -- local r = archive.open(zip_bytes, { format = "zip" })
 -- Или из читателя с произвольным доступом, которым владеет другой модуль
@@ -107,7 +107,8 @@ local data, err = r:read("docs/readme.md")  -- только небольшие �
 ```lua
 local es, err = r:stream("big.csv")
 while true do
-    local chunk = es:read(65536)
+    local chunk, read_err = es:read(65536)
+    if read_err then return nil, read_err end
     if not chunk then break end
     process(chunk)
 end
@@ -136,7 +137,7 @@ local count, err = r:extract_all(fs.get("app:out"), {
 })
 ```
 
-Имена записей санируются при распаковке — сегменты `..`, абсолютные пути и префиксы дисков/UNC Windows отклоняются (защита от zip-slip).
+Имена записей проверяются при распаковке: сегменты `..`, абсолютные пути и префиксы дисков/UNC Windows отклоняются. Для такого имени `extract` возвращает `errors.INVALID`, а `extract_all` пропускает запись.
 
 ### close
 
@@ -154,7 +155,7 @@ r:close()
 local up = form.files.upload[1]:stream()        -- stream.Stream
 local s, err = archive.scan(up, { format = "zip" })
 
-for e, entry in s:walk() do                      -- entry — это stream.Stream
+for e, entry in s:walk() do                      -- entry — это stream.Stream, для каталогов nil
     if not e.is_dir then
         fs.get("app:uploads"):writefile("job123/" .. e.name, entry)
     end
@@ -172,7 +173,9 @@ Walker также поддерживает `extract_all` с теми же опц
 local count, err = s:extract_all(fs.get("app:uploads"), { prefix = "job123/" })
 ```
 
-`tar`, `tar.gz` и `tar.zst` обрабатываются потоково нативно. `zip` разбирается по локальным заголовкам записей; записи, записанные с потоковым дескриптором данных (размер/CRC следуют за данными), читаются распаковкой до границы записи. Для надёжной обработки zip при больших загрузках сначала сохраните загрузку как файл (ограниченное последовательное копирование), а затем используйте `archive.open`:
+`walk` вызывает ошибку Lua, если не может перейти дальше, например при повреждённом архиве.
+
+`tar`, `tar.gz` и `tar.zst` обрабатываются потоково нативно. `zip` разбирается по локальным заголовкам записей; записи, записанные с потоковым дескриптором данных (размер/CRC следуют за данными), читаются распаковкой до границы записи. Запись, сохранённую без сжатия и с дескриптором после данных, нельзя прочитать последовательно. Для надёжной обработки zip при больших загрузках сначала сохраните загрузку как файл (ограниченное последовательное копирование), а затем используйте `archive.open`:
 
 ```lua
 local dst = fs.get("app:tmp")
@@ -238,11 +241,11 @@ w:close()
 |-----------|------|
 | Источник не является дескриптором fs, файлом fs, байтами или читателем с произвольным доступом | `errors.INVALID` |
 | Неизвестный / несовпадающий формат | `errors.INVALID` |
-| Повреждённый или обрезанный архив | `errors.INVALID` |
-| Превышено ограничение (записи / общий объём / файл / inline) | `errors.INVALID` |
+| Повреждённый архив либо превышен `max_entries` / `max_file_bytes` | `errors.INTERNAL` |
+| Превышен `max_total_bytes` или `max_inline_bytes` | `errors.INVALID` |
 | Произвольный доступ к формату, поддерживающему только поток (используйте `scan`) | `errors.UNAVAILABLE` |
 | Имя записи не найдено | `errors.NOT_FOUND` |
-| Источник недоступен для чтения / назначение недоступно для записи | `errors.PERMISSION_DENIED` |
+| `archive.read` или `archive.write` не разрешено | `errors.PERMISSION_DENIED` |
 | Чтение устаревшей потоковой записи после перехода обхода дальше | `errors.INTERNAL` |
 
 О работе с ошибками см. [Обработка ошибок](lua/core/errors.md).

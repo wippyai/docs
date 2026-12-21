@@ -27,7 +27,7 @@ local tty = require("tty")
 
 **Viewport** — локальная структурированная граница терминала, позволяющая одному процессу размещать surface другого процесса без совместного использования байтовых потоков. Оболочка решает, где появится содержимое viewport, и транслирует ввод в координаты дочернего процесса; дочерний процесс видит обычный терминальный порт и не знает, полноэкранный он, размещён в мозаике, во вкладке или скрыт.
 
-Viewport локальны для одной ноды среды исполнения. Гранты и хэндлы — это непрозрачные локальные возможности, а не сериализуемые сетевые ссылки.
+Гранты производителя и обычные хэндлы действуют только на одной ноде среды исполнения. Mount может подключить и зрителя на другой ноде.
 
 ## Цикл ввода
 
@@ -35,29 +35,27 @@ Viewport локальны для одной ноды среды исполнен
 
 ```lua
 local tty = require("tty")
-local io = require("io")
 
-local function handler()
-    local events = tty.events()
-    tty.start()
+local function main()
+    local input, subscribe_err = tty.events()
+    if subscribe_err then return nil, subscribe_err end
+
+    local started, start_err = tty.start()
+    if start_err then return nil, start_err end
 
     while true do
-        local ev = events:receive()
-        if not ev then break end
-
-        if ev.type == "key" then
-            if ev.key == "q" or (ev.ctrl and ev.key == "c") then
-                break
-            end
-            io.print("Key: " .. ev.key)
-
-        elseif ev.type == "resize" then
-            io.print("Size: " .. ev.width .. "x" .. ev.height)
-        end
+        local ev, open = input:receive()
+        if not open or not ev then break end
+        if ev.type == "close" then break end
+        if ev.type == "key" and ev.action == "press" and ev.key == "q" then break end
     end
 
-    tty.stop()
+    local _, stop_err = tty.stop()
+    if stop_err then return nil, stop_err end
+    return started
 end
+
+return {main = main}
 ```
 
 Вызывайте `events()` до `start()`, чтобы потребитель был готов к моменту прихода первых событий. На виртуальном порту `start()` открывает доставку событий от зрителя к производителю, а `stop()` её закрывает: `Viewport:send()` вне этого интервала завершается ошибкой, а не молча теряет ввод. Доставка событий изменения размера не зависит от состояния ввода.
@@ -354,7 +352,7 @@ end
 | `rows` | string[] | Строки, последний раз опубликованные производителем |
 | `cursor` | table | `{x, y, visible}` в координатах с отсчётом от единицы; отсутствует, пока производитель не опубликует явное состояние курсора |
 | `images` | table[] | Метаданные размещений сохраняемых изображений |
-| `layers` | table[] | Упорядоченные слои представления |
+| `layers` | string[] | Упорядоченные слои представления |
 | `images_omitted` | boolean | Ресурсы изображений существуют, но этот обычный снимок их не сохраняет |
 
 Страница преобразует ячейки с цветами терминала по умолчанию и пропущенные
@@ -584,7 +582,7 @@ io.print(box:render(title:render("Hello"), "World"))
 
 | Метод | Параметр | Описание |
 |--------|-----------|-------------|
-| `foreground(color)` | string | Цвет текста (hex `"#FF0000"`, ANSI `"9"` или имя) |
+| `foreground(color)` | string | Цвет текста: `"#RGB"`, `"#RRGGBB"` или номер палитры от `"0"` до `"255"`. Имена цветов не поддерживаются |
 | `background(color)` | string | Цвет фона |
 | `bold(enable?)` | boolean | Жирный текст (по умолчанию: true) |
 | `italic(enable?)` | boolean | Курсивный текст |

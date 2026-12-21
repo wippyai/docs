@@ -58,12 +58,12 @@ end
 ```lua
 -- Проверка права на чтение
 if not security.can("read", "user:" .. user_id) then
-    return nil, errors.new("Нет доступа к данным пользователя"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Нет доступа к данным пользователя" })
 end
 
 -- Проверка права на запись
 if not security.can("write", "order:" .. order_id) then
-    return nil, errors.new("Нет доступа к изменению заказа"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Нет доступа к изменению заказа" })
 end
 
 -- Проверка с метаданными
@@ -229,7 +229,7 @@ local result = scope:evaluate(actor, "read", "document:123")
 -- "allow", "deny" или "undefined"
 
 if result ~= "allow" then
-    return nil, errors.new("Доступ запрещён"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Доступ запрещён" })
 end
 ```
 
@@ -298,7 +298,7 @@ local token, err = store:create(actor, scope, {
 ```lua
 local actor, scope, err = store:validate(token)
 if err then
-    return nil, errors.new("Неверный токен"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Неверный токен" })
 end
 ```
 

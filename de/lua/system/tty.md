@@ -27,7 +27,7 @@ Ein **Canvas** ist ein prozessinterner Kompositionspuffer aus gestalteten Zellen
 
 Ein **Viewport** ist eine lokale, strukturierte Terminal-Grenze, die es einem Prozess erlaubt, die Surface eines anderen Prozesses zu hosten, ohne Byte-Streams zu teilen. Die Shell entscheidet, wo Viewport-Inhalte erscheinen, und übersetzt Eingaben in die Koordinaten des Kindprozesses; der Kindprozess sieht einen gewöhnlichen Terminal-Port und weiß nicht, ob er Vollbild, gekachelt, in einem Tab oder verborgen ist.
 
-Viewports sind lokal zu einem Runtime-Knoten. Grants und Handles sind opake lokale Capabilities, keine serialisierbaren Netzwerkreferenzen.
+Producer-Grants und gewöhnliche Viewer-Handles gelten nur auf einem Runtime-Knoten. Ein Mount kann auch einen Viewer auf einem anderen Knoten zulassen.
 
 ## Eingabe-Schleife
 
@@ -35,34 +35,27 @@ Starte die Eingabezustellung, abonniere Ereignisse und verarbeite sie in einer S
 
 ```lua
 local tty = require("tty")
-local io = require("io")
 
-local function handler()
-    local events = tty.events()
-    tty.start()
+local function main()
+    local input, subscribe_err = tty.events()
+    if subscribe_err then return nil, subscribe_err end
+
+    local started, start_err = tty.start()
+    if start_err then return nil, start_err end
 
     while true do
-        local ev, open = events:receive()
-        if not open then break end
-
-        if ev.type == "key" then
-            if ev.key == "q" or (ev.ctrl and ev.key == "c") then
-                break
-            end
-            local _, print_err = io.print("Key: " .. ev.key)
-            if print_err then loop_err = print_err; break end
-
-        elseif ev.type == "resize" then
-            local _, print_err = io.print("Size: " .. ev.width .. "x" .. ev.height)
-            if print_err then loop_err = print_err; break end
-        end
+        local ev, open = input:receive()
+        if not open or not ev then break end
+        if ev.type == "close" then break end
+        if ev.type == "key" and ev.action == "press" and ev.key == "q" then break end
     end
 
     local _, stop_err = tty.stop()
-    if loop_err then return nil, loop_err end
     if stop_err then return nil, stop_err end
     return started
 end
+
+return {main = main}
 ```
 
 Rufe `events()` vor `start()` auf, damit ein Konsument bereitsteht, wenn die ersten Ereignisse eintreffen. Auf einem virtuellen Port öffnet `start()` die Ereigniszustellung vom Betrachter zum Produzenten und `stop()` schließt sie: Ein `Viewport:send()` außerhalb dieses Intervalls schlägt fehl, statt Eingaben stillschweigend zu verwerfen. Die Zustellung von Resize-Ereignissen ist vom Eingabezustand unabhängig.
@@ -351,7 +344,7 @@ end
 | `rows` | string[] | Zuletzt vom Produzenten veröffentlichte Zeilen |
 | `cursor` | table | `{x, y, visible}` in einsbasierten Koordinaten, fehlt, bis der Produzent einen expliziten Cursor-Zustand veröffentlicht |
 | `images` | table[] | Metadaten der beibehaltenen Bildplatzierungen |
-| `layers` | table[] | Geordnete Präsentations-Layer |
+| `layers` | string[] | Geordnete Präsentations-Layer |
 | `images_omitted` | boolean | Bildressourcen existieren, werden aber in diesem einfachen Snapshot nicht beibehalten |
 
 Eine Seite löst Terminal-Standardzellen und ausgelassene Zeilen in explizite
@@ -584,7 +577,7 @@ Alle Methoden geben einen neuen `Style` zurück und können verkettet werden.
 
 | Methode | Parameter | Beschreibung |
 |--------|-----------|-------------|
-| `foreground(color)` | string | Textfarbe (Hex `"#FF0000"`, ANSI `"9"` oder Name) |
+| `foreground(color)` | string | Textfarbe: `"#RGB"`, `"#RRGGBB"` oder Palettenindex `"0"` bis `"255"`. Farbnamen werden nicht unterstützt |
 | `background(color)` | string | Hintergrundfarbe |
 | `bold(enable?)` | boolean | Fetter Text (Standard: true) |
 | `italic(enable?)` | boolean | Kursiver Text |

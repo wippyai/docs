@@ -1,6 +1,6 @@
 ---
 title: "Expression Language"
-description: "Evaluate dynamic expressions using expr-lang syntax. Compile and execute safe expressions for filtering, validation, and rule evaluation without full…"
+description: "Evaluate formulas, filters and validation rules with expr-lang. Compile reusable programs and supply fresh inputs for each run."
 ---
 
 # Expression Language
@@ -18,7 +18,7 @@ local expr = require("expr")
 
 ## Caching
 
-`expr.eval` keeps an internal LRU cache of compiled expressions (default capacity 1000). The cache is built into the module and requires no configuration.
+`expr.eval` keeps an LRU cache of compiled expressions (default capacity 1000), keyed by the expression text. Keep the text constant and pass changing values through the environment.
 
 ## Evaluating Expressions
 
@@ -92,16 +92,26 @@ end
 
 ## Running Compiled Programs
 
+The optional environment of `expr.compile` is used to check names and types. Pass the actual values to `program:run`:
+
+```lua
+local program, err = expr.compile("price * quantity", {price = 0, quantity = 0})
+if err then return nil, err end
+local amount, run_err = program:run({price = 12, quantity = 3})
+if run_err then return nil, run_err end
+-- amount == 36
+```
+
 Run a compiled expression with the provided environment:
 
 ```lua
 -- Validation rule
-local validator, compile_err = expr.compile("len(password) >= 8 and len(password) <= 128")
+local validator, compile_err = expr.compile("len(title) >= 8 and len(title) <= 128")
 if compile_err then
     return nil, compile_err
 end
 
-local valid, run_err = validator:run({password = "securepass123"})
+local valid, run_err = validator:run({title = "June report"})
 if run_err then
     return nil, run_err
 end
@@ -148,11 +158,27 @@ if upper_err then
     return nil, upper_err
 end
 
-local total, sum_err = expr.eval("sum(values)", {values = {1, 2, 3, 4}})
+local total, sum_err = expr.eval("sum(amounts)", {amounts = {1, 2, 3, 4}})
 if sum_err then
     return nil, sum_err
 end
 -- maximum == 5, uppercase == "HELLO", and total == 10
+```
+
+If a variable has the name of a built-in, read it through `$env`:
+
+```lua
+local total, err = expr.eval("sum($env.values)", {values = {1, 2, 3, 4}})
+if err then return nil, err end
+-- total == 10
+```
+
+Array indices in an expression start at zero; a returned array starts at one in Lua:
+
+```lua
+local doubled, err = expr.eval("map(items, {# * 2})", {items = {3, 5}})
+if err then return nil, err end
+-- doubled[1] == 6 and doubled[2] == 10
 ```
 
 Other built-ins include `min`, `abs`, `ceil`, `floor`, `len`, `lower`, and
@@ -160,6 +186,8 @@ Other built-ins include `min`, `abs`, `ceil`, `floor`, `len`, `lower`, and
 `in` for membership tests.
 
 ## Errors
+
+`false` and `nil` are valid results, so check the error first.
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|

@@ -358,7 +358,6 @@ err:stack()      -- 스택 트레이스를 문자열로 가져오기
 | `os.execute`, `os.exit`, `os.getenv`, `os.remove`, `os.rename`, `os.tmpname` | [명령 실행](lua/dynamic/exec.md), [환경](lua/system/env.md) 모듈 사용 |
 | `string.dump` | 사용 불가 |
 | `debug.*` | 사용 불가 |
-| `utf8.*` | 사용 불가 |
 | `package.loadlib` | 네이티브 라이브러리 미지원 |
 
 ## 참고

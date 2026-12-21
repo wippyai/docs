@@ -350,7 +350,6 @@ err:stack()      -- Получить стек трейс как строку
 | `os.execute`, `os.exit`, `os.getenv`, `os.remove`, `os.rename`, `os.tmpname` | Используйте модули [Выполнение команд](lua/dynamic/exec.md), [Окружение](lua/system/env.md) |
 | `string.dump` | Недоступно |
 | `debug.*` | Недоступно |
-| `utf8.*` | Недоступно |
 | `package.loadlib` | Нативные библиотеки не поддерживаются |
 
 ## См. также

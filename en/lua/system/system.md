@@ -28,10 +28,12 @@ Returns the local runtime's build identity as one string, including `dev` for an
 
 ## Shutdown
 
-Request system shutdown with an exit code. Calling this function from any process or actor terminates the entire system:
+Request the shutdown of the entire system with an exit code. The call returns before the shutdown is complete.
 
 ```lua
 local ok, err = system.exit(0)
+if err then return nil, err end
+return ok
 ```
 
 | Parameter | Type | Description |
@@ -153,9 +155,13 @@ local count, err = system.memory.heap_objects()
 
 **Returns:** `number, error`
 
+Each call takes a new sample. For matching values use `system.memory.stats()`.
+
 ## Memory Limit
 
-Set the memory limit and return its previous value:
+The limit is a soft limit for the memory managed by the Go runtime.
+
+Set the limit in bytes and return its previous value:
 
 ```lua
 local prev, err = system.memory.set_limit(1024 * 1024 * 100)
@@ -175,9 +181,11 @@ local limit, err = system.memory.get_limit()
 
 **Returns:** `number, error`
 
+`set_limit(-1)` disables the limit; it then reads as `9223372036854775807`. Zero causes nearly continuous collection, and other negative values return an error.
+
 ## Force GC
 
-Run garbage collection immediately:
+Run a garbage collection and wait until it is complete:
 
 ```lua
 local ok, err = system.gc.collect()
@@ -187,7 +195,9 @@ local ok, err = system.gc.collect()
 
 ## GC Target Percentage
 
-Set the garbage-collection target percentage and return its previous value. A value of 100 triggers collection when the heap doubles:
+Set the garbage-collection target percentage and return its previous value. At 100, a collection starts when the heap has roughly doubled.
+
+A negative value turns this off; `get_percent()` then returns `-1`. A memory limit still triggers collections.
 
 ```lua
 local prev, err = system.gc.set_percent(200)
@@ -209,7 +219,7 @@ local percent, err = system.gc.get_percent()
 
 ## Goroutine Count
 
-Read the number of active goroutines:
+Read the number of goroutines:
 
 ```lua
 local count, err = system.runtime.goroutines()
@@ -219,14 +229,16 @@ local count, err = system.runtime.goroutines()
 
 ## GOMAXPROCS
 
-Read or set the `GOMAXPROCS` value:
+Read or set the `GOMAXPROCS` value. Setting it returns the previous value:
 
 ```lua
 -- Get current value
 local current, err = system.runtime.max_procs()
+if err then return nil, err end
 
 -- Set new value
 local prev, err = system.runtime.max_procs(4)
+if err then return nil, err end
 ```
 
 | Parameter | Type | Description |
@@ -237,7 +249,7 @@ local prev, err = system.runtime.max_procs(4)
 
 ## CPU Count
 
-Read the number of logical CPUs:
+Read the number of logical CPUs available at startup:
 
 ```lua
 local cpus, err = system.runtime.cpu_count()
@@ -293,8 +305,8 @@ Each host table contains:
 | `workers` | number | Worker pool size |
 | `processes` | number | Active processes on this host |
 | `executed` | number | Total steps executed |
-| `stolen` | number | Steps stolen from other hosts |
-| `queue_depth` | number | Pending items in the host queue |
+| `stolen` | number | Steps taken over from other workers of this host |
+| `queue_depth` | number | Items in the shared queue of the host, without those already assigned to workers |
 
 List processes running on a specific host:
 
@@ -307,6 +319,8 @@ local procs, err = system.hosts.processes("app:host")
 | `host_id` | string | Host registry ID |
 
 **Returns:** `table[], error`
+
+The result is also empty when the host does not exist.
 
 Each process table contains:
 
@@ -358,7 +372,7 @@ local states, err = system.supervisor.states()
 
 **Returns:** `table[], error`
 
-Each state table has the same format as `system.supervisor.state()`.
+Each state table has the same format as `system.supervisor.state()`. `system.supervisor.state()` returns `nil` and an error for a missing service.
 
 ## Cluster Primitives
 
@@ -394,7 +408,7 @@ local leader, err = system.cluster.leader()    -- leader node ID, or "" if unkno
 local n, err = system.cluster.size()           -- count of visible members
 ```
 
-`system.cluster.members()` returns an array of node tables. The local node is included once and sorts first.
+`system.cluster.members()` returns an array of node tables. When known, the local node is included once and sorts first. Check `is_local` to identify it.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -402,6 +416,7 @@ local n, err = system.cluster.size()           -- count of visible members
 | `is_local` | boolean | True for the calling node |
 | `addr` | string | Advertised address (omitted when unknown) |
 | `meta` | table | String-to-string gossip metadata (omitted when none) |
+| `link` | table | Connection to a remote member, if any: `remote` is its socket address, `dialed` is true when this node opened it |
 
 | Function | Returns | Notes |
 |----------|---------|-------|
@@ -437,12 +452,12 @@ local stats, err = system.raft.stats()           -- raw stats map (string -> str
 
 ### Distributed Locks
 
-`system.lock` provides cluster-wide mutual exclusion. A lock is a globally unique name owned by the calling process. It is built on the Raft-replicated system KV store, so at most one holder can exist across the cluster, and the lock auto-releases when the holder process exits or its node leaves — there is no stuck lock to clean up.
+`system.lock` provides cluster-wide mutual exclusion. A lock is a globally unique name owned by the calling process. It is built on the Raft-replicated system KV store, so at most one holder can exist across the cluster. The lock is released when the holder process exits. When a node merely disappears from the cluster, its locks stay held, because its processes may still run.
 
 ```lua
 local ok, err = system.lock.acquire("orders.migration")
 if not ok then
-  -- err has kind errors.ALREADY_EXISTS when another process holds the lock.
+  -- err has kind errors.ALREADY_EXISTS when the name is held, even by this process.
   -- Apply the caller's retry and backoff policy for that case if needed.
   return nil, err
 end
@@ -455,7 +470,7 @@ end
 return released
 ```
 
-Acquisition is fail-fast: when a lock is already held, the call returns `false` immediately instead of blocking. Callers provide any required retry and backoff. Only the current holder can release a lock; a release attempt by another process is a no-op.
+Acquisition does not wait: when a lock is already held, the call returns `false` and an error. Callers provide any required retry and backoff. Only the holder can release a lock; for any other process `release` returns `false`.
 
 | Function | Returns | Outcomes |
 |----------|---------|----------|
@@ -485,6 +500,8 @@ Security policy evaluation applies to system operations.
 | `system.control` | `gomaxprocs` | Set GOMAXPROCS |
 | `system.read` | `cpu` | Read CPU count |
 | `system.read` | `pid` | Read process ID |
+| `system.read` | `uid` | Read OS user ID |
+| `system.read` | `gid` | Read OS group ID |
 | `system.read` | `hostname` | Read hostname |
 | `system.read` | `cwd` | Read working directory |
 | `system.read` | `hosts` | List hosts / host processes |

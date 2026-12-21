@@ -91,7 +91,7 @@ end
 
 **Gibt zurück:** `error, boolean`
 
-Wenn eine Operation fehlschlägt, gibt `error()` einen nicht wiederholbaren `INTERNAL`-Wrapper zurück. Verwenden Sie `result()`, wenn ursprüngliche Fehlerart und Wiederholbarkeit der aufgerufenen Funktion erhalten bleiben müssen.
+Der Fehler behält Art und Wiederholbarkeit der Operation; ein Fehler ohne Art wird als `INTERNAL` gemeldet.
 
 ## Abbrechen
 
@@ -181,4 +181,4 @@ return value
 | Bedingung | Art |
 |-----------|------|
 | Operation abgebrochen | `CANCELED` |
-| Asynchrone Operation fehlgeschlagen | `result()` behält die Art der Operation bei; `error()` meldet `INTERNAL` |
+| Asynchrone Operation fehlgeschlagen | Art der Operation |

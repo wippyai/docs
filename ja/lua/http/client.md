@@ -176,8 +176,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- form field name
             filename = "report.pdf",  -- original filename
-            content = pdf_data,       -- file content
-            content_type = "application/pdf"
+            content = pdf_data        -- file content
         }
     }
 })
@@ -194,9 +193,9 @@ if err then return nil, err end
 
 *`content`または`reader`のいずれかが必須。
 
-固定されたランタイムはディスパッチ前に `reader` 全体をメモリへ読み込み、閉じず、EOF 以外の読み取り失敗を個別には公開しません。その失敗までに蓄積したバイトを送信することがあります。サイズが制限済みのデータには `content` を優先し、呼び出し元所有の reader はリクエスト後に閉じてください。`content_type` は解析されますがランタイム `v0.3.32a` では転送されないため、アップロード part は transport のデフォルトを使用します。
+`reader` は送信前にすべてメモリへ読み込まれます。読み取りに失敗すると、呼び出しは `nil, error` を返し、何も送信されません。クライアントは reader を閉じないため、リクエスト後に閉じてください。`content_type` は転送されず、アップロード part は常に `application/octet-stream` を使用します。
 
-reader ベースのファイルは、このリリースでは単一リクエスト呼び出しだけでサポートされます。`request_batch` は `content` を転送しますが解析済み `reader` を破棄するため、バッチファイルアップロードでは `content` を指定してください。
+`request_batch` は `reader` を受け付けず、バッチ全体を拒否します。代わりに `content` を指定してください。
 
 ### タイムアウト
 
@@ -348,16 +347,12 @@ if not responses then
     return nil, batch_errors  -- whole-batch dispatch or validation failure
 end
 
-if batch_errors then
-    for i = 1, #requests do
-        local err = batch_errors[i]
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- All succeeded
-    for i, resp in ipairs(responses) do
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
     end
 end
@@ -452,8 +447,9 @@ local resp, err = http_client.get("http://192.168.1.1/admin")
 | 安全でないTLSが拒否 | `errors.PERMISSION_DENIED` | いいえ |
 | 無効なURLまたはオプション | `errors.INVALID` | いいえ |
 | コンテキストがない | `errors.INTERNAL` | いいえ |
-| ネットワーク障害 | `errors.INTERNAL` | はい |
-| タイムアウト | `errors.INTERNAL` | はい |
+| 不正または未対応のURL、その他の転送エラー | `errors.INTERNAL` | はい |
+| 接続、DNS、TLSの失敗 | `errors.UNAVAILABLE` | はい |
+| タイムアウト | `errors.TIMEOUT` | はい |
 
 ```lua
 local resp, err = http_client.get(url)

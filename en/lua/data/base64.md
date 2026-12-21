@@ -11,7 +11,7 @@ description: "Encode binary data to base64 strings and decode base64 back to bin
 
 The `base64` module encodes strings and binary data using standard RFC 4648 Base64 and decodes them back to bytes.
 
-This is an API reference. Output-only expressions show successful values; filesystem and transport examples check the optional second `error` return before consuming data. Names such as `username`, `password`, `encoded_image`, and `user_input` are application-supplied strings.
+This is an API reference. Output-only expressions show successful values; filesystem and transport examples check the optional second `error` return before consuming data. Names such as `username`, `password`, `encoded_image`, `encoded_json`, and `user_input` are application-supplied strings.
 
 Base64 is an encoding, not encryption or authentication. Do not use it to conceal secrets or to verify that data has not been modified. Send Basic authentication credentials only over TLS and obtain them from application-owned secret storage rather than literals.
 
@@ -36,8 +36,13 @@ if err then return nil, err end
 print(encoded)  -- "SGVsbG8sIFdvcmxkIQ=="
 
 -- Encode binary data (e.g., from file)
-local image_data = fs.get("app:data"):readfile("photo.jpg")
-local image_b64 = base64.encode(image_data)
+local fs = require("fs")
+local vol, get_err = fs.get("app:data")
+if get_err then return nil, get_err end
+local image_data, read_err = vol:readfile("/photo.jpg")
+if read_err then return nil, read_err end
+local image_b64, encode_err = base64.encode(image_data)
+if encode_err then return nil, encode_err end
 
 -- Encode JSON for transport
 local json = require("json")
@@ -73,7 +78,7 @@ print(decoded)  -- "Hello, World!"
 -- Decode with error handling
 local data, err = base64.decode(user_input)
 if err then
-    return nil, errors.new("Invalid base64 data"):kind(errors.INVALID)
+    return nil, err
 end
 
 -- Decode binary data
@@ -81,14 +86,21 @@ local image_data, err = base64.decode(encoded_image)
 if err then
     return nil, err
 end
-fs.get("app:data"):writefile("output.jpg", image_data)
+local fs = require("fs")
+local vol, get_err = fs.get("app:data")
+if get_err then return nil, get_err end
+local _, write_err = vol:writefile("/output.jpg", image_data)
+if write_err then return nil, write_err end
 
 -- Decode a base64-wrapped JSON document
 local json = require("json")
-local doc = json.decode(base64.decode(encoded_json))
+local raw, envelope_err = base64.decode(encoded_json)
+if envelope_err then return nil, envelope_err end
+local doc, json_err = json.decode(raw)
+if json_err then return nil, json_err end
 ```
 
-The final block demonstrates delimiter handling only. It does not parse or verify a signed token format.
+`decode` accepts the standard alphabet (`+` and `/`) with required padding: `Zg==` decodes, `Zg` does not. URL-safe `-` and `_`, spaces and tabs are errors; line breaks are ignored.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|

@@ -194,8 +194,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- form field name
             filename = "report.pdf",  -- original filename
-            content = pdf_data,       -- file content
-            content_type = "application/pdf"
+            content = pdf_data        -- file content
         }
     }
 })
@@ -212,9 +211,9 @@ if err then return nil, err end
 
 *É obrigatório fornecer `content` ou `reader`.
 
-O runtime fixado lê todo o `reader` na memória antes do envio, não o fecha e não relata separadamente uma falha de leitura diferente de EOF; ele pode enviar os bytes acumulados antes dessa falha. Prefira `content` para dados cujo tamanho já é limitado e feche readers pertencentes ao chamador depois da requisição. O campo `content_type` é interpretado, mas não encaminhado pelo runtime `v0.3.32a`, portanto as partes enviadas usam o padrão do transporte.
+Um `reader` é lido por completo na memória antes do envio. Se a leitura falhar, a chamada retorna `nil, error` e nada é enviado. O cliente não fecha o reader; feche-o depois da requisição. `content_type` não é encaminhado; as partes enviadas usam sempre `application/octet-stream`.
 
-Arquivos baseados em `reader` só funcionam em chamadas de requisição individual nesta versão. `request_batch` encaminha o campo `content`, mas descarta um `reader` interpretado; uploads em lote devem fornecer `content`.
+`request_batch` não aceita um `reader` e rejeita o lote inteiro; passe `content` em vez disso.
 
 ### Timeout
 
@@ -366,16 +365,12 @@ if not responses then
     return nil, batch_errors  -- whole-batch dispatch or validation failure
 end
 
-if batch_errors then
-    for i = 1, #requests do
-        local err = batch_errors[i]
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- All succeeded
-    for i, resp in ipairs(responses) do
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
     end
 end
@@ -476,8 +471,9 @@ Veja [Security Model](system/security.md) para configuração de políticas.
 | TLS inseguro negado | `errors.PERMISSION_DENIED` | não |
 | Item de lote inválido, streaming em lote ou escape de URI inválido | `errors.INVALID` | não |
 | Sem contexto | `errors.INTERNAL` | não |
-| URL de transporte malformada ou falha de rede | `errors.INTERNAL` | sim |
-| Timeout | `errors.INTERNAL` | sim |
+| URL malformada ou não suportada, outra falha de transporte | `errors.INTERNAL` | sim |
+| Falha de conexão, DNS ou TLS | `errors.UNAVAILABLE` | sim |
+| Timeout | `errors.TIMEOUT` | sim |
 
 Muitos valores de opções não aceitos são ignorados, em vez de retornarem erros estruturados. Tipos de argumentos Lua inválidos e um lote vazio geram erros de argumento Lua. Valide tabelas de opções fornecidas pela aplicação antes de chamar o cliente.
 

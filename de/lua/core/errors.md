@@ -49,7 +49,7 @@ end
 | `err:retryable()` | boolean/nil | Ob die Operation wiederholt werden kann |
 | `err:details()` | table/nil | Strukturierte Metadaten |
 | `err:stack()` | string | Lua-Stacktrace |
-| `tostring(err)` | string | Vollständige Darstellung |
+| `tostring(err)` | string | Fehlermeldung |
 
 ## Art prüfen
 

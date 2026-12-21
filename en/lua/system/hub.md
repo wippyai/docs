@@ -50,7 +50,9 @@ local result, err = hub.modules.list({
 | `hub.modules.get(module, opts?)` | Fetch module by `org/name` or module id |
 | `hub.modules.readme(module, opts?)` | Fetch README; returns `{content, filename, version}` |
 
-### List/Search Options
+`module` is `"org/name"`, a module ID, or a table with `id`, with `org` and `name`, or with `full_name`.
+
+### List Options
 
 | Option | Values |
 |--------|--------|
@@ -58,9 +60,16 @@ local result, err = hub.modules.list({
 | `visibility` | `public`, `private`, `internal` |
 | `type` | `library`, `application`, `agent`, `plugin` |
 | `sort_order` | `name_asc`, `name_desc`, `created_desc`, `updated_desc`, `downloads_desc` |
-| `keywords` (search) | array of strings |
-| `license` (search) | string |
-| `include_deprecated` (search) | boolean |
+
+### Search Options
+
+`hub.modules.search(query, opts)` needs a query. The list options do not apply to it.
+
+| Option | Values |
+|--------|--------|
+| `keywords` | array of strings |
+| `license` | string |
+| `include_deprecated` | boolean |
 
 ### README
 
@@ -69,10 +78,10 @@ local readme, err = hub.modules.readme("wippy/terminal", {
     version = "1.2.3"
 })
 if err then return nil, err end
-print(readme.content)
+return readme.content
 ```
 
-The `version` option accepts either a version string or a table like `{id, version, label}`.
+`version` is a version string or a table with one of `id`, `version` and `label`.
 
 ## Versions
 
@@ -82,7 +91,10 @@ local versions, err = hub.versions.list("wippy/terminal", {
     page_size = 50,
 })
 
-local v, err = hub.versions.get("wippy/terminal", "1.0.0")
+if err then return nil, err end
+local v, version_err = hub.versions.get("wippy/terminal", "1.0.0")
+if version_err then return nil, version_err end
+return versions, v
 ```
 
 | Function | Description |
@@ -92,9 +104,13 @@ local v, err = hub.versions.get("wippy/terminal", "1.0.0")
 | `hub.versions.inspect(module, version, opts?)` | Inspect a version's artifact (downloads and reads the bundle) |
 | `hub.versions.open(module, version, opts?)` | Open a version's artifact as a package handle |
 
+`include_yanked = true` also lists withdrawn versions; they have `yanked = true`. A version has `id`, `module_id`, `version`, `digest` and `size_bytes`.
+
+`hub.versions.inspect` returns `version`, `digest`, `size_bytes`, `protected`, `cache_path`, `entry_count`, `entry_kinds` and `requirements`.
+
 ### Package Handle
 
-`hub.versions.open` downloads an artifact and returns a handle with the fields `version`, `digest`, and `packed`:
+`hub.versions.open` downloads the artifact, or takes it from the cache, and returns a handle with the fields `version`, `digest`, and `packed`:
 
 ```lua
 local pkg, err = hub.versions.open("wippy/terminal", "1.2.3")
@@ -104,7 +120,7 @@ local entries, entries_err = pkg:entries({
     kind = "function.lua",       -- string or string[], omit for all kinds
     include_data = false,        -- default true
 })
--- each entry: { id = "ns:name", kind = "...", meta = {...}, data = <any> }
+-- include_data=false leaves id, kind and meta on each entry.
 local _, close_err = pkg:close()
 if entries_err then return nil, entries_err end
 if close_err then return nil, close_err end
@@ -116,44 +132,29 @@ return entries
 | `pkg:metadata()` | Pack metadata map |
 | `pkg:entries(opts?)` | Registry entries in the artifact; `opts.kind` filters, `opts.include_data` (default true) controls the `data` field |
 | `pkg:resources()` | Embedded resources list |
-| `pkg:fs(resource)` | Filesystem handle for an embedded resource |
+| `pkg:fs(resource)` | Read-only filesystem for an embedded resource ID from `pkg:resources()` |
 | `pkg:close()` | Release the handle |
 
-Entry `data` is returned without resolving `${env:...}` references.
-
-## Local Artifact Cache
-
-```lua
-local entries, err = hub.cache.list()
-
-local removed, err = hub.cache.remove("wippy/terminal", "1.2.3", {
-    force = false,
-})
-
-local candidates, err = hub.cache.prune({
-    dry_run = true,
-})
-```
-
-| Function | Description |
-|----------|-------------|
-| `hub.cache.list()` | List cached artifacts as `{module, version, size, pinned}` records |
-| `hub.cache.remove(module, version, opts?)` | Remove one cached artifact; `opts.force = true` permits removal when the lock file pins it |
-| `hub.cache.prune(opts?)` | Remove artifacts not referenced by the lock file; `opts.dry_run = true` only reports candidates |
-
-`hub.cache.remove` and `hub.cache.prune` delete files from the lock-resolved vendor directory unless their dry-run or pin protections apply.
+Keep the package open while reading its resources, then close it. Entry `data` is returned without resolving `${env:...}` references.
 
 ## Dependencies
 
+To pass options without a version, use `nil`: `hub.dependencies.get("wippy/terminal", nil, {timeout = "2s"})`.
+
 ```lua
 local deps, err = hub.dependencies.get("wippy/terminal", "1.0.0")
-local users, err = hub.dependents.get("wippy/terminal")
+if err then return nil, err end
+local users, users_err = hub.dependents.get("wippy/terminal")
+if users_err then return nil, users_err end
+return deps, users
 ```
 
 | Function | Description |
 |----------|-------------|
 | `hub.dependencies.get(module, version?, opts?)` | Dependencies for a module version |
 | `hub.dependents.get(module, opts?)` | Modules that depend on this one |
+
+A dependency has `org`, `name` and `version_constraint`; a dependent has `org`, `name`, `version` and `constraint`.
 
 ## Files
 
@@ -165,19 +166,25 @@ local files, err = hub.files.list("wippy/terminal", "1.0.0")
 |----------|-------------|
 | `hub.files.list(module, version, opts?)` | List files for a version (`version` required); returns `{items, total, page, page_size}` |
 
+A file has `path` and `size_bytes`. Open the package to read embedded files.
+
 ## Cache
+
+The cache is the vendor directory of the project lock file.
 
 ```lua
 local cached, err = hub.cache.list()
 -- each entry: { module, version, size, pinned }
 
-local ok, err = hub.cache.remove("wippy/terminal", "1.2.3", { force = true })
-local pruned, err = hub.cache.prune({ dry_run = true })
+if err then return nil, err end
+local candidates, preview_err = hub.cache.prune({ dry_run = true })
+if preview_err then return nil, preview_err end
+return cached, candidates
 ```
 
 | Function | Description |
 |----------|-------------|
-| `hub.cache.list(opts?)` | List cached artifacts under the vendor directory; `pinned` is `true` when the lock file references the artifact |
+| `hub.cache.list()` | List cached artifacts under the vendor directory; `pinned` is `true` when the lock file references the artifact |
 | `hub.cache.remove(module, version, opts?)` | Remove one cached artifact; refuses a lock-pinned artifact (kind `errors.CONFLICT`) unless `opts.force` is `true`; returns `true` |
 | `hub.cache.prune(opts?)` | Remove every cached artifact the lock file does not reference; with `opts.dry_run = true` nothing is deleted; returns the pruned (or would-be-pruned) entries |
 
@@ -185,17 +192,14 @@ local pruned, err = hub.cache.prune({ dry_run = true })
 
 ## Authentication
 
-Install a registry token as a runtime override. Hub consumers use it on subsequent calls without requiring a restart:
+Check the current credential:
 
 ```lua
-local status, err = hub.auth.authenticate("wpy_xxx")          -- default registry
-local status, err = hub.auth.authenticate("wpy_xxx", "https://hub.example.com")
-
 local status, err = hub.auth.status()
-local ok, err = hub.auth.logout()
+if err then return nil, err end
+if not status.authenticated then return "signed out" end
+return status.username or "signed in"
 ```
-
-The token strings above are placeholders. Load real credentials from a secret-backed environment entry or another protected source; do not commit them in Lua or registry YAML.
 
 | Function | Description |
 |----------|-------------|
@@ -203,7 +207,9 @@ The token strings above are placeholders. Load real credentials from a secret-ba
 | `hub.auth.status(registry?)` | Live-validate the current credential |
 | `hub.auth.logout(registry?)` | Clear the runtime token override |
 
-`status` contains `authenticated`, `registry`, and `orgs`. Identity fields (`username`, `user_id`, `scope`, `expires_at`, `expired`) are present only when authenticated. A token that fails validation is not stored; `authenticate` returns `authenticated = false`. The runtime override takes precedence over `WIPPY_TOKEN` and stored credentials.
+`status` contains `authenticated`, `registry`, and `orgs`. The identity fields `username`, `user_id`, `scope`, `expires_at` and `expired` are optional.
+
+A rejected token is not stored: `authenticate` returns `authenticated = false`. `logout` clears the runtime override only; `WIPPY_TOKEN` or stored credentials may still apply. Load tokens from a protected source, never from Lua or YAML.
 
 ## Permissions
 

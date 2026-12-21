@@ -81,17 +81,15 @@ end
 ```lua
 local vars = env.get_all()
 
--- Логировать конфигурацию (не логируйте секреты)
-for key, value in pairs(vars) do
-    if not key:match("SECRET") and not key:match("KEY") then
-        logger.debug("env", {[key] = value})
-    end
+-- Логировать только имена: значения могут содержать секреты
+for key in pairs(vars) do
+    logger:debug("env", {name = key})
 end
 
 -- Проверить обязательные переменные
 local required = {"DATABASE_URL", "REDIS_URL", "API_KEY"}
 for _, key in ipairs(required) do
-    if not vars[key] then
+    if not env.get(key) then
         return nil, errors.new({ kind = errors.INVALID, message = "Missing required env var: " .. key })
     end
 end

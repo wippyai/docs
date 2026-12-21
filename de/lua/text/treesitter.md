@@ -35,14 +35,14 @@ Das Modul `treesitter` ist optional und in Standard-Builds sowie offiziellen Wip
 | Go | `go`, `golang` | `source_file` |
 | JavaScript | `js`, `javascript` | `program` |
 | TypeScript | `ts`, `typescript` | `program` |
-| TSX | `tsx` | `program` |
+| TSX | `typescript+jsx`, `tsx` | `program` |
 | Python | `python`, `py` | `module` |
 | Lua | `lua` | `chunk` |
 | PHP | `php` | `program` |
 | C# | `csharp`, `cs`, `c#` | `compilation_unit` |
 | HTML | `html`, `html5` | `document` |
 | Markdown | `markdown`, `md` | `document` |
-| SQL | `sql` | - |
+| SQL | `sql` | `program` |
 
 ```lua
 local langs = treesitter.supported_languages()

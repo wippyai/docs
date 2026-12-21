@@ -275,8 +275,7 @@ local result, err = future:result()
 
 ### `is_canceled`
 
-Devuelve `true` si el proveedor marcó el future como cancelado. Consulta la
-limitación de cancelación de abajo.
+Devuelve `true` si el proveedor marcó el future como cancelado.
 
 ```lua
 if future:is_canceled() then
@@ -316,8 +315,7 @@ end
 
 **Devuelve:** `error|nil, boolean`
 
-Este método devuelve un wrapper `INTERNAL` no reintentable para una operación fallida.
-Usa `result()` para conservar los metadatos originales del error de la función llamada.
+El error conserva el tipo y la reintentabilidad de la operación; un error sin tipo se informa como `INTERNAL`.
 
 ### `cancel`
 
@@ -329,15 +327,6 @@ if err then return nil, err end
 ```
 
 **Devuelve:** `boolean, error`
-
-<warning>
-En el runtime v0.3.32a, los futures de funciones y contratos comparten un único
-callback de cancelación global al proceso. Cuando se cargan ambos proveedores,
-<code>cancel()</code> y <code>is_canceled()</code> no son un contrato estable entre
-proveedores. No uses la cancelación para la corrección de la aplicación; aplica un
-timeout local e ignora un resultado tardío hasta que el runtime separe la cancelación
-de los proveedores.
-</warning>
 
 ## Operaciones Paralelas
 

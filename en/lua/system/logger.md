@@ -63,7 +63,9 @@ All four log-level methods accept the same parameters:
 
 Only string keys become field names. Strings, numbers, integers, booleans, errors, and structured Lua values are converted to log fields; non-string keys are ignored.
 
-For `logger:error`, a field named `error` is emitted as an error field and removed from the supplied table before the remaining fields are processed. Do not reuse that table if the `error` entry must remain intact.
+The fields argument must be a table or left out; anything else raises an argument error.
+
+`logger:error` writes the `error` field as an error. The table is not changed.
 
 ## Logger Customization
 
@@ -102,7 +104,7 @@ named:info("message")
 
 **Returns:** `Logger`
 
-An empty name raises a Lua argument error. It is not returned as a structured `errors.INVALID` value.
+Names are joined: `logger:named("import"):named("reader")` logs as `import.reader`.
 
 `logger:named("")` raises a Lua argument error (`name cannot be empty`) instead of returning an error value. Logging methods return nothing.
 

@@ -262,7 +262,7 @@ local result, err = future:result()
 
 ### `is_canceled`
 
-Gibt `true` zurück, wenn der Provider das Future als abgebrochen markiert hat. Beachten Sie die nachfolgende Einschränkung zur Abbruchbehandlung.
+Gibt `true` zurück, wenn der Provider das Future als abgebrochen markiert hat.
 
 ```lua
 if future:is_canceled() then
@@ -302,7 +302,7 @@ end
 
 **Gibt zurück:** `error|nil, boolean`
 
-Diese Methode gibt bei einem fehlgeschlagenen Vorgang einen nicht wiederholbaren `INTERNAL`-Wrapper zurück. Verwenden Sie `result()`, um die ursprünglichen Fehlermetadaten der aufgerufenen Funktion zu erhalten.
+Der Fehler behält Art und Wiederholbarkeit der Operation; ein Fehler ohne Art wird als `INTERNAL` gemeldet.
 
 ### `cancel`
 
@@ -314,10 +314,6 @@ if err then return nil, err end
 ```
 
 **Gibt zurück:** `boolean, error`
-
-<warning>
-In Runtime v0.3.32a verwenden Function- und Contract-Futures denselben prozessglobalen Cancellation-Callback. Wenn beide Provider geladen sind, bilden <code>cancel()</code> und <code>is_canceled()</code> keinen stabilen providerübergreifenden Vertrag. Verwenden Sie Cancellation nicht für die Korrektheit der Anwendung; lassen Sie stattdessen lokal ein Timeout ablaufen und ignorieren Sie ein verspätetes Ergebnis, bis die Runtime die Provider-Cancellation trennt.
-</warning>
 
 ## Parallele Operationen
 

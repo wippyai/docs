@@ -31,8 +31,7 @@ if not db_url then
     return nil, errors.new({ kind = errors.INVALID, message = "DATABASE_URL not configured" })
 end
 
-local port, port_err = get_or("PORT", "8080")
-if port_err then return nil, port_err end
+local port = env.get("PORT") or "8080"
 ```
 
 | パラメータ | 型 | 説明 |
@@ -80,7 +79,7 @@ logger:debug("accessible environment variables", {keys = accessible_keys})
 -- Check required variables
 local required = {"DATABASE_URL", "REDIS_URL", "API_KEY"}
 for _, key in ipairs(required) do
-    if not vars[key] then
+    if not env.get(key) then
         return nil, errors.new({ kind = errors.INVALID, message = "Missing required env var: " .. key })
     end
 end

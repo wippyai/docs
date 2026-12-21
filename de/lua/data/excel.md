@@ -1,6 +1,6 @@
 ---
 title: "Excel-Tabellen"
-description: "Lesen und schreiben Sie Microsoft Excel-Dateien (.xlsx). Erstellen Sie Arbeitsmappen, verwalten Sie Tabellenblätter, lesen Sie Zellwerte und…"
+description: "Lesen und schreiben Sie Microsoft Excel-Dateien (.xlsx). Erstellen Sie Arbeitsmappen, verwalten Sie Tabellenblätter, lesen Sie Zellwerte und exportieren Sie Berichte."
 ---
 
 # Excel-Tabellen
@@ -9,7 +9,7 @@ description: "Lesen und schreiben Sie Microsoft Excel-Dateien (.xlsx). Erstellen
 <secondary-label ref="io"/>
 <secondary-label ref="external"/>
 
-Lesen und schreiben Sie Microsoft Excel-Dateien (.xlsx). Erstellen Sie Arbeitsmappen, verwalten Sie Tabellenblätter, lesen Sie Zellwerte und generieren Sie Berichte mit Formatierungsunterstützung.
+Lesen und schreiben Sie Microsoft Excel-Dateien (.xlsx). Erstellen Sie Arbeitsmappen, verwalten Sie Tabellenblätter, lesen Sie Zellwerte und exportieren Sie Berichte.
 
 ## Laden
 
@@ -199,7 +199,7 @@ Alle Zellwerte werden als Strings zurückgegeben. Booleans als "TRUE" oder "FALS
 
 ### Zeilen streamen
 
-`wb:rows(sheet)` öffnet einen streamenden Cursor über ein Tabellenblatt. Das Blatt wird inkrementell mit konstantem Speicher dekodiert, anders als `get_rows`, das das gesamte Blatt materialisiert:
+`wb:rows(sheet)` öffnet einen Cursor über ein Tabellenblatt und liest dessen Zeilen stapelweise, anstatt wie `get_rows` alle Zeilen in einer Tabelle zu sammeln:
 
 ```lua
 local cursor, err = wb:rows("Report")

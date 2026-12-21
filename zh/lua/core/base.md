@@ -350,7 +350,6 @@ err:stack()      -- 获取堆栈跟踪字符串
 | `os.execute`、`os.exit`、`os.getenv`、`os.remove`、`os.rename`、`os.tmpname` | 使用[命令执行](lua/dynamic/exec.md)、[环境](lua/system/env.md)模块 |
 | `string.dump` | 不可用 |
 | `debug.*` | 不可用 |
-| `utf8.*` | 不可用 |
 | `package.loadlib` | 不支持原生库 |
 
 ## 参见

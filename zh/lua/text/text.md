@@ -198,8 +198,11 @@ local diffs, err = diff:compare("hello world", "hello there")
 
 -- diffs 包含：
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | 参数 | 类型 | 描述 |
@@ -219,9 +222,9 @@ local diffs, err = diff:compare("hello world", "hello there")
 local diffs, _ = diff:compare("hello world", "hello there")
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6 (未更改的字符)
--- summary.deletions = 5 (删除的字符)
--- summary.insertions = 5 (添加的字符)
+-- summary.equals = 7 (未更改的字符)
+-- summary.deletions = 4 (删除的字符)
+-- summary.insertions = 4 (添加的字符)
 ```
 
 | 参数 | 类型 | 描述 |
@@ -251,7 +254,7 @@ print(formatted)
 
 ```lua
 local html, err = diff:pretty_html(diffs)
--- 返回: "hello <del>world</del><ins>there</ins>"
+-- 包含 <del> 和 <ins> 元素的 HTML
 ```
 
 | 参数 | 类型 | 描述 |
@@ -320,8 +323,8 @@ local chunks, err = splitter:split_text(long_text)
 
 | 字段 | 类型 | 默认值 | 描述 |
 |-------|------|---------|-------------|
-| `chunk_size` | integer | 4000 | 每个块的最大字符数 |
-| `chunk_overlap` | integer | 200 | 相邻块之间重复的字符数 |
+| `chunk_size` | integer | 512 | 每个块的最大字符数 |
+| `chunk_overlap` | integer | 100 | 相邻块之间重复的字符数 |
 | `keep_separator` | boolean | false | 在输出中保留分隔符 |
 | `separators` | string[] | nil | 自定义分隔符列表 |
 
@@ -346,8 +349,8 @@ local chunks, err = splitter:split_text(readme)
 
 | 字段 | 类型 | 默认值 | 描述 |
 |-------|------|---------|-------------|
-| `chunk_size` | integer | 4000 | 每个块的最大字符数 |
-| `chunk_overlap` | integer | 200 | 相邻块之间重复的字符数 |
+| `chunk_size` | integer | 512 | 每个块的最大字符数 |
+| `chunk_overlap` | integer | 100 | 相邻块之间重复的字符数 |
 | `code_blocks` | boolean | false | 保持代码块在一起 |
 | `reference_links` | boolean | false | 保留引用链接 |
 | `heading_hierarchy` | boolean | false | 尊重标题层级 |

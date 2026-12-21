@@ -27,7 +27,7 @@ local tty = require("tty")
 
 **Viewport**는 한 프로세스가 바이트 스트림을 공유하지 않고 다른 프로세스의 서피스를 호스팅할 수 있게 하는 로컬 구조화 터미널 경계입니다. 셸이 뷰포트 콘텐츠가 어디에 나타날지 결정하고 입력을 자식의 좌표로 변환하며; 자식은 일반 터미널 포트를 보고 자신이 전체 화면인지, 타일링인지, 탭인지, 숨겨져 있는지 알지 못합니다.
 
-뷰포트는 하나의 런타임 노드에 로컬입니다. grant와 핸들은 불투명한 로컬 케이퍼빌리티이며, 직렬화 가능한 네트워크 참조가 아닙니다.
+생산자 grant와 일반 핸들은 하나의 런타임 노드에서만 유효합니다. mount를 사용하면 다른 노드의 viewer도 연결할 수 있습니다.
 
 ## 입력 루프
 
@@ -35,34 +35,27 @@ local tty = require("tty")
 
 ```lua
 local tty = require("tty")
-local io = require("io")
 
-local function handler()
-    local events = tty.events()
-    tty.start()
+local function main()
+    local input, subscribe_err = tty.events()
+    if subscribe_err then return nil, subscribe_err end
+
+    local started, start_err = tty.start()
+    if start_err then return nil, start_err end
 
     while true do
-        local ev, open = events:receive()
-        if not open then break end
-
-        if ev.type == "key" then
-            if ev.key == "q" or (ev.ctrl and ev.key == "c") then
-                break
-            end
-            local _, print_err = io.print("Key: " .. ev.key)
-            if print_err then loop_err = print_err; break end
-
-        elseif ev.type == "resize" then
-            local _, print_err = io.print("Size: " .. ev.width .. "x" .. ev.height)
-            if print_err then loop_err = print_err; break end
-        end
+        local ev, open = input:receive()
+        if not open or not ev then break end
+        if ev.type == "close" then break end
+        if ev.type == "key" and ev.action == "press" and ev.key == "q" then break end
     end
 
     local _, stop_err = tty.stop()
-    if loop_err then return nil, loop_err end
     if stop_err then return nil, stop_err end
     return started
 end
+
+return {main = main}
 ```
 
 첫 이벤트가 도착할 때 소비자가 준비되어 있도록 `start()`보다 먼저 `events()`를 호출하세요. 가상 포트에서는 `start()`가 뷰어에서 생산자로의 이벤트 전달을 열고 `stop()`이 이를 닫습니다: 그 구간 밖의 `Viewport:send()`는 입력을 조용히 버리는 대신 실패합니다. 리사이즈 전달은 입력 상태와 무관합니다.
@@ -346,7 +339,7 @@ end
 | `rows` | string[] | 생산자가 마지막으로 발행한 행 |
 | `cursor` | table | 1부터 시작하는 좌표의 `{x, y, visible}`, 생산자가 명시적 커서 상태를 발행하기 전에는 없음 |
 | `images` | table[] | retained image 배치 메타데이터 |
-| `layers` | table[] | 순서가 있는 presentation layer |
+| `layers` | string[] | 순서가 있는 presentation layer |
 | `images_omitted` | boolean | 이미지 리소스는 있지만 이 일반 snapshot에는 유지되지 않음 |
 
 page는 터미널 기본 셀과 생략된 행을 명시적 색으로 해석합니다. 생성자는
@@ -576,7 +569,7 @@ if print_err then return nil, print_err end
 
 | 메서드 | 파라미터 | 설명 |
 |--------|-----------|-------------|
-| `foreground(color)` | string | 텍스트 색상 (16진수 `"#FF0000"`, ANSI `"9"`, 또는 이름) |
+| `foreground(color)` | string | 텍스트 색상: `"#RGB"`, `"#RRGGBB"` 또는 팔레트 번호 `"0"`~`"255"`. 색상 이름은 지원되지 않음 |
 | `background(color)` | string | 배경 색상 |
 | `bold(enable?)` | boolean | 굵은 텍스트 (기본값: true) |
 | `italic(enable?)` | boolean | 기울임꼴 텍스트 |

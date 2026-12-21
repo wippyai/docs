@@ -274,7 +274,7 @@ local hosts, err = system.hosts.list()
 | `workers` | number | 워커 풀 크기 |
 | `processes` | number | 이 호스트의 활성 프로세스 |
 | `executed` | number | 총 실행된 스텝 |
-| `stolen` | number | 다른 호스트에서 훔쳐온 스텝 |
+| `stolen` | number | 이 호스트의 다른 워커에서 넘겨받은 스텝 |
 | `queue_depth` | number | 호스트 큐의 대기 항목 |
 
 특정 호스트에서 실행 중인 프로세스 목록 조회:
@@ -418,7 +418,7 @@ local stats, err = system.raft.stats()           -- raw stats map (string -> str
 
 ### 분산 잠금
 
-`system.lock`은 클러스터 전체 상호 배제를 제공합니다. 잠금은 호출 프로세스가 소유한 전역 고유 이름입니다. Raft로 복제되는 시스템 KV 스토어 위에 구축되어 클러스터 전체에 최대 하나의 보유자만 존재할 수 있으며, 보유자 프로세스가 종료되거나 해당 노드가 떠나면 잠금이 자동으로 해제됩니다 — 정리할 고착된 잠금이 없습니다.
+`system.lock`은 클러스터 전체 상호 배제를 제공합니다. 잠금은 호출 프로세스가 소유한 전역 고유 이름입니다. Raft로 복제되는 시스템 KV 스토어 위에 구축되어 클러스터 전체에 최대 하나의 보유자만 존재할 수 있습니다. 보유자 프로세스가 종료되면 잠금이 해제됩니다. 노드가 클러스터에서 사라지기만 한 경우에는 그 프로세스가 아직 실행 중일 수 있으므로 잠금이 유지됩니다.
 
 ```lua
 local ok, err = system.lock.acquire("orders.migration")

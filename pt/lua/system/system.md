@@ -274,7 +274,7 @@ Cada tabela de host contém:
 | `workers` | number | Tamanho do pool de workers |
 | `processes` | number | Processos ativos neste host |
 | `executed` | number | Total de passos executados |
-| `stolen` | number | Passos roubados de outros hosts |
+| `stolen` | number | Passos assumidos de outros workers deste host |
 | `queue_depth` | number | Itens pendentes na fila do host |
 
 Listar processos rodando em um host específico:
@@ -418,7 +418,7 @@ local stats, err = system.raft.stats()           -- raw stats map (string -> str
 
 ### Locks distribuídos
 
-`system.lock` fornece exclusão mútua em todo o cluster. Um lock é um nome globalmente único de propriedade do processo chamador. É construído sobre o store KV do sistema replicado por Raft, portanto no máximo um detentor pode existir em todo o cluster, e o lock é liberado automaticamente quando o processo detentor sai ou seu nó parte — não há lock preso para limpar.
+`system.lock` fornece exclusão mútua em todo o cluster. Um lock é um nome globalmente único de propriedade do processo chamador. É construído sobre o store KV do sistema replicado por Raft, portanto no máximo um detentor pode existir em todo o cluster. O lock é liberado quando o processo detentor termina. Se um nó apenas desaparece do cluster, seus locks continuam retidos, porque seus processos podem ainda estar em execução.
 
 ```lua
 local ok, err = system.lock.acquire("orders.migration")

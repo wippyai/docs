@@ -57,7 +57,7 @@ if err then
 end
 local meeting = time.date(2024, time.JANUARY, 15, 14, 0, 0, 0, ny)
 
--- Defaults to local timezone if not specified
+-- Defaults to UTC if no location is given
 local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 ```
 
@@ -70,7 +70,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 | `minute` | number | 分（0-59） |
 | `second` | number | 秒（0-59） |
 | `nanosecond` | number | ナノ秒（0-999999999） |
-| `location` | Location | タイムゾーン（オプション、デフォルトはlocal） |
+| `location` | Location | タイムゾーン（オプション、デフォルトはUTC） |
 
 **戻り値:** `Time`
 
@@ -110,7 +110,7 @@ end
 -- Parse custom format
 local t, err = time.parse("2006-01-02", "2024-12-29")
 local t, err = time.parse("15:04:05", "14:30:00")
-local t, err = time.parse("2006-01-02 15:04:05 MST", "2024-12-29 14:30:00 EST")
+local t, err = time.parse("2006-01-02 15:04:05 -0700", "2024-12-29 14:30:00 -0500")
 
 -- Parse in specific timezone
 local ny, _ = time.load_location("America/New_York")
@@ -121,7 +121,7 @@ local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 |-----------|------|-------------|
 | `layout` | string | Go時刻フォーマットレイアウト |
 | `value` | string | 解析する文字列 |
-| `location` | Location | デフォルトのタイムゾーン（オプション） |
+| `location` | Location | ゾーンを含まない値のタイムゾーン（オプション、デフォルトはUTC） |
 
 **戻り値:** `Time, error`
 
@@ -226,7 +226,7 @@ t:is_zero()     -- true if zero value
 local t = time.now()
 
 t:utc()                    -- convert to UTC
-t:in_local()               -- convert to local timezone
+t:in_local()               -- UTC
 t:in_location(ny)          -- convert to specific timezone
 t:location()               -- get current Location
 t:location():string()      -- get timezone name
@@ -235,7 +235,7 @@ t:location():string()      -- get timezone name
 | メソッド | パラメータ | 戻り値 | 説明 |
 |--------|------------|---------|-------------|
 | `utc()` | - | Time | UTCに変換 |
-| `in_local()` | - | Time | ローカルタイムゾーンに変換 |
+| `in_local()` | - | Time | UTCに変換 |
 | `in_location(loc)` | Location | Time | タイムゾーンに変換 |
 | `location()` | - | Location | 現在のタイムゾーンを取得 |
 
@@ -346,7 +346,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0, ist)
 
 ```lua
 time.utc      -- UTC timezone
-time.localtz  -- Local system timezone
+time.localtz  -- UTC
 ```
 
 ## スケジューリング

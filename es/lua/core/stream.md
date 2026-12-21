@@ -7,7 +7,7 @@ description: "Operaciones de lectura/escritura de streams para manejar datos efi
 <secondary-label ref="function"/>
 <secondary-label ref="process"/>
 
-Los streams proporcionan E/S incremental para HTTP, el sistema de archivos y otros
+Los streams proporcionan E/S incremental para HTTP y otros
 módulos. Los módulos propietarios de los datos subyacentes crean los objetos stream.
 Esta página es una referencia de API; el bucle del scanner usa un callback
 `process(token)` definido por la aplicación.
@@ -17,14 +17,6 @@ Esta página es una referencia de API; el bucle del scanner usa un callback
 ```lua
 -- From HTTP request body
 local stream, err = req:stream()
-if err then return nil, err end
-
--- From filesystem
-local fs = require("fs")
-local volume, err = fs.get("app:data")
-if err then return nil, err end
-
-local stream, err = volume:open("/file.txt", "r")
 if err then return nil, err end
 ```
 
@@ -93,7 +85,7 @@ local info, err = stream:stat()
 local ok, err = stream:close()
 ```
 
-`close` libera los recursos del stream y puede llamarse más de una vez.
+`close` libera los recursos del stream. Llámalo una sola vez: cerrarlo de nuevo devuelve `false, error`.
 
 ## Scanner
 

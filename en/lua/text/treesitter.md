@@ -35,19 +35,21 @@ The `treesitter` module is opt-in and excluded from default builds and official 
 | Go | `go`, `golang` | `source_file` |
 | JavaScript | `js`, `javascript` | `program` |
 | TypeScript | `ts`, `typescript` | `program` |
-| TSX | `tsx` | `program` |
+| TSX | `typescript+jsx`, `tsx` | `program` |
 | Python | `python`, `py` | `module` |
 | Lua | `lua` | `chunk` |
 | PHP | `php` | `program` |
 | C# | `csharp`, `cs`, `c#` | `compilation_unit` |
 | HTML | `html`, `html5` | `document` |
 | Markdown | `markdown`, `md` | `document` |
-| SQL | `sql` | - |
+| SQL | `sql` | `program` |
 
 ```lua
 local langs = treesitter.supported_languages()
 -- {go = true, javascript = true, python = true, ...}
 ```
+
+The keys of `supported_languages()` are the canonical names; `tsx` is an alias of `typescript+jsx`. The Lua grammar does not know Wippy type annotations.
 
 ## Quick Start
 
@@ -180,14 +182,41 @@ parser:close()
 | Method | Description |
 |--------|-------------|
 | `set_language(lang)` | Set parser language, returns `boolean, error` |
-| `get_language()` | Get current language name |
+| `get_language()` | Return the canonical language string, or `nil, err` before selection |
 | `parse(code, old_tree?)` | Parse code, optionally with old tree for incremental parsing |
 | `set_timeout(duration)` | Set parse timeout (string like `"1s"` or nanoseconds) |
-| `set_ranges(ranges)` | Set byte ranges to parse |
-| `reset()` | Reset parser state |
+| `set_ranges(ranges)` | Replace the included ranges and return `boolean, error` |
+| `reset()` | Discard parser progress while retaining language and ranges |
 | `close()` | Release parser resources |
 
 Trees created by a reusable parser and the parser itself are independently owned; close each successful handle. Nodes borrow their tree's storage and must not be used after that tree is closed. Cursors borrow a tree as well, so close them before the tree. Queries own separate native resources and also require `close()`; close a query after its captures or matches are no longer needed. Explicit cleanup is deterministic, while the process resource store is only a fallback for handles left open at process teardown.
+
+A failed `set_language` keeps the previous language. After an interrupted parse, call `reset()` before parsing another document. A zero timeout disables the limit.
+
+### Included ranges
+
+Parse only parts of a document. Offsets, rows and byte columns are zero-based and the end is exclusive:
+
+```lua
+local src = "###\nlocal x = 1\n###"
+local ok, err = parser:set_ranges({{
+    start_byte = 4, end_byte = 15,
+    start_point = {row = 1, column = 0},
+    end_point = {row = 1, column = 11}
+}})
+if not ok then
+    return nil, err
+end
+local tree, parse_err = parser:parse(src)
+if parse_err then
+    return nil, parse_err
+end
+local ranges = tree:included_ranges()
+tree:close()
+return ranges
+```
+
+Ranges must be in source order and must not overlap. An invalid list keeps the previous ranges; an empty list restores whole-document parsing.
 
 ## Syntax Trees
 
@@ -221,13 +250,15 @@ tree:close()
 | `root_node()` | Get root node of tree |
 | `root_node_with_offset(bytes, point)` | Get root with offset applied |
 | `language()` | Get tree's language object |
-| `copy()` | Create deep copy of tree |
+| `copy()` | Create a separately owned tree snapshot |
 | `walk()` | Create cursor for traversal |
 | `edit(edit_table)` | Apply incremental edit |
 | `changed_ranges(other_tree)` | Get ranges that changed |
 | `included_ranges()` | Get ranges included during parsing |
 | `dot_graph()` | Get DOT graph representation |
 | `close()` | Release tree resources |
+
+`root_node_with_offset(6, {row = 2, column = 0})` returns nodes as if the parsed text started at byte 6. `node:text()` still works on them; `node:text(host)` reads from the whole host string.
 
 ### Incremental Editing
 
@@ -257,7 +288,7 @@ if edit_err then
     return nil, edit_err
 end
 
--- Re-parse with edited tree (faster than full parse)
+-- Supply the entire new source and the edited tree.
 local parser, parser_err = treesitter.parser()
 if parser_err then
     tree:close()
@@ -276,10 +307,17 @@ if new_tree_err then
     return nil, new_tree_err
 end
 
+local changes = tree:changed_ranges(new_tree)
+-- A changed literal can keep the same syntax structure.
+print(#changes)
 new_tree:close()
 parser:close()
 tree:close()
 ```
+
+An edit describes positions in the old and the new source; it does not change text. Ends are exclusive. For an insertion the old end equals the start, for a deletion the new end does.
+
+`changed_ranges` reports structural changes only: a changed literal can leave it empty.
 
 ## Nodes
 
@@ -320,7 +358,11 @@ local name_node = func_decl:child_by_field_name("name")
 local field = node:field_name_for_child(0)
 ```
 
+Child indices start at zero. `descendant_count()` includes the node itself.
+
 ### Position Information
+
+`string.sub(source, node:start_byte() + 1, node:end_byte())` gives the node text. Columns count bytes.
 
 ```lua
 -- Byte offsets
@@ -410,7 +452,7 @@ for _, capture in ipairs(captures) do
     -- capture.node is the Node object
 end
 
--- Get matches (grouped by pattern)
+-- Get each match with its own group of captures
 local matches, matches_err = query:matches(root, source_code)
 if matches_err then
     query:close()
@@ -438,25 +480,26 @@ Passing userdata of the wrong type instead of a Tree-sitter `Node` returns `nil,
 
 ### Query Control
 
+The match limit bounds matches in progress, not the number of results:
+
 ```lua
--- Limit query scope
-query:set_byte_range(0, 1000)
-query:set_point_range({row = 0, column = 0}, {row = 10, column = 0})
-
--- Limit matches
 query:set_match_limit(100)
-if query:did_exceed_match_limit() then
-    -- More matches exist
-end
-
--- Timeout (string duration or nanoseconds)
 query:set_timeout("500ms")
-query:set_timeout(1000000000)  -- 1 second in nanoseconds
-
--- Disable patterns/captures
-query:disable_pattern(0)
-query:disable_capture("func_name")
+local matches, err = query:matches(root, source_code)
+if err then
+    return nil, err
+end
+if query:did_exceed_match_limit() then
+    return nil, "Match limit exceeded"
+end
+return matches
 ```
+
+Numeric durations are nanoseconds, with microsecond precision: values below 1000 disable the timeout. A timeout can end a search early without an error.
+
+- `query:set_byte_range(start_byte, end_byte)` and `query:set_point_range(start_point, end_point)` restrict the search. Captures of a match can lie outside the range.
+- `query:set_max_start_depth(n)` bounds where matches can start.
+- `query:disable_pattern(0)` disables the first pattern. `query:disable_capture("func_name")` suppresses that capture by name. Both last for the life of the query.
 
 ### Query Inspection
 
@@ -467,7 +510,11 @@ local name = query:capture_name_for_id(0)
 local id = query:capture_index_for_name("func_name")
 ```
 
-Further inspection methods: `string_count()`, `start_byte_for_pattern(i)`, `end_byte_for_pattern(i)`, `get_match_limit()`, `get_timeout()`, `is_pattern_rooted(i)`, `is_pattern_non_local(i)`, `is_pattern_guaranteed(i)`, `capture_quantifier(pattern, capture)`, `set_max_start_depth(n)`, `get_property_predicates(i)`, `get_property_settings(i)`, `get_text_predicates(i)`.
+Pattern and capture IDs start at zero. Unknown names or IDs return `nil`.
+
+`start_byte_for_pattern`, `end_byte_for_pattern` and `is_pattern_guaranteed` use byte offsets in the query source. `capture_quantifier(pattern, capture)` returns 0 for absent, 1 for optional, 2 for zero or more, 3 for exactly one and 4 for one or more.
+
+Further inspection methods: `string_count()`, `start_byte_for_pattern(i)`, `end_byte_for_pattern(i)`, `get_match_limit()`, `get_timeout()`, `is_pattern_rooted(i)`, `is_pattern_non_local(i)`, `is_pattern_guaranteed(byte_offset)`, `capture_quantifier(pattern, capture)`, `set_max_start_depth(n)`, `get_property_predicates(i)`, `get_property_settings(i)`, `get_text_predicates(i)`.
 
 ## Tree Cursor
 
@@ -515,12 +562,16 @@ cursor:close()
 | `goto_next_sibling()` | `boolean` | Move to next sibling |
 | `goto_previous_sibling()` | `boolean` | Move to previous sibling |
 | `goto_descendant(index)` | - | Move to descendant by index |
-| `goto_first_child_for_byte(n)` | `integer?` | Move to child containing byte |
-| `goto_first_child_for_point(pt)` | `integer?` | Move to child containing point |
+| `goto_first_child_for_byte(n)` | `integer?` | Move to the first child ending after this byte |
+| `goto_first_child_for_point(pt)` | `integer?` | Move to the first child ending after this point |
 | `reset(node)` | - | Reset cursor to node |
 | `reset_to(cursor)` | - | Reset cursor to another cursor's position |
 | `copy()` | `Cursor` | Create copy of cursor |
 | `close()` | - | Release resources |
+
+Both return a zero-based child index or `nil`. For a position in whitespace they select the next child.
+
+`reset(node)` makes that node the root of the traversal. `reset_to(other)` takes over the position of the other cursor.
 
 ## Language Metadata
 

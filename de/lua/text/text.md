@@ -57,7 +57,7 @@ local match = re:find_string("abc123def")
 
 **Gibt zurück:** `string | nil`
 
-In dieser Runtime-Version wird auch ein Treffer auf die leere Zeichenkette als `nil` dargestellt. Verwenden Sie ein Muster, das mindestens ein Zeichen verbraucht, wenn Sie einen leeren Treffer von keinem Treffer unterscheiden müssen.
+Ein leerer Treffer gibt `""` zurück, kein Treffer `nil`.
 
 ### `re:find_all_string`
 
@@ -209,8 +209,11 @@ end
 
 -- diffs contains:
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | Parameter | Typ | Beschreibung |
@@ -230,9 +233,9 @@ Zählen Sie unveränderte, eingefügte und gelöschte UTF-8-Bytes. Bei Nicht-ASC
 -- `diffs` is the checked result from diff:compare.
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6 (bytes unchanged)
--- summary.deletions = 5 (bytes removed)
--- summary.insertions = 5 (bytes added)
+-- summary.equals = 7 (bytes unchanged)
+-- summary.deletions = 4 (bytes removed)
+-- summary.insertions = 4 (bytes added)
 ```
 
 | Parameter | Typ | Beschreibung |
@@ -315,7 +318,7 @@ local result, success = diff:patch_apply(patches, text1)
 
 **Gibt zurück:** `string, boolean`
 
-Prüfen Sie `success`, bevor Sie `result` als die angeforderte Transformation behandeln. Übergeben Sie Patch-Tabellen, die von `patch_make` erzeugt wurden. In dieser Runtime-Version kann fehlerhafter serialisierter Patch-Text in einer manuell erstellten Tabelle übersprungen werden, ohne dass dies separat gemeldet wird.
+Übergeben Sie die von `patch_make` erzeugten Patches. Ist ein Patch fehlerhaft, werden der ursprüngliche Text und `false` zurückgegeben. Wenn nur einige Patches passen, enthält `result` diese Änderungen und `success` ist `false`.
 
 ## Text-Splitting
 
@@ -347,8 +350,8 @@ end
 
 | Feld | Typ | Standard | Beschreibung |
 |-------|------|---------|-------------|
-| `chunk_size` | integer | 4000 | Max Zeichen pro Chunk |
-| `chunk_overlap` | integer | 200 | Zeichen wiederholt zwischen benachbarten Chunks |
+| `chunk_size` | integer | 512 | Max Zeichen pro Chunk |
+| `chunk_overlap` | integer | 100 | Zeichen wiederholt zwischen benachbarten Chunks |
 | `keep_separator` | boolean | false | Trennzeichen in Ausgabe behalten |
 | `separators` | string[] | nil | Benutzerdefinierte Trennzeichenliste |
 
@@ -378,8 +381,8 @@ Dieses Teilrezept setzt voraus, dass der Eintrag sowohl `text` als auch `fs` akt
 
 | Feld | Typ | Standard | Beschreibung |
 |-------|------|---------|-------------|
-| `chunk_size` | integer | 4000 | Max Zeichen pro Chunk |
-| `chunk_overlap` | integer | 200 | Zeichen wiederholt zwischen benachbarten Chunks |
+| `chunk_size` | integer | 512 | Max Zeichen pro Chunk |
+| `chunk_overlap` | integer | 100 | Zeichen wiederholt zwischen benachbarten Chunks |
 | `code_blocks` | boolean | false | Code-Blöcke zusammenhalten |
 | `reference_links` | boolean | false | Referenz-Links erhalten |
 | `heading_hierarchy` | boolean | false | Überschriftenebenen beachten |
@@ -438,7 +441,7 @@ end
 
 **Gibt zurück:** `table, error` (Array von {content, metadata})
 
-`split_batch` überspringt ein Element stillschweigend, wenn es keine Tabelle ist, sein Feld `content` fehlt, leer oder keine Zeichenkette ist oder das Aufteilen dieses Elements fehlschlägt. Die Methode gibt die verbleibenden Abschnitte dennoch mit einem `nil`-Fehler zurück. Validieren Sie jedes Eingabeelement vor dem Aufruf und prüfen Sie Anforderungen an die Anzahl der Ergebnisse im Anwendungscode; ein erfolgreicher Aufruf belegt nicht, dass jede Eingabe vertreten ist.
+`content` muss eine Zeichenkette sein; leerer Inhalt ergibt keine Chunks. Ein ungültiges Element gibt `nil` und einen Fehler zurück, der seine Position nennt; Teilergebnisse gibt es nicht.
 
 ## Fehler
 

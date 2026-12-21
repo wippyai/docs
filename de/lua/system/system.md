@@ -274,7 +274,7 @@ Jede Host-Tabelle enthält:
 | `workers` | number | Größe des Worker-Pools |
 | `processes` | number | Aktive Prozesse auf diesem Host |
 | `executed` | number | Insgesamt ausgeführte Schritte |
-| `stolen` | number | Von anderen Hosts gestohlene Schritte |
+| `stolen` | number | Von anderen Workern dieses Hosts übernommene Schritte |
 | `queue_depth` | number | Ausstehende Einträge in der Host-Queue |
 
 Auf einem bestimmten Host laufende Prozesse auflisten:
@@ -418,7 +418,7 @@ local stats, err = system.raft.stats()           -- raw stats map (string -> str
 
 ### Verteilte Sperren
 
-`system.lock` bietet clusterweiten gegenseitigen Ausschluss. Eine Sperre ist ein global eindeutiger Name, der dem aufrufenden Prozess gehört. Sie baut auf dem Raft-replizierten System-KV-Store auf, sodass höchstens ein Halter clusterweit existieren kann, und die Sperre wird automatisch freigegeben, wenn der Halterprozess endet oder sein Knoten ausscheidet — es gibt keine steckengebliebene Sperre zu bereinigen.
+`system.lock` bietet clusterweiten gegenseitigen Ausschluss. Eine Sperre ist ein global eindeutiger Name, der dem aufrufenden Prozess gehört. Sie baut auf dem Raft-replizierten System-KV-Store auf, sodass höchstens ein Halter clusterweit existieren kann. Die Sperre wird freigegeben, wenn der Halterprozess endet. Verschwindet nur ein Knoten aus dem Cluster, bleiben seine Sperren bestehen, weil seine Prozesse noch laufen können.
 
 ```lua
 local ok, err = system.lock.acquire("orders.migration")
