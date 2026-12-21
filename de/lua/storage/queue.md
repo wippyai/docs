@@ -120,9 +120,15 @@ entries:
 Dieses Fragment setzt voraus, dass `app:emails` und der Funktionseintrag `app:email_handler` bereits vorhanden sind. Der folgende Funktionsquelltext setzt voraus, dass die Anwendung `deliver_email(payload)` bereitstellt und alle dafür benötigten Berechtigungen erteilt.
 
 ```lua
--- app:email_handler
-function handle_email(payload)
-    local msg = queue.message()
+local queue = require("queue")
+local logger = require("logger")
+
+local function main(payload)
+    local msg, msg_err = queue.message()
+    if msg_err then return nil, msg_err end
+
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
 
     logger:info("Processing", {
         message_id = message_id,
@@ -158,7 +164,7 @@ Die Runtime prüft zuerst die allgemeine und anschließend die Queue-spezifische
 | Nachrichtenargument fehlt oder ist eine leere Tabelle | `errors.INVALID` | nein |
 | Kein Zustellungskontext | `errors.INVALID` | nein |
 | Nachricht freigegeben oder bereits abgeschlossen | `errors.INVALID` | nein |
-| Veröffentlichung nicht erlaubt | `errors.INVALID` | nein |
+| Veröffentlichung nicht erlaubt | `errors.PERMISSION_DENIED` | nein |
 | Veröffentlichung fehlgeschlagen | `errors.INTERNAL` | nein |
 | Queue oder Treiber für `info` nicht gefunden | `errors.INTERNAL` | nein |
 

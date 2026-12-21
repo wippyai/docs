@@ -90,7 +90,7 @@ Sofern der Handler die Zustellung nicht explizit abschließt, verwendet der Cons
 | Abschluss ohne Aufruffehler | Ack | Nachricht aus der Queue entfernt |
 | Zurückgegebener oder ausgelöster Aufruffehler | Nack | Erneute Zustellung ist treiberabhängig |
 
-Gewöhnliche Rückgabewerte einschließlich `false` wählen das Bestätigungsverhalten nicht aus. Verwenden Sie `msg:ack()` oder `msg:nack()` für einen expliziten Abschluss. Der Abschluss erfolgt genau einmal: Der erste gewinnt. Bei AMQP mit `auto_ack: true` bestätigt der Broker bei Zustellung; ein späterer Handlerfehler kann daher keine erneute Zustellung durch den Broker auslösen.
+Gewöhnliche Rückgabewerte einschließlich `false` wählen das Bestätigungsverhalten nicht aus. Verwenden Sie `msg:ack()` oder `msg:nack()` für einen expliziten Abschluss. Der Abschluss erfolgt genau einmal: Der erste gewinnt. Bei AMQP mit `auto_ack: true` bestätigt der Broker bei Zustellung; ein späterer Handlerfehler kann daher keine erneute Zustellung durch den Broker auslösen. `msg:ack()` und `msg:nack()` geben dann einen Fehler der Art `errors.INVALID` zurück.
 
 Der Handler kann die Nachricht mit `queue.message()` und `msg:ack()` / `msg:nack()` selbst quittieren; der Consumer überspringt dann sein eigenes Ack/Nack.
 

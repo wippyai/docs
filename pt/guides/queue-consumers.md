@@ -90,7 +90,7 @@ A menos que o handler conclua explicitamente a entrega, o consumidor usa o resul
 | Conclui sem erro de invocação | Ack | Mensagem removida da fila |
 | Retorna ou gera um erro de invocação | Nack | A reentrega depende do driver |
 
-Valores comuns de retorno, inclusive `false`, não determinam o comportamento de confirmação. Chame `msg:ack()` ou `msg:nack()` para concluir explicitamente. A conclusão acontece uma única vez: a primeira vence. Com `auto_ack: true` no AMQP, o broker confirma no momento da entrega; portanto, uma falha posterior do handler não pode causar reentrega pelo broker.
+Valores comuns de retorno, inclusive `false`, não determinam o comportamento de confirmação. Chame `msg:ack()` ou `msg:nack()` para concluir explicitamente. A conclusão acontece uma única vez: a primeira vence. Com `auto_ack: true` no AMQP, o broker confirma no momento da entrega; portanto, uma falha posterior do handler não pode causar reentrega pelo broker. Nesse caso, `msg:ack()` e `msg:nack()` retornam um erro do tipo `errors.INVALID`.
 
 O handler pode resolver a mensagem por conta própria com `queue.message()` e `msg:ack()` / `msg:nack()`; o consumer então pula seu próprio ack/nack.
 

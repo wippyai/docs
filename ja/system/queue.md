@@ -177,9 +177,9 @@ AWS SQS および SQS 互換エンドポイント（LocalStack、ElasticMQ）用
 |------|------|
 | `durable` | ブローカーの再起動後も維持 |
 | `auto_delete` | 最後のコンシューマーが切断したときに削除 |
-| `message_ttl` | キューごとのメッセージ TTL の上書き |
-| `queue_expiry` | 未使用キューの有効期限 |
-| `max_length` | 保持する最大メッセージ数 |
+| `message_ttl` | メッセージがキューで待機できる時間（例: `"15s"`）。`default_queue_ttl`を上書きする |
+| `queue_expiry` | 未使用キューの有効期限（例: `"10m"`）。`default_queue_expiry`を上書きする |
+| `max_length` | 配信待ちメッセージの最大数（0 = 上限を設定しない） |
 
 ### コーデック {id="codecs"}
 
@@ -190,7 +190,9 @@ AWS SQS および SQS 互換エンドポイント（LocalStack、ElasticMQ）用
 | `json/plain` | JSON（デフォルト） |
 | `application/msgpack` | MessagePack |
 
-AMQP ドライバーは、発行するメッセージに対応する `content-type`（`application/json` または `application/msgpack`）を設定します。不明なコーデックは発行時ではなく、キューの宣言時に失敗します。
+AMQP ドライバーは、発行するメッセージに対応する `content-type`（`application/json` または `application/msgpack`）を設定します。AMQP と SQS では、不明なコーデックは発行時ではなく、キューの宣言時に失敗します。
+
+SQS はテキストを転送します。SQS で `application/msgpack` を使うには、キューに `driver_options.sqs.msgpack_envelope: true` を設定します。本文は `wippy:msgpack:v1:` に MessagePack バイト列の Base64 を続けたものになります。このオプションがない場合、有効な UTF-8 でない本文は `errors.INVALID` で拒否されます。
 
 ## コンシューマー設定
 
@@ -226,9 +228,9 @@ AMQP ドライバーは、発行するメッセージに対応する `content-ty
 | キー | 説明 |
 |------|------|
 | `exclusive` | 単一コンシューマーによるキューアクセス |
-| `no_local` | 同じ接続で発行されたメッセージを拒否 |
+| `no_local` | ブローカーに渡されるが、RabbitMQは無視する |
 | `no_wait` | サブスクライブ時にブローカーの確認を待たない |
-| `consumer_tag` | このサブスクリプションの識別子 |
+| `consumer_tag` | サブスクリプションタグの接頭辞。ドライバーがランダムな接尾辞を付加する |
 
 <tip>
 コンシューマーは呼び出しコンテキストを尊重し、セキュリティポリシーの対象になる場合があります。ライフサイクルレベルでアクターとポリシーを設定してください。<a href="./security.md">セキュリティ</a>を参照してください。

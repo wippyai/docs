@@ -171,7 +171,7 @@ AWS SQS 및 SQS 호환 엔드포인트 (LocalStack, ElasticMQ)용. 자격 증명
 
 | 키 | 설명 |
 |----|------|
-| `max_length` | 경계 버퍼 크기 (0 = 무제한) |
+| `max_length` | 경계 버퍼 크기 (0 또는 미설정 = 기본값 1000) |
 
 **amqp:**
 
@@ -179,9 +179,9 @@ AWS SQS 및 SQS 호환 엔드포인트 (LocalStack, ElasticMQ)용. 자격 증명
 |----|------|
 | `durable` | 브로커 재시작 후에도 유지 |
 | `auto_delete` | 마지막 컨슈머가 분리되면 삭제 |
-| `message_ttl` | 큐별 메시지 TTL 오버라이드 |
-| `queue_expiry` | 사용되지 않는 큐의 만료 시간 |
-| `max_length` | 보존되는 최대 메시지 수 |
+| `message_ttl` | 메시지가 큐에서 대기할 수 있는 시간 (예: `"15s"`), `default_queue_ttl`을 재정의 |
+| `queue_expiry` | 사용되지 않는 큐의 만료 시간 (예: `"10m"`), `default_queue_expiry`를 재정의 |
+| `max_length` | 대기 중인 메시지의 최대 수 (0 = 제한 미설정) |
 
 ### 코덱
 
@@ -192,7 +192,9 @@ AWS SQS 및 SQS 호환 엔드포인트 (LocalStack, ElasticMQ)용. 자격 증명
 | `json/plain` | JSON (기본값) |
 | `application/msgpack` | MessagePack |
 
-AMQP 드라이버는 게시되는 메시지에 일치하는 `content-type`(`application/json` 또는 `application/msgpack`)을 설정합니다. 알 수 없는 코덱은 게시 시점이 아니라 큐가 선언될 때 실패합니다.
+AMQP 드라이버는 게시되는 메시지에 일치하는 `content-type`(`application/json` 또는 `application/msgpack`)을 설정합니다. AMQP와 SQS에서 알 수 없는 코덱은 게시 시점이 아니라 큐가 선언될 때 실패합니다.
+
+SQS는 텍스트를 전송합니다. SQS에서 `application/msgpack`을 사용하려면 큐에 `driver_options.sqs.msgpack_envelope: true`를 설정하십시오. 그러면 본문은 `wippy:msgpack:v1:` 뒤에 MessagePack 바이트의 Base64가 붙은 형태가 됩니다. 이 옵션이 없으면 유효한 UTF-8이 아닌 본문은 `errors.INVALID`로 거부됩니다.
 
 ## 컨슈머 설정
 
@@ -228,9 +230,9 @@ AMQP 드라이버는 게시되는 메시지에 일치하는 `content-type`(`appl
 | 키 | 설명 |
 |----|------|
 | `exclusive` | 단일 컨슈머 큐 액세스 |
-| `no_local` | 동일한 연결에서 발행된 메시지 거부 |
+| `no_local` | 브로커에 전달되지만 RabbitMQ는 무시함 |
 | `no_wait` | 구독 시 브로커 확인을 기다리지 않음 |
-| `consumer_tag` | 이 구독의 식별자 |
+| `consumer_tag` | 구독 태그의 접두사, 드라이버가 임의의 접미사를 붙임 |
 
 <tip>
 컨슈머는 호출 컨텍스트를 준수하며 보안 정책의 적용을 받을 수 있습니다. 라이프사이클 레벨에서 액터와 정책을 설정하세요. <a href="./security.md">보안</a> 참조.

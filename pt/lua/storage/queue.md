@@ -120,9 +120,15 @@ entries:
 ```
 
 ```lua
--- app:email_handler
-function handle_email(payload)
-    local msg = queue.message()
+local queue = require("queue")
+local logger = require("logger")
+
+local function main(payload)
+    local msg, msg_err = queue.message()
+    if msg_err then return nil, msg_err end
+
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
 
     logger:info("Processing", {
         message_id = message_id,
@@ -156,7 +162,7 @@ Ambas as permissões sao verificadas: primeiro a permissão geral, depois a espe
 | Argumento da mensagem ausente ou uma tabela vazia | `errors.INVALID` | não |
 | Sem contexto de entrega | `errors.INVALID` | não |
 | Mensagem liberada ou já finalizada | `errors.INVALID` | não |
-| Publicação não permitida | `errors.INVALID` | não |
+| Publicação não permitida | `errors.PERMISSION_DENIED` | não |
 | Publicação falhou | `errors.INTERNAL` | não |
 | Fila ou driver não encontrado por `info` | `errors.INTERNAL` | não |
 
