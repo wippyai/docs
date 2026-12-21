@@ -177,7 +177,7 @@ panels:
 
 ## Раскладки по ключам брейкпойнтов
 
-Поле `layouts` сопоставляет ключи брейкпойнтов с деревьями панелей. `default` используется всегда, если не совпал более узкий брейкпойнт. Пиксельные ширины брейкпойнтов определяются в `breakpoints`:
+Каждое значение в `breakpoints` задаёт минимальную ширину контейнера в пикселях. Из ключей в `layouts` выбирается ключ с наибольшим порогом, который не превышает текущую ширину. Если ни один ключ не подходит, используется `default`. В этом примере при ширине менее 768 px боковая панель выдвигается, а при ширине от 768 px занимает отдельную колонку (`sm`).
 
 ```yaml
 host_config:
@@ -186,14 +186,6 @@ host_config:
       sm: 768
     layouts:
       default:
-        direction: horizontal
-        children:
-          - panel: side
-            size: 300px
-          - panel: main
-            size: 1fr
-            main: true
-      sm:
         direction: vertical
         children:
           - panel: main
@@ -202,6 +194,14 @@ host_config:
           - panel: side
             display: drawer-left
             drawerSize: { width: 320px }
+      sm:
+        direction: horizontal
+        children:
+          - panel: side
+            size: 300px
+          - panel: main
+            size: 1fr
+            main: true
     panels:
       side: { kind: page, id: app-sidebar, route: / }
       main: { kind: page, id: app-home,    route: / }

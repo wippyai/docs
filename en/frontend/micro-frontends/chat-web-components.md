@@ -207,20 +207,19 @@ A full REST response with no `interaction` clears the cached value and restores
 the legacy status-based behavior. A partial WebSocket update that omits it does
 not clear the current value.
 
-The steering-aware session command path uses the existing WebSocket
-`request_id` response mechanism. The server assigns the message ID and returns
-the existing `received` event after persistence. A valid receipt matching the
-send request clears the draft and attachments. Other receipts update history
-without clearing an unconfirmed draft. The acknowledgement and broadcast use
-the same message merge path and server message ID.
-Rejected, malformed, and uncertain responses keep the draft and attachments
-and do not create a local pending message.
+### Outgoing messages
 
-If delivery cannot be confirmed because the acknowledgement is lost, malformed,
-or times out, the composer keeps the draft and reports that the message may
-have been accepted. Refresh the session before sending it again. There is no
-automatic retry or client-side deduplication, so resending may create a
-duplicate.
+When the user sends a message, the composer moves the text and files to a row
+marked **Sending** and clears the input, so the next draft can be started. The
+row becomes a normal message when the session confirms it with a `received`
+event that has the same `request_id`. A receipt never changes a newer draft.
+
+- **Undelivered**: the message was not accepted. If it was never sent and the
+  input is still empty, the text and files return to the input.
+- **Delivery not confirmed**: the message may have been saved. **Retry** sends
+  the same request again, and the session does not store it twice. After
+  **Retry expired**, reload the chat and check the history before sending the
+  text again.
 
 Steering messages are displayed as pending until the session applies them to a
 model prompt. The existing message topic carries a `type: "update"` patch with

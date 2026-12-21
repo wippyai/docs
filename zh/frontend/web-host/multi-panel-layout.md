@@ -164,7 +164,7 @@ panels:
 
 ## 按断点索引的布局
 
-`layouts` 字段把断点 key 映射到面板树。除非有更窄的断点匹配，否则始终使用 `default`。断点的像素宽度定义在 `breakpoints` 之下：
+`breakpoints` 中的每个值表示容器的最小宽度（像素）。在 `layouts` 已定义的键中，选择阈值不超过当前宽度且阈值最大的键。若没有匹配项，则使用 `default`。本例中，容器宽度小于 768 px 时，侧边栏以抽屉形式显示；达到或超过 768 px 时，侧边栏独占一列（`sm`）。
 
 ```yaml
 host_config:
@@ -173,14 +173,6 @@ host_config:
       sm: 768
     layouts:
       default:
-        direction: horizontal
-        children:
-          - panel: side
-            size: 300px
-          - panel: main
-            size: 1fr
-            main: true
-      sm:
         direction: vertical
         children:
           - panel: main
@@ -189,6 +181,14 @@ host_config:
           - panel: side
             display: drawer-left
             drawerSize: { width: 320px }
+      sm:
+        direction: horizontal
+        children:
+          - panel: side
+            size: 300px
+          - panel: main
+            size: 1fr
+            main: true
     panels:
       side: { kind: page, id: app-sidebar, route: / }
       main: { kind: page, id: app-home,    route: / }

@@ -177,7 +177,7 @@ Attention에서는 레이아웃이 패널을 표시하고 그 열이 접혀 있�
 
 ## 브레이크포인트 키 레이아웃
 
-`layouts` 필드는 브레이크포인트 키를 패널 트리에 매핑합니다. 더 좁은 브레이크포인트가 일치하지 않는 한 항상 `default`가 사용됩니다. 브레이크포인트 픽셀 너비는 `breakpoints` 아래에 정의합니다:
+`breakpoints`의 각 값은 컨테이너의 최소 너비를 픽셀 단위로 지정합니다. `layouts`에 있는 키 중 현재 너비 이하인 임곗값이 가장 큰 키를 선택합니다. 일치하는 키가 없으면 `default`를 사용합니다. 이 예제에서 사이드바는 너비가 768px 미만이면 드로어로, 768px 이상이면 별도 열로 표시됩니다(`sm`).
 
 ```yaml
 host_config:
@@ -186,14 +186,6 @@ host_config:
       sm: 768
     layouts:
       default:
-        direction: horizontal
-        children:
-          - panel: side
-            size: 300px
-          - panel: main
-            size: 1fr
-            main: true
-      sm:
         direction: vertical
         children:
           - panel: main
@@ -202,6 +194,14 @@ host_config:
           - panel: side
             display: drawer-left
             drawerSize: { width: 320px }
+      sm:
+        direction: horizontal
+        children:
+          - panel: side
+            size: 300px
+          - panel: main
+            size: 1fr
+            main: true
     panels:
       side: { kind: page, id: app-sidebar, route: / }
       main: { kind: page, id: app-home,    route: / }

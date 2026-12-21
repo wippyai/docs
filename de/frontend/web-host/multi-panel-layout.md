@@ -180,7 +180,7 @@ Für Attention gilt das Panel als sichtbar, wenn das Layout es präsentiert und 
 
 ## Layouts nach Breakpoint
 
-Das Feld `layouts` bildet Breakpoint-Keys auf Panel-Bäume ab. `default` wird immer verwendet, sofern kein schmalerer Breakpoint greift. Die Pixelbreiten der Breakpoints werden unter `breakpoints` definiert:
+Jeder Wert in `breakpoints` gibt die Mindestbreite des Containers in Pixeln an. Von den Schlüsseln in `layouts` gilt der mit dem höchsten Schwellenwert, der die aktuelle Breite nicht überschreitet. Passt keiner, verwendet der Host `default`. Hier erscheint die Seitenleiste unter 768 px als Drawer und ab 768 px als eigene Spalte (`sm`).
 
 ```yaml
 host_config:
@@ -189,14 +189,6 @@ host_config:
       sm: 768
     layouts:
       default:
-        direction: horizontal
-        children:
-          - panel: side
-            size: 300px
-          - panel: main
-            size: 1fr
-            main: true
-      sm:
         direction: vertical
         children:
           - panel: main
@@ -205,6 +197,14 @@ host_config:
           - panel: side
             display: drawer-left
             drawerSize: { width: 320px }
+      sm:
+        direction: horizontal
+        children:
+          - panel: side
+            size: 300px
+          - panel: main
+            size: 1fr
+            main: true
     panels:
       side: { kind: page, id: app-sidebar, route: / }
       main: { kind: page, id: app-home,    route: / }
