@@ -57,7 +57,7 @@ local match = re:find_string("abc123def")
 
 **반환:** `string | nil`
 
-이 런타임 버전에서는 빈 문자열 매치도 `nil`로 표시됩니다. 빈 매치와 매치 없음을 구분해야 한다면 하나 이상의 문자를 소비하는 패턴을 사용하세요.
+빈 매치는 `""`를, 매치가 없으면 `nil`을 반환합니다.
 
 ### `re:find_all_string`
 
@@ -209,8 +209,11 @@ end
 
 -- diffs contains:
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | 파라미터 | 타입 | 설명 |
@@ -230,9 +233,9 @@ end
 -- `diffs` is the checked result from diff:compare.
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6 (bytes unchanged)
--- summary.deletions = 5 (bytes removed)
--- summary.insertions = 5 (bytes added)
+-- summary.equals = 7 (bytes unchanged)
+-- summary.deletions = 4 (bytes removed)
+-- summary.insertions = 4 (bytes added)
 ```
 
 | 파라미터 | 타입 | 설명 |
@@ -308,7 +311,7 @@ local result, success = diff:patch_apply(patches, text1)
 -- success = true
 ```
 
-`result`를 요청한 변환으로 취급하기 전에 `success`를 확인하세요. `patch_make`가 생성한 패치 테이블을 전달하세요. 이 런타임 버전에서는 직접 만든 테이블 안의 잘못된 직렬화 패치 텍스트가 별도 보고 없이 건너뛰어질 수 있습니다.
+`patch_make`가 생성한 패치를 전달하세요. 잘못된 패치가 있으면 원래 텍스트와 `false`를 반환합니다. 일부 패치만 적용되면 `result`에 그 변경이 포함되고 `success`는 `false`입니다.
 
 | 파라미터 | 타입 | 설명 |
 |----------|------|------|
@@ -349,8 +352,8 @@ end
 
 | 필드 | 타입 | 기본값 | 설명 |
 |------|------|--------|------|
-| `chunk_size` | integer | 4000 | 청크당 최대 문자 수 |
-| `chunk_overlap` | integer | 200 | 인접 청크 간 반복되는 문자 수 |
+| `chunk_size` | integer | 512 | 청크당 최대 문자 수 |
+| `chunk_overlap` | integer | 100 | 인접 청크 간 반복되는 문자 수 |
 | `keep_separator` | boolean | false | 출력에 구분자 유지 |
 | `separators` | string[] | nil | 커스텀 구분자 목록 |
 
@@ -378,8 +381,8 @@ local chunks, err = splitter:split_text(readme)
 
 | 필드 | 타입 | 기본값 | 설명 |
 |------|------|--------|------|
-| `chunk_size` | integer | 4000 | 청크당 최대 문자 수 |
-| `chunk_overlap` | integer | 200 | 인접 청크 간 반복되는 문자 수 |
+| `chunk_size` | integer | 512 | 청크당 최대 문자 수 |
+| `chunk_overlap` | integer | 100 | 인접 청크 간 반복되는 문자 수 |
 | `code_blocks` | boolean | false | 코드 블록을 함께 유지 |
 | `reference_links` | boolean | false | 참조 링크 보존 |
 | `heading_hierarchy` | boolean | false | 헤딩 레벨 존중 |
@@ -438,7 +441,7 @@ end
 
 **반환:** `table, error` ({content, metadata} 배열)
 
-`split_batch`는 항목이 테이블이 아니거나 `content` 필드가 누락, 빈 값, 문자열이 아니거나 항목 분할이 실패하면 그 항목을 조용히 건너뜁니다. 나머지 청크는 `nil` 오류와 함께 반환됩니다. 호출 전에 모든 입력 항목을 검증하고 애플리케이션 코드에서 필요한 cardinality를 확인하세요. 성공한 호출을 모든 입력이 표현되었다는 증거로 취급하지 마세요.
+`content`는 문자열이어야 하며, 빈 내용은 청크를 만들지 않습니다. 잘못된 항목이 있으면 `nil`과 그 위치를 알려 주는 오류를 반환하고 부분 결과는 반환하지 않습니다.
 
 ## 에러
 

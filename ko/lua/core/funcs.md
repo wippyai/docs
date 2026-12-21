@@ -262,7 +262,7 @@ local result, err = future:result()
 
 ### `is_canceled`
 
-future가 provider에 의해 취소된 것으로 표시되었으면 `true`를 반환합니다. 아래의 취소 제한을 참조하세요.
+future가 provider에 의해 취소된 것으로 표시되었으면 `true`를 반환합니다.
 
 ```lua
 if future:is_canceled() then
@@ -302,7 +302,7 @@ end
 
 **반환:** `error|nil, boolean`
 
-이 메서드는 실패한 작업에 대해 재시도할 수 없는 `INTERNAL` 래퍼를 반환합니다. 호출된 함수의 원래 오류 메타데이터를 보존하려면 `result()`를 사용하세요.
+오류는 작업의 종류와 재시도 가능 여부를 유지합니다. 종류가 없는 오류는 `INTERNAL`로 보고됩니다.
 
 ### `cancel`
 
@@ -314,10 +314,6 @@ if err then return nil, err end
 ```
 
 **반환:** `boolean, error`
-
-<warning>
-런타임 v0.3.32a에서 함수와 계약 future는 하나의 프로세스 전역 취소 콜백을 공유합니다. 두 provider가 모두 로드된 경우 <code>cancel()</code>과 <code>is_canceled()</code>은 안정적인 교차 provider 계약이 아닙니다. 애플리케이션 정확성을 위해 취소에 의존하지 마세요. 런타임이 provider 취소를 분리할 때까지 로컬에서 타임아웃하고 늦은 결과를 무시하세요.
-</warning>
 
 ## 병렬 작업
 

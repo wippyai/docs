@@ -242,6 +242,8 @@ end
 
 ### is_content_type
 
+检查 Content-Type 头是否以给定文本开头。比较区分大小写。
+
 ```lua
 if not req:is_content_type("application/json") then
     res:set_status(415)

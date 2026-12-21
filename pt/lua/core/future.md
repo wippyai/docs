@@ -80,7 +80,7 @@ local val, err = future:result()
 
 ## Obtendo Erro
 
-Quando a operação falha, `error()` retorna um wrapper `INTERNAL` não retentável. Use `result()` quando for necessário preservar o tipo e a retentabilidade originais do erro da função chamada.
+O erro mantém o tipo e a retentabilidade da operação; um erro sem tipo é informado como `INTERNAL`.
 
 Obter erro se future falhou:
 
@@ -106,10 +106,6 @@ local canceled, err = future:cancel()
 A operação ainda pode completar se ja estiver em andamento.
 
 **Retorna:** `boolean, error`
-
-<warning>
-No runtime v0.3.32a, futures de funções e contratos compartilham um único callback de cancelamento global ao processo. Quando os dois providers estão carregados, <code>cancel()</code> e <code>is_canceled()</code> não formam um contrato estável entre providers. Não use o cancelamento para garantir a correção da aplicação; aplique um timeout local e ignore resultados tardios até que o runtime separe o cancelamento dos providers.
-</warning>
 
 ## Padrão de Timeout
 
@@ -187,4 +183,4 @@ return value
 | Condição | Tipo |
 |----------|------|
 | Operação cancelada | `CANCELED` |
-| Operação async falhou | `result()` preserva o kind da operação; `error()` reporta `INTERNAL` |
+| Operação async falhou | kind da operação |

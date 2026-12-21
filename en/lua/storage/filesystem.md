@@ -93,6 +93,8 @@ local _, close_err = file:close()
 if close_err then return nil, close_err end
 ```
 
+A read can return fewer bytes than requested. At the end of the file it returns `nil` and `errors.NOT_FOUND`.
+
 ## Writing Files
 
 Write a string or reader-backed stream to a file:
@@ -137,6 +139,8 @@ return copied
 | `"w"` | Overwrite (default) |
 | `"a"` | Append |
 | `"wx"` | Exclusive write (fails if file exists) |
+
+A write that fails while copying can leave a partial file.
 
 The third argument also accepts `{mode = "w", atomic = true}`:
 
@@ -213,6 +217,18 @@ OS-backed files can also expose these optional fields, including through `file:s
 
 Linux, macOS, and FreeBSD expose all four fields; Windows exposes only `mtime_ns`. Virtual filesystems omit them. Device and inode values above 2^53 are decimal strings to preserve their value. The existing `modified` field remains a timestamp in seconds.
 
+## Working Directory
+
+A handle from `fs.get` starts at `/`. Relative paths are resolved against the current directory of the handle, paths with a leading slash against the volume root.
+
+```lua
+local ok, err = vol:chdir("/reports")
+if err then return nil, err end
+local cwd, pwd_err = vol:pwd()
+if pwd_err then return nil, pwd_err end
+return cwd
+```
+
 ## Directory Operations
 
 ```lua
@@ -254,7 +270,7 @@ When using `vol:open()` for streaming:
 | `close()` | Release file handle |
 | `scanner(split?)` | Create line/word scanner |
 
-Call `close()` after finishing with a file handle.
+`file:seek(fs.seek.SET, 0)` rewinds the file; the result is the new position. Call `close()` after finishing with a file handle.
 
 ## Scanner
 
@@ -272,11 +288,13 @@ if err then
     return nil, err
 end
 
-scanner:scan()  -- skip header
-
+local header = true
 while scanner:scan() do
-    local line = scanner:text()
-    process(line)
+    if header then
+        header = false
+    else
+        process(scanner:text())
+    end
 end
 
 local scan_err = scanner:err()

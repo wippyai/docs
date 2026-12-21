@@ -155,8 +155,7 @@ local resp, err = http_client.post("https://api.example.com/upload", {
         {
             name = "attachment",      -- имя поля формы
             filename = "report.pdf",  -- исходное имя файла
-            content = pdf_data,       -- содержимое файла
-            content_type = "application/pdf"
+            content = pdf_data        -- содержимое файла
         }
     }
 })
@@ -294,21 +293,23 @@ resp.stream:close()
 Выполнение нескольких запросов конкурентно.
 
 ```lua
-local responses, errors = http_client.request_batch({
+local requests = {
     {"GET", "https://api.example.com/users"},
     {"GET", "https://api.example.com/products"},
     {"POST", "https://api.example.com/log", {body = "event"}}
-})
+}
+local responses, batch_errors = http_client.request_batch(requests)
 
-if errors then
-    for i, err in ipairs(errors) do
-        if err then
-            print("Request " .. i .. " failed:", err)
-        end
-    end
-else
-    -- Все успешны
-    for i, resp in ipairs(responses) do
+if not responses then
+    return nil, batch_errors  -- whole-batch dispatch or validation failure
+end
+
+for i = 1, #requests do
+    local err = batch_errors and batch_errors[i]
+    if err then
+        print("Request " .. i .. " failed:", err)
+    else
+        local resp = responses[i]
         print("Response " .. i .. ":", resp.status_code)
     end
 end
@@ -401,8 +402,9 @@ local resp, err = http_client.get("http://192.168.1.1/admin")
 | Небезопасный TLS запрещён | `errors.PERMISSION_DENIED` | нет |
 | Некорректный URL или опции | `errors.INVALID` | нет |
 | Нет контекста | `errors.INTERNAL` | нет |
-| Сетевая ошибка | `errors.INTERNAL` | да |
-| Таймаут | `errors.INTERNAL` | да |
+| Некорректный или неподдерживаемый URL, другая ошибка передачи | `errors.INTERNAL` | да |
+| Ошибка соединения, DNS или TLS | `errors.UNAVAILABLE` | да |
+| Таймаут | `errors.TIMEOUT` | да |
 
 ```lua
 local resp, err = http_client.get(url)

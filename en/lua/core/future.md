@@ -23,7 +23,7 @@ end
 
 ## Response Channel
 
-Use the response channel to wait for completion, then read the cached result from the future:
+Use the response channel to wait for completion, then read the cached result. The examples assume a function that returns one value.
 
 ```lua
 local ch = future:response()
@@ -40,7 +40,7 @@ local result, data_err = payload:data()
 if data_err then return nil, data_err end
 ```
 
-`channel()` is an alias for `response()`.
+`channel()` returns the same channel as `response()`.
 
 The channel value is the operation's payload, payload table, or error. Calling `result()` after the channel becomes ready provides one consistent success/error interface and returns the cached value even after the channel is drained.
 
@@ -56,11 +56,11 @@ end
 
 ## Cancellation Check
 
-Check whether the future has been marked canceled by its provider:
+Check whether the future has been marked for cancellation:
 
 ```lua
 if future:is_canceled() then
-    print("Operation was canceled")
+    print("Cancellation requested")
 end
 ```
 
@@ -74,14 +74,14 @@ local val, err = future:result()
 
 **Returns:**
 
-- Not complete: `nil, nil`
+- Not complete, or completed without a value: `nil, nil`; use `is_complete()` to tell them apart
 - Canceled: `nil, error` (kind `CANCELED`)
 - Error: `nil, error`
-- Success: `Payload, nil` or `table, nil` (multiple payloads)
+- Success: `Payload, nil` or `table, nil` (table of payloads for multiple values)
 
 ## Getting Error
 
-Read the error when the future has failed:
+Read the error when the future has failed. Otherwise the call returns `nil, false`:
 
 ```lua
 local err, has_error = future:error()
@@ -92,7 +92,7 @@ end
 
 **Returns:** `error, boolean`
 
-When an operation fails, `error()` returns a non-retryable `INTERNAL` wrapper. Use `result()` when the called function's original error kind and retryability must be preserved.
+The error keeps the kind and retryability of the operation; an error without a kind is reported as `INTERNAL`.
 
 ## Canceling
 
@@ -100,23 +100,24 @@ Request cancellation of the asynchronous operation on a best-effort basis:
 
 ```lua
 local canceled, err = future:cancel()
+if err then return nil, err end
 ```
 
-**Returns:** `boolean, error`
+**Returns:** `true, nil` when the request is accepted, otherwise `nil, error`.
 
-Operation may still complete if already in progress.
+The operation may still complete. `result()` then returns its real outcome; in a [workflow](temporal/workflows.md) a canceled future always returns `CANCELED`.
 
 ## Timeout Pattern
 
 ```lua
 local time = require("time")
 
-local future, err = funcs.async("app.compute:slow", data)
+local timeout, err = time.after("5s")
 if err then
     return nil, err
 end
 
-local timeout, err = time.after("5s")
+local future, err = funcs.async("app.compute:slow", data)
 if err then
     return nil, err
 end
@@ -140,7 +141,11 @@ if data_err then return nil, data_err end
 return value
 ```
 
+The timeout ends only the local wait. The function may still finish its writes.
+
 ## First-to-Complete
+
+Take whichever result arrives first:
 
 ```lua
 local f1, err = funcs.async("app.cache:get", key)
@@ -182,4 +187,4 @@ return value
 | Condition | Kind |
 |-----------|------|
 | Operation canceled | `CANCELED` |
-| Async operation failed | `result()` preserves the operation's kind; `error()` reports `INTERNAL` |
+| Async operation failed | kind of the operation |

@@ -28,6 +28,7 @@ Filesystem entries expose directory-backed or read-only embedded storage to runt
 |-------|------|---------|-------------|
 | `directory` | string | required | Root path |
 | `auto_init` | bool | false | Create directory if missing |
+| `readonly` | bool | false | Refuse every change to the volume. The directory must exist; cannot be combined with `auto_init` |
 | `mode` | string | 0755 | Unix permission mode (octal) |
 | `link_policy` | string | `contained` | Symbolic-link policy: `contained` or `owner_safe` |
 | `base` | string | - | Relative-path base: `project` (process working directory) or `module` (owning module load root) |

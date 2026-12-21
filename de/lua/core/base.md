@@ -358,7 +358,6 @@ Die folgenden Standard-Lua-Features sind in Wippy-Prozessen nicht verfügbar:
 | `os.execute`, `os.exit`, `os.getenv`, `os.remove`, `os.rename`, `os.tmpname` | [Befehlsausführung](lua/dynamic/exec.md), [Umgebung](lua/system/env.md)-Module verwenden |
 | `string.dump` | Nicht verfügbar |
 | `debug.*` | Nicht verfügbar |
-| `utf8.*` | Nicht verfügbar |
 | `package.loadlib` | Native Bibliotheken nicht unterstützt |
 
 ## Siehe auch

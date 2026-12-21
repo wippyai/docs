@@ -29,7 +29,7 @@ if err then return nil, err end
 
 ## Sending Messages
 
-Send one or more payload values to a process by PID or registered name:
+Send a topic with zero or more payload values to a process by PID or registered name:
 
 ```lua
 local ok, err = process.send(destination, topic, ...)
@@ -52,7 +52,7 @@ local pid, err = process.spawn(id, host, ...)
 -- With monitoring (receive EXIT events)
 local pid, err = process.spawn_monitored(id, host, ...)
 
--- With linking (receive LINK_DOWN on abnormal exit)
+-- With linking (abnormal exit of one ends the other)
 local pid, err = process.spawn_linked(id, host, ...)
 
 -- Both linked and monitored
@@ -93,18 +93,23 @@ Add or remove monitoring and links for an existing process:
 local ok, err = process.monitor(destination)
 local ok, err = process.unmonitor(destination)
 
--- Linking: bidirectional, receive LINK_DOWN on abnormal exit
+-- Linking: bidirectional
 local ok, err = process.link(destination)
 local ok, err = process.unlink(destination)
 ```
 
 **Permissions:** `process.monitor`, `process.unmonitor`, `process.link`, `process.unlink` on target PID
 
+Monitoring is directional; monitoring the same process twice returns an error.
+
+When a linked process exits abnormally, the other one is terminated too, unless it has set `trap_links`: then it receives `LINK_DOWN` on its events channel. A normal exit does not trigger `LINK_DOWN`; use a monitor for that.
+
 ## Process Options
 
 ```lua
-local options = process.get_options()
 local ok, err = process.set_options({trap_links = true})
+if not ok then return nil, err end
+local options = process.get_options()
 ```
 
 | Field | Type | Description |
@@ -112,13 +117,15 @@ local ok, err = process.set_options({trap_links = true})
 | `trap_links` | boolean | Whether LINK_DOWN events are delivered to events channel |
 | `upgradable` | boolean | Opt in to OUTDATED events when the process's code is invalidated |
 
+Omitted options keep their values.
+
 ## Inbox and Events
 
 Use the inbox and event channels to receive messages and lifecycle events:
 
 ```lua
-local inbox = process.inbox()    -- Message objects from @inbox topic
-local events = process.events()  -- Lifecycle events from @events topic
+local inbox = process.inbox()    -- Messages no listener took
+local events = process.events()  -- Lifecycle events
 ```
 
 ### Event Types
@@ -158,7 +165,12 @@ if err then return nil, err end
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `topic` | string | Topic name (cannot start with `@`) |
-| `options.message` | boolean | If true, receive Message objects; if false, raw payloads |
+| `options.message` | boolean | If true, receive Message objects; if false, decoded values |
+| `options.type` | type | Only deliver values of this type; others are dropped |
+
+Messages for a topic with a listener go to that listener, all others to the inbox. Listening again with the same options returns the same channel. Different options raise an `ALREADY_EXISTS` error.
+
+`unlisten` closes the channel; values already in its buffer can still be read.
 
 ## Message Objects
 
@@ -167,10 +179,10 @@ The inbox and listeners configured with `{message = true}` return message object
 ```lua
 local msg = inbox:receive()
 
-msg:topic()            -- string: topic name
-msg:from()             -- string: sender PID (empty string when unknown)
-msg:payload()          -- Payload: wrapper (call :data() to extract); nil when empty, table of wrappers for several values
-msg:payload():data()   -- any: actual payload value
+msg:topic()   -- string: topic name
+msg:from()    -- string: sender PID (empty string when unknown)
+msg:data()    -- any: decoded value; nil when empty, table for several values
+msg:payload() -- Payload: wrapper; nil when empty, table of wrappers for several values
 ```
 
 ## Synchronous Call
@@ -201,7 +213,7 @@ process.upgrade(nil, preserved_state)
 
 `process.upgrade` is a terminal control transfer: it clears the current execution and starts the requested definition with the same PID. Code after the call does not run in the old execution.
 
-Unread messages from the inbox and listeners, and unread lifecycle events, survive in admission order. Consumed messages are not replayed. The replacement recreates its listeners and receives the original envelopes through its own handlers. Explicit `unlisten()` discards that listener's buffered messages.
+Unread messages from the inbox and listeners, and unread lifecycle events, survive in admission order. Consumed messages are not replayed. The replacement recreates its listeners and receives the original envelopes through its own handlers. Messages buffered in a listener closed with `unlisten()` are not carried over.
 
 Process-owned context values survive, but coroutine state, application-created channels, timers, sockets, and their queued results belong to the old execution and must be recreated. A failed upgrade terminates the process; this handoff does not persist messages across process exit.
 
@@ -240,11 +252,11 @@ local child = assert(process.with_options({terminal = assert(view:grant())})
     :spawn_monitored("app:child", "app:workers"))
 ```
 
-The grant is one-shot and is consumed at admission: a rejected start leaves it unresolved and reusable, a child that resolves the port consumes it permanently, and a host that does not support terminal attachments rejects the spawn rather than dropping the option. The spawning process keeps reading the child's frames through the viewport it created. See [Terminal](system/terminal.md#composable-terminals).
+A rejected start leaves the grant usable; once the child has opened the port, the grant is consumed. After that child has exited, `view:grant()` returns a new one. A host that does not support terminal attachments rejects the spawn. The spawning process keeps reading the child's frames through the viewport it created. See [Terminal](system/terminal.md#composable-terminals).
 
 ### SpawnBuilder Methods
 
-`SpawnBuilder` is immutable; each configuration method returns a new instance:
+`SpawnBuilder` is immutable; each configuration method returns a new instance. Context values and options are merged by key:
 
 ```lua
 spawner:with_context(values)      -- Add context values
@@ -267,6 +279,20 @@ spawner:spawn_linked_monitored(id, host, ...)
 ```
 
 All `SpawnBuilder` spawn methods require `process.host` on the host ID in addition to the applicable `process.spawn`, `process.spawn.monitored`, and `process.spawn.linked` permissions.
+
+### Start or signal a named worker
+
+If a process already holds the name, a spawn with `with_name` starts nothing: it sends the messages to that process and returns its PID.
+
+```lua
+local request = process.with_context({})
+    :with_name("import.tenant7")
+    :with_message("import", {job = "J7", file = "F7"})
+local pid, err = request:spawn("app:importer", "app:workers", "tenant7")
+if err then return nil, err end
+```
+
+The running process keeps its original arguments and context, and the spawn adds no monitor or link to it. The messages have an empty sender PID; put a reply address in the payload if you need an answer.
 
 ### Spawner Exec
 

@@ -54,7 +54,7 @@ local child = assert(process.with_options({terminal = assert(view:grant())})
     :spawn_monitored("app:child", "app:workers"))
 ```
 
-A grant is one-shot: process admission consumes it, a rejected start leaves it unresolved, and a host that cannot attach terminals rejects the spawn rather than dropping the option.
+A rejected start leaves the grant usable; once the child has opened the port, the grant is consumed. After that child has exited, the viewport gives a new one. A host that cannot attach terminals rejects the spawn.
 
 Byte-oriented programs join the same model through `exec`. A child calls `executor:terminal(cmd, options)` to start a PTY process; the returned `TerminalProcess` owns PTY emulation, input encoding, resize, and termination, and presents onto whichever port the child holds — physical or virtual.
 

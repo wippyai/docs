@@ -31,11 +31,12 @@ description: "Jet のテンプレートセット、ソース、名前、継承�
 | フィールド | 型 | デフォルト | 説明 |
 |------------|-----|------------|------|
 | `engine.development_mode` | bool | false | テンプレートキャッシュを無効化 |
+| `engine.escape` | string | `html` | 挿入値をHTMLエスケープ。プレーンテキストには`none` |
 | `engine.delimiters.left` | string | `{{` | 変数開始デリミタ |
 | `engine.delimiters.right` | string | `}}` | 変数終了デリミタ |
-| `engine.delimiters.comment_left` | string | `{*` | 検証のみ。コメントは常にJetの`{*`を使用 |
-| `engine.delimiters.comment_right` | string | `*}` | 検証のみ。コメントは常にJetの`*}`を使用 |
-| `engine.extensions` | string[] | `[.jet, .html.jet, .jet.html]` | 検証のみ。名前解決は常にJet組み込みの`.jet`、`.html.jet`、`.jet.html`を試行 |
+| `engine.delimiters.comment_left` | string | `{*` | コメントの開始デリミタ |
+| `engine.delimiters.comment_right` | string | `*}` | コメントの終了デリミタ |
+| `engine.extensions` | string[] | `[.jet, .html.jet, .jet.html]` | テンプレート名の解決時に試す拡張子 |
 | `engine.globals` | map | - | すべてのテンプレートで利用可能な変数 |
 
 ## テンプレート

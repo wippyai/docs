@@ -47,7 +47,7 @@ end
 | `err:retryable()` | boolean/nil | 操作是否可重试 |
 | `err:details()` | table/nil | 结构化元数据 |
 | `err:stack()` | string | Lua 堆栈跟踪 |
-| `tostring(err)` | string | 完整表示 |
+| `tostring(err)` | string | 错误消息 |
 
 ## 检查类型
 

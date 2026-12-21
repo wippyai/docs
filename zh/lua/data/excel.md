@@ -1,6 +1,6 @@
 ---
 title: "Excel 电子表格"
-description: "读写 Microsoft Excel 文件（.xlsx）。创建工作簿、管理工作表、读取单元格值，并支持格式化生成报表。"
+description: "读写 Microsoft Excel 文件（.xlsx）。创建工作簿、管理工作表、读取单元格值，并导出报表。"
 ---
 
 # Excel 电子表格
@@ -9,7 +9,7 @@ description: "读写 Microsoft Excel 文件（.xlsx）。创建工作簿、管�
 <secondary-label ref="io"/>
 <secondary-label ref="external"/>
 
-读写 Microsoft Excel 文件（.xlsx）。创建工作簿、管理工作表、读取单元格值，并支持格式化生成报表。
+读写 Microsoft Excel 文件（.xlsx）。创建工作簿、管理工作表、读取单元格值，并导出报表。
 
 ## 加载
 
@@ -199,7 +199,7 @@ end
 
 ### 流式读取行
 
-`wb:rows(sheet)` 在单个工作表上打开一个流式游标。工作表以常量内存增量解码，不同于会将整个工作表物化的 `get_rows`：
+`wb:rows(sheet)` 在单个工作表上打开游标并分批读取行，而不像 `get_rows` 那样把所有行收集到一个表中：
 
 ```lua
 local cursor, err = wb:rows("Report")

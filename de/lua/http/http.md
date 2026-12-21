@@ -235,7 +235,7 @@ if is_xml then
 end
 
 -- Avoid logging raw request bodies; record only non-sensitive metadata.
-logger.debug("Request body read", {length = #body})
+logger:debug("Request body read", {length = #body})
 ```
 
 ### body_json
@@ -283,6 +283,8 @@ end
 ```
 
 ### is_content_type
+
+Prüft, ob der Content-Type-Header mit dem angegebenen Text beginnt. Der Vergleich beachtet Groß- und Kleinschreibung.
 
 ```lua
 local is_json, type_check_err = req:is_content_type("application/json")
@@ -680,6 +682,6 @@ Multipart-Feldwerte sind Zeichenketten, wenn ein Feld einmal vorkommt, und Array
 
 Der exklusive Schreibmodus `wx` verhindert das Überschreiben eines vorhandenen Objekts. Ein fehlgeschlagener Schreibvorgang beweist nicht, dass das Ziel dieser Anfrage gehört; entfernen Sie es im Fehlerpfad daher nicht blind. Anwendungen mit Cleanup-Anforderung sollten Uploads unter einem eigentumsverfolgten temporären Namen ablegen und erst nach erfolgreichem Schreiben übernehmen.
 
-`set_status()` schreibt den Status und committet die Response-Header sofort. Rufen Sie `set_header()`, `set_content_type()` oder `set_transfer()` vorher auf; spätere Header-Änderungen liefern `errors.INVALID`.
+Status und Header werden mit dem ersten Schreibvorgang oder Flush gesendet oder wenn der Handler zurückkehrt. Bis dahin lassen sich beide noch ändern; danach liefert eine Änderung `errors.INVALID`.
 
 `write()`, `write_json()`, `flush()` und `write_event()` committen ebenfalls die Header. `write_json()` setzt `Content-Type: application/json` nur, wenn die Header noch nicht committet wurden.

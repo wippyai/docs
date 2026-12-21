@@ -59,12 +59,12 @@ Check whether the current context allows an action on a resource.
 ```lua
 -- Check read permission
 if not security.can("read", "user:" .. user_id) then
-    return nil, errors.new("Cannot read user data"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Cannot read user data" })
 end
 
 -- Check write permission
 if not security.can("write", "order:" .. order_id) then
-    return nil, errors.new("Cannot modify order"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Cannot modify order" })
 end
 
 -- Check with metadata
@@ -250,7 +250,7 @@ local result = scope:evaluate(actor, "read", "document:123")
 -- "allow", "deny", or "undefined"
 
 if result ~= "allow" then
-    return nil, errors.new("Access denied"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Access denied" })
 end
 ```
 
@@ -334,7 +334,7 @@ Validate a token and return its actor and scope.
 local actor, scope, err = store:validate(token)
 store:close()
 if err then
-    return nil, errors.new("Invalid token"):kind(errors.PERMISSION_DENIED)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Invalid token" })
 end
 ```
 

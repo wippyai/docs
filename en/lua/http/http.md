@@ -94,7 +94,7 @@ end
 
 ### `query`
 
-Return one query parameter:
+Return the first value of a query parameter. An absent parameter yields `nil`; `?page` and `?page=` yield an empty string.
 
 ```lua
 -- GET /search?q=hello&page=2&limit=10
@@ -109,7 +109,7 @@ local page = tonumber(page_text) or 1
 
 ### `query_params`
 
-Return all query parameters. Multiple values for one key are joined with commas.
+Return all query parameters. Multiple values for one key are joined with commas, so they cannot be told apart from a value that contains a comma.
 
 ```lua
 -- GET /search?tags=lua&tags=go&active=true
@@ -193,7 +193,7 @@ if host_err then return nil, host_err end
 
 ### `param`
 
-Return one route parameter from a path pattern such as `/users/:id`:
+Return one route parameter from a path pattern such as `/users/:id`. An unknown name yields `nil`:
 
 ```lua
 -- Route: /users/:id/posts/:post_id
@@ -243,7 +243,7 @@ if is_xml then
 end
 
 -- Avoid logging raw request bodies; record only non-sensitive metadata.
-logger.debug("Request body read", {length = #body})
+logger:debug("Request body read", {length = #body})
 ```
 
 `body()`, `body_json()`, `stream()`, and `parse_multipart()` consume the same request body. Choose one body-reading path per handler. `body()` and `body_json()` enforce the request object's timeout and size limit; `stream()` is incremental and does not apply those two options.
@@ -298,7 +298,7 @@ end
 
 ### `is_content_type`
 
-Check whether the request has the specified content type.
+Check whether the Content-Type header starts with the given text. The comparison is case-sensitive, and `"application/json"` also matches `application/json-seq`.
 
 ```lua
 local is_json, type_check_err = req:is_content_type("application/json")
@@ -455,7 +455,7 @@ if close_err then return nil, close_err end
 
 Set the response status code.
 
-`set_status()` writes the status and commits the response headers immediately. Call `set_header()`, `set_content_type()`, or `set_transfer()` first; later header changes return `errors.INVALID`.
+The status and headers are sent with the first write or flush, or when the handler returns. Until then both can still be changed; afterwards a change returns `errors.INVALID`.
 
 ```lua
 local status_err = res:set_status(http.STATUS.CREATED)
@@ -529,7 +529,9 @@ local write_err = res:write_json({
     page = page
 })
 if write_err then return nil, write_err end
+```
 
+```lua
 -- Error response
 local type_err = res:set_content_type(http.CONTENT.JSON)
 if type_err then return nil, type_err end
@@ -545,7 +547,7 @@ local error_write_err = res:write_json({
 if error_write_err then return nil, error_write_err end
 ```
 
-`write()`, `write_json()`, `flush()`, and `write_event()` also commit headers. `write_json()` sets `Content-Type: application/json` only when headers have not already been committed.
+`write()`, `write_json()`, `flush()`, and `write_event()` commit headers. `write_json()` sets `Content-Type: application/json` only when headers have not already been committed.
 
 ### `flush`
 

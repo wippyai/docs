@@ -41,7 +41,7 @@ All entrypoints accept an optional `opts` table:
 |-----|---------|---------|
 | `format` | auto | `"zip"`, `"tar"`, `"tar.gz"`, `"tar.zst"`; auto = sniff magic, else extension |
 | `max_entries` | 100000 | Reject archives with more entries (decompression-bomb defense) |
-| `max_total_bytes` | 2 GiB | Cap on cumulative uncompressed output during read/extract |
+| `max_total_bytes` | 2 GiB | Cap on the uncompressed output of one `extract_all` call |
 | `max_file_bytes` | 1 GiB | Cap on a single entry's uncompressed size |
 | `max_inline_bytes` | 16 MiB | Hard cap for the RAM-materializing `read()` call; above it, use `stream()`/`extract()` |
 | `buffer_bytes` | 64 KiB | Streaming copy buffer for read/extract/add |
@@ -61,7 +61,7 @@ local archive = require("archive")
 -- Open by fs handle + path (the module opens the file and owns its lifecycle)
 local r, err = archive.open(fs.get("app:uploads"), "incoming.zip")
 -- Or from an already-open seekable fs.File
--- local r = archive.open(fs:get("app:uploads"):open("x.zip"))
+-- local r = archive.open(fs.get("app:uploads"):open("x.zip", "r"))
 -- Or from raw bytes (small archives only)
 -- local r = archive.open(zip_bytes, { format = "zip" })
 -- Or from a random-access reader owned by another module
@@ -107,7 +107,8 @@ Return the entry as a `stream.Stream` that decompresses on demand. Composes ever
 ```lua
 local es, err = r:stream("big.csv")
 while true do
-    local chunk = es:read(65536)
+    local chunk, read_err = es:read(65536)
+    if read_err then return nil, read_err end
     if not chunk then break end
     process(chunk)
 end
@@ -136,7 +137,7 @@ local count, err = r:extract_all(fs.get("app:out"), {
 })
 ```
 
-Entry names are sanitized on extract — `..` segments, absolute paths, and Windows drive/UNC prefixes are rejected (zip-slip defense).
+Entry names are sanitized on extract: `..` segments, absolute paths, and Windows drive/UNC prefixes are refused. `extract` returns `errors.INVALID` for such a name; `extract_all` skips the entry.
 
 ### close
 
@@ -154,7 +155,7 @@ r:close()
 local up = form.files.upload[1]:stream()        -- stream.Stream
 local s, err = archive.scan(up, { format = "zip" })
 
-for e, entry in s:walk() do                      -- entry is a stream.Stream
+for e, entry in s:walk() do                      -- entry is a stream.Stream, nil for directories
     if not e.is_dir then
         fs.get("app:uploads"):writefile("job123/" .. e.name, entry)
     end
@@ -172,7 +173,9 @@ A walker also supports `extract_all` with the same options as the random-access 
 local count, err = s:extract_all(fs.get("app:uploads"), { prefix = "job123/" })
 ```
 
-`tar`, `tar.gz`, and `tar.zst` stream natively. `zip` is parsed via per-entry local headers; entries written with a streaming data descriptor (size/CRC trailing the data) are read by decompressing to the entry boundary. For robust zip handling of large uploads, land the upload as a file first (a bounded sequential copy) then use `archive.open`:
+`walk` raises a Lua error when it cannot advance, for example on a corrupt archive.
+
+`tar`, `tar.gz`, and `tar.zst` stream natively. `zip` is parsed via per-entry local headers; entries written with a streaming data descriptor (size/CRC trailing the data) are read by decompressing to the entry boundary. A stored (uncompressed) entry with a trailing descriptor cannot be scanned. For robust zip handling of large uploads, land the upload as a file first (a bounded sequential copy) then use `archive.open`:
 
 ```lua
 local dst = fs.get("app:tmp")
@@ -238,11 +241,11 @@ w:close()
 |-----------|------|
 | Source is not an fs handle, an fs file, bytes or a random-access reader | `errors.INVALID` |
 | Unknown / mismatched format | `errors.INVALID` |
-| Corrupt or truncated archive | `errors.INVALID` |
-| Limit exceeded (entries / total / file / inline) | `errors.INVALID` |
+| Corrupt archive, or more than `max_entries` / `max_file_bytes` | `errors.INTERNAL` |
+| `max_total_bytes` or `max_inline_bytes` exceeded | `errors.INVALID` |
 | Random access on a stream-only format (use `scan`) | `errors.UNAVAILABLE` |
 | Entry name not found | `errors.NOT_FOUND` |
-| Source not readable / destination not writable | `errors.PERMISSION_DENIED` |
+| `archive.read` or `archive.write` is not allowed | `errors.PERMISSION_DENIED` |
 | Read a stale streamed entry after the walk advanced | `errors.INTERNAL` |
 
 See [Error Handling](lua/core/errors.md) for working with errors.

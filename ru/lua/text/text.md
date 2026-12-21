@@ -198,8 +198,11 @@ local diffs, err = diff:compare("hello world", "hello there")
 
 -- Результат:
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | Параметр | Тип | Описание |
@@ -219,9 +222,9 @@ local diffs, err = diff:compare("hello world", "hello there")
 local diffs, _ = diff:compare("hello world", "hello there")
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6     (без изменений)
--- summary.deletions = 5  (удалено)
--- summary.insertions = 5 (добавлено)
+-- summary.equals = 7     (без изменений)
+-- summary.deletions = 4  (удалено)
+-- summary.insertions = 4 (добавлено)
 ```
 
 | Параметр | Тип | Описание |
@@ -251,7 +254,7 @@ print(formatted)
 
 ```lua
 local html, err = diff:pretty_html(diffs)
--- Результат: "hello <del>world</del><ins>there</ins>"
+-- HTML с элементами <del> и <ins>
 ```
 
 | Параметр | Тип | Описание |
@@ -319,8 +322,8 @@ local chunks, err = splitter:split_text(long_text)
 
 | Поле | Тип | По умолчанию | Описание |
 |------|-----|--------------|----------|
-| `chunk_size` | integer | 4000 | Максимальный размер фрагмента в символах |
-| `chunk_overlap` | integer | 200 | Перекрытие между соседними фрагментами |
+| `chunk_size` | integer | 512 | Максимальный размер фрагмента в символах |
+| `chunk_overlap` | integer | 100 | Перекрытие между соседними фрагментами |
 | `keep_separator` | boolean | false | Сохранять разделители в результате |
 | `separators` | string[] | nil | Собственный список разделителей |
 
@@ -345,8 +348,8 @@ local chunks, err = splitter:split_text(readme)
 
 | Поле | Тип | По умолчанию | Описание |
 |------|-----|--------------|----------|
-| `chunk_size` | integer | 4000 | Максимальный размер фрагмента |
-| `chunk_overlap` | integer | 200 | Перекрытие между фрагментами |
+| `chunk_size` | integer | 512 | Максимальный размер фрагмента |
+| `chunk_overlap` | integer | 100 | Перекрытие между фрагментами |
 | `code_blocks` | boolean | false | Не разбивать блоки кода |
 | `reference_links` | boolean | false | Сохранять ссылочные ссылки |
 | `heading_hierarchy` | boolean | false | Учитывать иерархию заголовков |
