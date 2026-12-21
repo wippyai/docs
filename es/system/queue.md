@@ -177,9 +177,9 @@ Las claves bajo `driver_options` están agrupadas por nombre de driver. Un drive
 |-------|-------------|
 | `durable` | Sobrevive al reinicio del broker |
 | `auto_delete` | Se elimina cuando el último consumidor se desconecta |
-| `message_ttl` | Override de TTL de mensaje por cola |
-| `queue_expiry` | Expiración de colas no utilizadas |
-| `max_length` | Máximo de mensajes retenidos |
+| `message_ttl` | Cuánto puede esperar un mensaje en la cola (p. ej. `"15s"`); reemplaza `default_queue_ttl` |
+| `queue_expiry` | Expiración de una cola sin uso (p. ej. `"10m"`); reemplaza `default_queue_expiry` |
+| `max_length` | Máximo de mensajes listos (0 = sin límite definido) |
 
 ### Códecs :id=codecs
 
@@ -190,7 +190,9 @@ El `codec` selecciona cómo se serializa el cuerpo de un mensaje antes de entreg
 | `json/plain` | JSON (por defecto) |
 | `application/msgpack` | MessagePack |
 
-El driver AMQP establece un `content-type` correspondiente (`application/json` o `application/msgpack`) en los mensajes publicados. Un códec desconocido falla al declarar la cola, no al publicar.
+El driver AMQP establece un `content-type` correspondiente (`application/json` o `application/msgpack`) en los mensajes publicados. Con AMQP y SQS, un códec desconocido falla al declarar la cola, no al publicar.
+
+SQS transporta texto. Para usar `application/msgpack` con SQS, defina `driver_options.sqs.msgpack_envelope: true` en la cola; el cuerpo es entonces `wippy:msgpack:v1:` seguido del Base64 de los bytes MessagePack. Sin la opción, un cuerpo que no sea UTF-8 válido se rechaza con `errors.INVALID`.
 
 ## Configuración de Consumidor
 
@@ -226,9 +228,9 @@ El driver AMQP establece un `content-type` correspondiente (`application/json` o
 | Clave | Descripción |
 |-------|-------------|
 | `exclusive` | Acceso a cola de un solo consumidor |
-| `no_local` | Rechazar mensajes publicados en la misma conexión |
+| `no_local` | Se transmite al broker; RabbitMQ lo ignora |
 | `no_wait` | No esperar confirmación del broker al suscribirse |
-| `consumer_tag` | Identificador para esta suscripción |
+| `consumer_tag` | Prefijo de la etiqueta de suscripción; el driver añade un sufijo aleatorio |
 
 <tip>
 Los consumidores respetan el contexto de llamada y pueden estar sujetos a políticas de seguridad. Configure el actor y las políticas a nivel de lifecycle. Consulte <a href="./security.md">Seguridad</a>.

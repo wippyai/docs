@@ -59,7 +59,9 @@ local ok, err = queue.publish("app:notifications", {
 if err then return nil, err end
 ```
 
-Consumers receive every header value as a string. The `x_original_queue`, `x_dead_letter_reason`, `x_dead_letter_time`, and `attempts` keys are reserved for delivery and dead-letter bookkeeping and must not be set by publishers.
+A `headers` argument that is not a table, a key that is not a string, or a value of another type rejects the message with `errors.INVALID`. So do the keys `x_original_queue`, `x_dead_letter_reason`, `x_dead_letter_time` and `attempts`, which are reserved for delivery and dead-letter bookkeeping.
+
+Consumers receive every header value as a string, so compare a boolean header with `"true"` or `"false"`. Headers that configure a driver, such as `sqs.delay_seconds`, are not delivered.
 
 ## Accessing Delivery Context
 
@@ -87,23 +89,31 @@ This function is available only while a queue consumer is processing a message.
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `id()` | `string, error` | Unique message identifier |
+| `id()` | `string, error` | Message identifier |
 | `header(key)` | `string, error` | Single header value as a string (nil if missing) |
 | `headers()` | `table, error` | All message headers |
 | `ack()` | `boolean, error` | Acknowledge processing (single-shot) |
 | `nack()` | `boolean, error` | Signal failure for redelivery or dead-letter (single-shot) |
 
-The runtime auto-acks on handler success and auto-nacks on handler error. Call `ack`/`nack` only to settle early. Settlement is single-shot, and a `Message` is invalid after its consumer handler returns.
+The runtime auto-acks on handler success and auto-nacks on handler error. Call `ack`/`nack` only to settle early. Settlement is single-shot, even when the driver reports an error for it. With AMQP `auto_ack: true` both methods return an `errors.INVALID` error. A `Message` is invalid after its consumer handler returns.
 
 ## Queue Info
 
 ```lua
 local stats, err = queue.info("app:tasks")
 if err then return nil, err end
--- stats may contain: message_count, consumer_count, ready (driver-dependent)
+return {ready = stats.ready, in_flight = stats.in_flight}
 ```
 
 **Returns:** `table, error`
+
+| Driver | `message_count` | Other fields |
+|--------|-----------------|--------------|
+| Memory | Messages waiting in the queue | `ready` (same value) |
+| AMQP | Ready messages at the broker | `ready` (same value), `consumer_count` |
+| SQS | `ready` plus `in_flight`, approximate | `ready`: visible messages; `in_flight`: received but not settled |
+
+Messages being processed are not counted for memory and AMQP, and delayed messages are not counted for SQS.
 
 ## Consumer Pattern
 
@@ -162,10 +172,12 @@ The runtime checks the general permission first and the queue-specific permissio
 |-----------|------|-----------|
 | Queue ID empty | `errors.INVALID` | no |
 | Message argument missing or an empty table | `errors.INVALID` | no |
+| Invalid or reserved headers | `errors.INVALID` | no |
 | No delivery context | `errors.INVALID` | no |
 | Message released or already settled | `errors.INVALID` | no |
 | Publish not allowed | `errors.PERMISSION_DENIED` | no |
 | Publish failed | `errors.INTERNAL` | no |
+| Statistics unavailable for `info` | `errors.INTERNAL` | no |
 | Queue or driver not found for `info` | `errors.INTERNAL` | no |
 
 See [Error Handling](lua/core/errors.md) for working with errors.

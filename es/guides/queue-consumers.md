@@ -85,11 +85,14 @@ return {main = main}
 
 A menos que el handler liquide explícitamente el delivery, el consumer usa el resultado de invocar la función:
 
+| Resultado del handler | Acción | Efecto |
+|-----------------------|--------|--------|
+| Termina sin error de invocación | Ack | El mensaje se elimina de la cola |
+| Devuelve o lanza un error de invocación | Nack | La nueva entrega depende del driver |
+
 El handler puede resolver el mensaje él mismo con `queue.message()` y `msg:ack()` / `msg:nack()`; el consumidor omite entonces su propio ack/nack.
 
-## Pool de Workers
-
-Los valores de retorno ordinarios, incluido `false`, no eligen el comportamiento de acknowledgment. Llama a `msg:ack()` o `msg:nack()` para liquidarlo explícitamente. La liquidación es single-shot: gana la primera. Con AMQP `auto_ack: true`, el broker confirma al entregar, por lo que un fallo posterior del handler no puede provocar redelivery del broker.
+Los valores de retorno ordinarios, incluido `false`, no eligen el comportamiento de acknowledgment. Llama a `msg:ack()` o `msg:nack()` para liquidarlo explícitamente. La liquidación es single-shot: gana la primera. Con AMQP `auto_ack: true`, el broker confirma al entregar, por lo que un fallo posterior del handler no puede provocar redelivery del broker. En ese caso `msg:ack()` y `msg:nack()` devuelven un error de tipo `errors.INVALID`.
 
 ## Pool de workers
 

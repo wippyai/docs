@@ -177,9 +177,9 @@ Schlüssel unter `driver_options` sind nach Driver-Name geordnet. Ein Driver lie
 |-----------|--------------|
 | `durable` | Übersteht Broker-Neustart |
 | `auto_delete` | Wird gelöscht wenn letzter Consumer sich trennt |
-| `message_ttl` | Per-Queue-Message-TTL-Override |
-| `queue_expiry` | Ablauf für ungenutzte Queues |
-| `max_length` | Maximal aufbewahrte Nachrichten |
+| `message_ttl` | Wie lange eine Nachricht in der Queue warten darf (z. B. `"15s"`); überschreibt `default_queue_ttl` |
+| `queue_expiry` | Ablauf einer ungenutzten Queue (z. B. `"10m"`); überschreibt `default_queue_expiry` |
+| `max_length` | Maximale Anzahl bereiter Nachrichten (0 = keine Grenze gesetzt) |
 
 ### Codecs
 
@@ -190,7 +190,9 @@ Der `codec` legt fest, wie ein Nachrichten-Body serialisiert wird, bevor er an d
 | `json/plain` | JSON (Standard) |
 | `application/msgpack` | MessagePack |
 
-Der AMQP-Driver setzt einen passenden `content-type` (`application/json` oder `application/msgpack`) auf veröffentlichte Nachrichten. Ein unbekannter Codec schlägt fehl, wenn die Queue deklariert wird, nicht beim Veröffentlichen.
+Der AMQP-Driver setzt einen passenden `content-type` (`application/json` oder `application/msgpack`) auf veröffentlichte Nachrichten. Bei AMQP und SQS schlägt ein unbekannter Codec fehl, wenn die Queue deklariert wird, nicht beim Veröffentlichen.
+
+SQS überträgt Text. Für `application/msgpack` über SQS setzen Sie an der Queue `driver_options.sqs.msgpack_envelope: true`; der Body besteht dann aus `wippy:msgpack:v1:` und dem Base64 der MessagePack-Bytes. Ohne die Option wird ein Body, der kein gültiges UTF-8 ist, mit `errors.INVALID` abgelehnt.
 
 ## Consumer-Konfiguration
 
@@ -226,9 +228,9 @@ Der AMQP-Driver setzt einen passenden `content-type` (`application/json` oder `a
 | Schlüssel | Beschreibung |
 |-----------|--------------|
 | `exclusive` | Single-Consumer-Queue-Zugriff |
-| `no_local` | Lehnt Nachrichten ab, die auf derselben Verbindung publiziert wurden |
+| `no_local` | Wird an den Broker übergeben; RabbitMQ ignoriert die Option |
 | `no_wait` | Wartet beim Subscribe nicht auf Broker-Bestätigung |
-| `consumer_tag` | Kennung für dieses Abonnement |
+| `consumer_tag` | Präfix der Abonnementkennung; der Treiber hängt ein zufälliges Suffix an |
 
 <tip>
 Consumer berücksichtigen den Aufrufkontext und können Sicherheitsrichtlinien unterliegen. Konfigurieren Sie Actor und Richtlinien auf Lebenszyklusebene. Siehe <a href="./security.md">Sicherheit</a>.

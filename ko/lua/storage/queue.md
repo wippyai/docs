@@ -120,9 +120,15 @@ entries:
 이 조각은 `app:emails`와 `app:email_handler` 함수 엔트리가 이미 있다고 가정합니다. 아래 함수 소스는 애플리케이션이 `deliver_email(payload)`를 제공하고 필요한 권한을 부여한다고 가정합니다.
 
 ```lua
--- app:email_handler
-function handle_email(payload)
-    local msg = queue.message()
+local queue = require("queue")
+local logger = require("logger")
+
+local function main(payload)
+    local msg, msg_err = queue.message()
+    if msg_err then return nil, msg_err end
+
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
 
     logger:info("Processing", {
         message_id = message_id,
@@ -158,7 +164,7 @@ return {main = main}
 | 메시지 데이터 비어있음 | `errors.INVALID` | 아니오 |
 | 전달 컨텍스트 없음 | `errors.INVALID` | 아니오 |
 | 메시지 해제됨 또는 이미 확정됨 | `errors.INVALID` | 아니오 |
-| 발행 허용되지 않음 | `errors.INVALID` | 아니오 |
+| 발행 허용되지 않음 | `errors.PERMISSION_DENIED` | 아니오 |
 | 발행 실패 | `errors.INTERNAL` | 아니오 |
 | `info`에서 큐 또는 드라이버를 찾지 못함 | `errors.INTERNAL` | 아니오 |
 

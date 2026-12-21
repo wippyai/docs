@@ -134,7 +134,41 @@ For AWS SQS and SQS-compatible endpoints (LocalStack, ElasticMQ). Credentials, r
 | `use_fips` | bool | `false` | Use FIPS-compliant endpoints |
 | `use_dual_stack` | bool | `false` | Use dual-stack (IPv4 + IPv6) endpoints |
 
-Queues are auto-created by the driver on first use. Use SQS-prefixed headers to address SQS-specific fields on publish: `sqs.delay_seconds`, `sqs.message_group_id`, and `sqs.message_deduplication_id` map to typed SQS message fields. All other headers (neutral keys like `correlation_id` and `content_type`, plus any `sqs.message_attributes.*` keys) are carried verbatim as SQS message attributes.
+The driver creates a queue that does not exist when the entry is declared. Attributes of an existing queue are not changed.
+
+Visibility timeouts are set in seconds (up to 43200), as a default for a queue the driver creates or per consumer:
+
+```yaml
+- name: invoices
+  kind: queue.queue
+  driver: app:sqs_driver
+  driver_options:
+    sqs:
+      default_visibility_timeout: 90
+
+- name: invoice_worker
+  kind: queue.consumer
+  queue: app:invoices
+  func: app:record_invoice
+  driver_options:
+    sqs:
+      visibility_timeout: 120
+      wait_time: 5
+```
+
+The timeout starts when the message is received, so it includes the time spent waiting for a worker. `wait_time` is the long-poll duration, 1 to 20 seconds; the default is 20.
+
+These headers set SQS fields on publish:
+
+| Header | Meaning |
+|--------|---------|
+| `sqs.delay_seconds` | Delay in whole seconds (0–900); not allowed for FIFO queues |
+| `sqs.message_group_id` | Message group; required for FIFO queues |
+| `sqs.message_deduplication_id` | Deduplication ID; required for FIFO queues without content-based deduplication |
+
+A queue whose name ends in `.fifo` is created as a FIFO queue; set its delay with `default_delay_seconds`.
+
+All other headers (neutral keys like `correlation_id` and `content_type`, plus any `sqs.message_attributes.*` keys) are carried as SQS message attributes. A message can carry at most 10 of them and 1 MiB in total, including the `timestamp` the runtime adds.
 
 ## Queue Configuration
 
@@ -177,9 +211,11 @@ Keys under `driver_options` are scoped by driver name. A driver reads only its o
 |-----|-------------|
 | `durable` | Survive broker restart |
 | `auto_delete` | Delete when last consumer detaches |
-| `message_ttl` | Per-queue message TTL override |
-| `queue_expiry` | Unused-queue expiration |
-| `max_length` | Max messages retained |
+| `message_ttl` | How long a message may wait in the queue; overrides `default_queue_ttl` |
+| `queue_expiry` | Unused-queue expiration; overrides `default_queue_expiry` |
+| `max_length` | Max ready messages (0 = no limit set) |
+
+Both durations need a unit, such as `"15s"` or `"10m"`; a bare number is rejected. `"0s"` disables the driver default. RabbitMQ refuses to declare an existing queue with different arguments, so the declaration then fails with `errors.INVALID`.
 
 ### Codecs
 
@@ -190,7 +226,21 @@ The `codec` selects how a message body is serialized before it is handed to the 
 | `json/plain` | JSON (default) |
 | `application/msgpack` | MessagePack |
 
-The AMQP driver sets a matching `content-type` (`application/json` or `application/msgpack`) on published messages. An unknown codec fails when the queue is declared, not at publish time.
+The AMQP driver sets a matching `content-type` (`application/json` or `application/msgpack`) on published messages unless the publisher sets the `content_type` header. With AMQP and SQS, an unknown codec fails when the queue is declared, not at publish time. The memory driver does not serialize.
+
+SQS bodies are text. To send MessagePack through SQS, enable the text envelope on the queue:
+
+```yaml
+- name: events
+  kind: queue.queue
+  driver: app:sqs_driver
+  codec: application/msgpack
+  driver_options:
+    sqs:
+      msgpack_envelope: true
+```
+
+The body is then `wippy:msgpack:v1:` followed by the Base64 of the MessagePack bytes. Readers outside Wippy must decode it, so upgrade them first. Without the option, a MessagePack body that is not valid UTF-8 is rejected with `errors.INVALID`.
 
 ## Consumer Configuration
 
@@ -226,9 +276,9 @@ The AMQP driver sets a matching `content-type` (`application/json` or `applicati
 | Key | Description |
 |-----|-------------|
 | `exclusive` | Single-consumer queue access |
-| `no_local` | Reject messages published on the same connection |
+| `no_local` | Passed to the broker; RabbitMQ ignores it |
 | `no_wait` | Don't wait for broker confirmation on subscribe |
-| `consumer_tag` | Identifier for this subscription |
+| `consumer_tag` | Prefix of the subscription tag; the driver appends a random suffix |
 
 <tip>
 Consumers respect call context and can be subject to security policies. Configure actor and policies at the lifecycle level. See <a href="./security.md">Security</a>.
@@ -298,7 +348,7 @@ Unless the handler settles explicitly, the consumer settles from the function in
 | `nil, err` return | Nack (redeliver per driver) |
 | Raised error | Nack |
 
-Ordinary return values, including `false`, do not select acknowledgment behavior. Call `msg:ack()` or `msg:nack()` to settle explicitly. Settlement is single-shot: whichever call lands first wins.
+Call `msg:ack()` or `msg:nack()` to settle earlier. Settlement is single-shot. See [Queue Consumers](guides/queue-consumers.md#acknowledgment) for AMQP `auto_ack`.
 
 ### Dead-Letter Routing
 

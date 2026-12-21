@@ -120,9 +120,15 @@ entries:
 このフラグメントでは、`app:emails` と `app:email_handler` の関数エントリがすでに存在することを前提としています。次の関数ソースでは、アプリケーションが `deliver_email(payload)` と、それに必要な権限を提供することを前提としています。
 
 ```lua
--- app:email_handler
-function handle_email(payload)
-    local msg = queue.message()
+local queue = require("queue")
+local logger = require("logger")
+
+local function main(payload)
+    local msg, msg_err = queue.message()
+    if msg_err then return nil, msg_err end
+
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
 
     logger:info("Processing", {
         message_id = message_id,
@@ -158,7 +164,7 @@ return {main = main}
 | メッセージ引数がない、または空のテーブル | `errors.INVALID` | いいえ |
 | デリバリーコンテキストがない | `errors.INVALID` | いいえ |
 | メッセージが解放済み、または確定済み | `errors.INVALID` | いいえ |
-| パブリッシュ不許可 | `errors.INVALID` | いいえ |
+| パブリッシュ不許可 | `errors.PERMISSION_DENIED` | いいえ |
 | パブリッシュ失敗 | `errors.INTERNAL` | いいえ |
 | `info` のキューまたはドライバーが見つからない | `errors.INTERNAL` | いいえ |
 
