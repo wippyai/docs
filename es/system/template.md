@@ -31,14 +31,13 @@ Toda la configuración del conjunto de plantillas es opcional:
 | Campo | Tipo | Por Defecto | Descripción |
 |-------|------|---------|-------------|
 | `engine.development_mode` | bool | false | Deshabilitar caché de plantillas |
+| `engine.escape` | string | `html` | Escapa para HTML los valores insertados; `none` para texto plano |
 | `engine.delimiters.left` | string | `{{` | Delimitador de apertura de variable |
 | `engine.delimiters.right` | string | `}}` | Delimitador de cierre de variable |
-| `engine.delimiters.comment_left` | string | `{*` | Solo se valida; los comentarios siempre usan el `{*` de Jet |
-| `engine.delimiters.comment_right` | string | `*}` | Solo se valida; los comentarios siempre usan el `*}` de Jet |
-| `engine.extensions` | string[] | `[.jet, .html.jet, .jet.html]` | Solo se valida; la búsqueda por nombre siempre prueba los `.jet`, `.html.jet`, `.jet.html` integrados de Jet |
+| `engine.delimiters.comment_left` | string | `{*` | Delimitador de apertura de comentario |
+| `engine.delimiters.comment_right` | string | `*}` | Delimitador de cierre de comentario |
+| `engine.extensions` | string[] | `[.jet, .html.jet, .jet.html]` | Sufijos que se prueban al resolver nombres de plantillas |
 | `engine.globals` | map | - | Variables disponibles para todas las plantillas |
-
-En tiempo de ejecución, `development_mode`, los delimitadores izquierdo y derecho de expresiones y `globals` configuran el conjunto Jet. Los campos de delimitadores de comentarios y extensiones se aceptan y validan en esta versión, pero el loader Jet en memoria no los aplica. Cambiarlos no altera el análisis ni descubre plantillas.
 
 ## Plantillas
 

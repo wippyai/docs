@@ -41,7 +41,9 @@ return set:release()
 
 ## `set:render`
 
-Render a template by name with data:
+Render a template by its name in the set: the entry name, or `meta.name` if set.
+
+Data is a table with string keys. Wrap a list in a field, for example `{items = {"tea", "coffee"}}`. Inside the template, indices start at zero: `items[0]` is `"tea"`. Data values override set globals of the same name.
 
 ```lua
 local set, get_err = templates.get("app.views:emails")
@@ -62,7 +64,7 @@ end
 return html
 ```
 
-The caller owns every acquired set until `release()` is called. Release it after the final render, including checked error paths; repeated releases are safe. Rendering does not make application-provided values safe for every output context. Keep secrets and one-time URLs out of logs, and apply the escaping or sanitization required where the rendered string is consumed.
+The caller owns every acquired set until `release()` is called. Release it after the final render, including checked error paths; repeated releases are safe. Values are escaped for HTML by default; set `engine.escape` to `none` on a set for plain text. Keep secrets and one-time URLs out of logs, and apply the escaping or sanitization required where the rendered string is consumed.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -144,6 +146,7 @@ Jet uses `{{ }}` for expressions and control structures and `{* *}` for comments
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
 | Empty ID | `errors.INVALID` | no |
+| Data table has a non-string key | `errors.INVALID` | no |
 | Empty template name | `errors.INVALID` | no |
 | Permission denied | `errors.PERMISSION_DENIED` | no |
 | Template set missing, unavailable, or wrong resource type | `errors.INTERNAL` | no |

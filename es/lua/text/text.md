@@ -63,7 +63,7 @@ local match = re:find_string("abc123def")
 
 **Devuelve:** `string | nil`
 
-En esta versión del runtime, una coincidencia de cadena vacía también se representa como `nil`; usa un patrón que consuma al menos un carácter cuando sea necesario distinguir una coincidencia vacía de la ausencia de coincidencia.
+Una coincidencia vacía devuelve `""`; sin coincidencia se devuelve `nil`.
 
 ### `re:find_all_string`
 
@@ -237,8 +237,11 @@ end
 
 -- diffs contains:
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | Parámetro | Tipo | Descripción |
@@ -258,9 +261,9 @@ Cuenta los bytes UTF-8 sin cambios, insertados y eliminados. Para texto no ASCII
 -- `diffs` is the checked result from diff:compare.
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6 (bytes unchanged)
--- summary.deletions = 5 (bytes removed)
--- summary.insertions = 5 (bytes added)
+-- summary.equals = 7 (bytes unchanged)
+-- summary.deletions = 4 (bytes removed)
+-- summary.insertions = 4 (bytes added)
 ```
 
 | Parámetro | Tipo | Descripción |
@@ -336,7 +339,7 @@ local result, success = diff:patch_apply(patches, text1)
 -- success = true
 ```
 
-Comprueba `success` antes de tratar `result` como la transformación solicitada. Pasa tablas de parches producidas por `patch_make`; en esta versión del runtime, el texto de parche serializado con formato incorrecto dentro de una tabla construida manualmente puede omitirse en vez de notificarse por separado.
+Pasa los parches generados por `patch_make`. Si un parche tiene un formato incorrecto, se devuelven el texto original y `false`. Si solo se aplican algunos parches, `result` contiene esos cambios y `success` es `false`.
 
 | Parámetro | Tipo | Descripción |
 |-----------|------|-------------|
@@ -375,8 +378,8 @@ end
 
 | Campo | Tipo | Predeterminado | Descripción |
 |-------|------|----------------|-------------|
-| `chunk_size` | integer | 4000 | Caracteres maximos por fragmento |
-| `chunk_overlap` | integer | 200 | Caracteres repetidos entre fragmentos adyacentes |
+| `chunk_size` | integer | 512 | Caracteres maximos por fragmento |
+| `chunk_overlap` | integer | 100 | Caracteres repetidos entre fragmentos adyacentes |
 | `keep_separator` | boolean | false | Mantener separadores en salida |
 | `separators` | string[] | nil | Lista de separadores personalizada |
 
@@ -406,8 +409,8 @@ Esta receta parcial requiere que la entrada habilite tanto `text` como `fs`, un 
 
 | Campo | Tipo | Predeterminado | Descripción |
 |-------|------|----------------|-------------|
-| `chunk_size` | integer | 4000 | Caracteres maximos por fragmento |
-| `chunk_overlap` | integer | 200 | Caracteres repetidos entre fragmentos adyacentes |
+| `chunk_size` | integer | 512 | Caracteres maximos por fragmento |
+| `chunk_overlap` | integer | 100 | Caracteres repetidos entre fragmentos adyacentes |
 | `code_blocks` | boolean | false | Mantener bloques de código juntos |
 | `reference_links` | boolean | false | Preservar enlaces de referencia |
 | `heading_hierarchy` | boolean | false | Respetar niveles de encabezado |
@@ -466,7 +469,7 @@ end
 
 **Devuelve:** `table, error` (array de {content, metadata})
 
-`split_batch` omite silenciosamente un elemento cuando este no es una tabla, falta su campo `content`, está vacío o no es una cadena, o falla la división de ese elemento. Aun así, devuelve los fragmentos restantes con un error `nil`. Valida cada elemento de entrada antes de la llamada y comprueba en el código de la aplicación cualquier requisito de cardinalidad; no trates una llamada correcta como prueba de que se representaron todas las entradas.
+`content` debe ser una cadena; un contenido vacío no produce fragmentos. Un elemento no válido devuelve `nil` y un error que indica su posición, sin resultados parciales.
 
 ## Errores
 

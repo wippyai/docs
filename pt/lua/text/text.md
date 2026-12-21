@@ -63,7 +63,7 @@ local match = re:find_string("abc123def")
 
 **Retorna:** `string | nil`
 
-Nesta versão do runtime, uma correspondência com a string vazia também é representada por `nil`. Use um padrão que consuma pelo menos um caractere quando for necessário distinguir uma correspondência vazia da ausência de correspondência.
+Uma correspondência vazia retorna `""`; sem correspondência, retorna `nil`.
 
 ### `re:find_all_string`
 
@@ -237,8 +237,11 @@ end
 
 -- diffs contains:
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | Parâmetro | Tipo | Descrição |
@@ -258,9 +261,9 @@ Conta os bytes UTF-8 inalterados, inseridos e excluídos. Em textos não ASCII, 
 -- `diffs` is the checked result from diff:compare.
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6 (bytes unchanged)
--- summary.deletions = 5 (bytes removed)
--- summary.insertions = 5 (bytes added)
+-- summary.equals = 7 (bytes unchanged)
+-- summary.deletions = 4 (bytes removed)
+-- summary.insertions = 4 (bytes added)
 ```
 
 | Parâmetro | Tipo | Descrição |
@@ -336,7 +339,7 @@ local result, success = diff:patch_apply(patches, text1)
 -- success = true
 ```
 
-Verifique `success` antes de tratar `result` como a transformação solicitada. Passe tabelas de patches produzidas por `patch_make`; nesta versão do runtime, texto serializado malformado dentro de uma tabela construída manualmente pode ser ignorado, em vez de gerar um erro separado.
+Passe os patches gerados por `patch_make`. Se um patch estiver malformado, são retornados o texto original e `false`. Se apenas alguns patches se aplicam, `result` contém essas alterações e `success` é `false`.
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
@@ -375,8 +378,8 @@ end
 
 | Campo | Tipo | Padrão | Descrição |
 |-------|------|--------|-----------|
-| `chunk_size` | integer | 4000 | Max caracteres por chunk |
-| `chunk_overlap` | integer | 200 | Caracteres repetidos entre chunks adjacentes |
+| `chunk_size` | integer | 512 | Max caracteres por chunk |
+| `chunk_overlap` | integer | 100 | Caracteres repetidos entre chunks adjacentes |
 | `keep_separator` | boolean | false | Manter separadores na saída |
 | `separators` | string[] | nil | Lista customizada de separadores |
 
@@ -406,8 +409,8 @@ Esta receita parcial exige que a entrada habilite `text` e `fs`, que exista um r
 
 | Campo | Tipo | Padrão | Descrição |
 |-------|------|--------|-----------|
-| `chunk_size` | integer | 4000 | Max caracteres por chunk |
-| `chunk_overlap` | integer | 200 | Caracteres repetidos entre chunks adjacentes |
+| `chunk_size` | integer | 512 | Max caracteres por chunk |
+| `chunk_overlap` | integer | 100 | Caracteres repetidos entre chunks adjacentes |
 | `code_blocks` | boolean | false | Manter blocos de código juntos |
 | `reference_links` | boolean | false | Preservar links de referência |
 | `heading_hierarchy` | boolean | false | Respeitar niveis de heading |
@@ -466,7 +469,7 @@ end
 
 **Retorna:** `table, error` (array de {content, metadata})
 
-`split_batch` ignora silenciosamente um item quando ele não é uma tabela, quando seu campo `content` está ausente, vazio ou não é uma string, ou quando a divisão desse item falha. Ainda assim, retorna os demais trechos com erro `nil`. Valide cada item antes da chamada e verifique na aplicação qualquer requisito de cardinalidade; uma chamada bem-sucedida não prova que todas as entradas foram representadas.
+`content` deve ser uma string; conteúdo vazio não gera trechos. Um item inválido retorna `nil` e um erro que indica sua posição, sem resultado parcial.
 
 ## Erros
 

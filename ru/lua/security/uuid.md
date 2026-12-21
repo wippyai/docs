@@ -117,7 +117,7 @@ local var, err = uuid.variant(id)
 |----------|-----|----------|
 | `uuid` | string | Корректный UUID-строка |
 
-**Возвращает:** `string, error` — RFC4122, Reserved, Microsoft, Future, NCS или Invalid
+**Возвращает:** `string, error` — RFC4122, Reserved, Microsoft, Future
 
 ### Разбор
 
@@ -133,7 +133,7 @@ local info, err = uuid.parse(id)
 
 Поля таблицы:
 - `version` (integer): версия UUID (1, 3, 4, 5 или 7)
-- `variant` (string): RFC4122, Reserved, Microsoft, Future, NCS или Invalid
+- `variant` (string): RFC4122, Reserved, Microsoft, Future
 - `timestamp` (integer): Unix-время (только для v1 и v7)
 - `node` (string): 6 сырых байт идентификатора узла (только для v1)
 

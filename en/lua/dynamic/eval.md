@@ -72,7 +72,9 @@ expr.eval("'hello' + ' ' + 'world'")
 
 ## eval_runner Module
 
-Full Lua execution with security controls.
+Runs full Lua code with security controls. List `eval_runner` in the `modules` of the calling entry.
+
+With `method`, the source returns a table and the named function is called with `args`. Without it, the source itself runs and receives `args` through `...`.
 
 ```lua
 local runner = require("eval_runner")
@@ -87,6 +89,7 @@ local result, err = runner.run({
     method = "double",
     args = {21}
 })
+if err then return nil, err end
 -- result = 42
 ```
 
@@ -96,17 +99,17 @@ local result, err = runner.run({
 |-----------|------|-------------|
 | `source` | string | Lua source code (required) |
 | `method` | string | Function to call in returned table |
-| `args` | any[] | Arguments passed to function |
+| `args` | any[] | Arguments passed to the function |
 | `modules` | string[] | Allowed builtin modules |
 | `imports` | table | Registry entries to import |
-| `context` | table | Values available as `ctx` |
+| `context` | table | Values available through `ctx` |
 | `allow_classes` | string[] | Additional module classes |
-| `custom_modules` | table | Custom tables as modules |
+| `custom_modules` | table | Data tables available as globals |
 | `limits` | table | Execution limits for this run |
 
 ### Step Limit
 
-`limits.max_steps` bounds how long one `runner.run` may execute:
+`limits.max_steps` bounds the scheduler steps of one `runner.run`:
 
 ```lua
 local result, err = runner.run({
@@ -146,7 +149,7 @@ runner.run({
 })
 ```
 
-Modules not in the list cannot be required.
+Without `modules`, the program gets every module of the classes that are allowed.
 
 ### Registry Imports
 
@@ -195,27 +198,33 @@ runner.run({
         return sdk.version
     ]],
     custom_modules = {
-        sdk = {version = "1.0.0", api_key = "xxx"}
+        sdk = {version = "1.0.0"}
     }
 })
 ```
 
 ### Context Values
 
-Pass data accessible as `ctx`:
+Pass data that the program reads through the `ctx` module:
 
 ```lua
-runner.run({
+local result, err = runner.run({
     source = [[
-        return "Hello, " .. ctx.get("user")
+        local ctx = require("ctx")
+        local name, lookup_err = ctx.get("user")
+        if lookup_err then return "missing" end
+        return "Hello, " .. name
     ]],
+    modules = {"ctx"},
     context = {user = "Alice"}
 })
+if err then return nil, err end
+-- result = "Hello, Alice"
 ```
 
 ### Compiling Programs
 
-`runner.compile` validates source and reports its entrypoint and modules without running it:
+`runner.compile` compiles source without running it and reports its method and modules. It does not check that the returned table has the method:
 
 ```lua
 local program, err = runner.compile([[
@@ -225,11 +234,12 @@ local program, err = runner.compile([[
     return { process = process }
 ]], "process", {modules = {"json"}})
 
+if err then return nil, err end
 program:method()   -- "process"  (string)
 program:modules()  -- {"json"}    (string[])
 ```
 
-The options table accepts the same `modules` and `imports` fields as `runner.run`, and the same `eval.module` and `eval.import` permission checks apply. The compiled program is informational; execute by calling `runner.run` with the source and method.
+The compile options table accepts the same `modules` and `imports` fields as `runner.run`, and the same `eval.module` and `eval.import` permission checks apply. The compiled program is informational; execute by calling `runner.run` with the source and method.
 
 ## Security Model
 
@@ -292,9 +302,9 @@ if err then
     if err:kind() == errors.PERMISSION_DENIED then
         -- Access denied by security policy
     elseif err:kind() == errors.INVALID then
-        -- Invalid source or configuration
+        -- Missing or empty run source, or invalid limits
     elseif err:kind() == errors.INTERNAL then
-        -- Execution or compilation error
+        -- Execution or compilation failure, including a syntax error
     end
 end
 ```
@@ -304,41 +314,42 @@ end
 ### Plugin System
 
 ```lua
-local plugins = registry.find({meta = {type = "plugin"}})
+local plugins, err = registry.find({["meta.type"] = "plugin"})
+if err then return nil, err end
 
 for _, plugin in ipairs(plugins) do
-    local source = plugin:data().source
-    runner.run({
-        source = source,
+    local _, run_err = runner.run({
+        source = plugin.data.source,
         method = "init",
         modules = {"json", "time"},
         context = {config = app_config}
     })
+    if run_err then return nil, run_err end
 end
 ```
 
-### Template Evaluation
+### Repeated Calculations
+
+For a formula, `expr.compile` returns a program that can be run many times:
 
 ```lua
-local template = "Hello, {{name}}! You have {{count}} messages."
-local compiled = expr.compile("name")
-
--- Fast repeated evaluation
-for _, user in ipairs(users) do
-    local greeting = compiled:run({name = user.name})
-end
+local expr = require("expr")
+local program, err = expr.compile("price * quantity")
+if err then return nil, err end
+return program:run({price = 10, quantity = 5})
 ```
 
 ### User Scripts
 
 ```lua
-local user_code = request:body()
-
 local result, err = runner.run({
     source = user_code,
     modules = {"json", "text"},  -- Safe modules only
-    context = {data = input_data}
+    context = {data = input_data},
+    limits = {max_steps = 1000}
 })
+if err then return nil, err end
+return result
 ```
 
 ## See Also
