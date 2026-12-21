@@ -50,7 +50,7 @@ print(t:format_rfc3339())  -- "2024-12-25T10:30:00Z"
 local ny, _ = time.load_location("America/New_York")
 local meeting = time.date(2024, time.JANUARY, 15, 14, 0, 0, 0, ny)
 
--- 未指定时默认使用本地时区
+-- 未指定时默认使用 UTC
 local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 ```
 
@@ -63,7 +63,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0)
 | `minute` | number | 分钟 (0-59) |
 | `second` | number | 秒 (0-59) |
 | `nanosecond` | number | 纳秒 (0-999999999) |
-| `location` | Location | 时区（可选，默认本地） |
+| `location` | Location | 时区（可选，默认 UTC） |
 
 **返回:** `Time`
 
@@ -103,7 +103,7 @@ end
 -- 解析自定义格式
 local t, err = time.parse("2006-01-02", "2024-12-29")
 local t, err = time.parse("15:04:05", "14:30:00")
-local t, err = time.parse("2006-01-02 15:04:05 MST", "2024-12-29 14:30:00 EST")
+local t, err = time.parse("2006-01-02 15:04:05 -0700", "2024-12-29 14:30:00 -0500")
 
 -- 在特定时区解析
 local ny, _ = time.load_location("America/New_York")
@@ -114,7 +114,7 @@ local t, err = time.parse("2006-01-02 15:04", "2024-12-29 14:30", ny)
 |-----------|------|-------------|
 | `layout` | string | Go 时间格式布局 |
 | `value` | string | 要解析的字符串 |
-| `location` | Location | 默认时区（可选） |
+| `location` | Location | 用于不含时区的值（可选，默认 UTC） |
 
 **返回:** `Time, error`
 
@@ -219,7 +219,7 @@ t:is_zero()     -- 若为零值则为 true
 local t = time.now()
 
 t:utc()                    -- 转换为 UTC
-t:in_local()               -- 转换为本地时区
+t:in_local()               -- UTC
 t:in_location(ny)          -- 转换为特定时区
 t:location()               -- 获取当前 Location
 t:location():string()      -- 获取时区名称
@@ -228,7 +228,7 @@ t:location():string()      -- 获取时区名称
 | 方法 | 参数 | 返回 | 描述 |
 |--------|------------|---------|-------------|
 | `utc()` | - | Time | 转换为 UTC |
-| `in_local()` | - | Time | 转换为本地时区 |
+| `in_local()` | - | Time | 转换为 UTC |
 | `in_location(loc)` | Location | Time | 转换为指定时区 |
 | `location()` | - | Location | 获取当前时区 |
 
@@ -339,7 +339,7 @@ local t = time.date(2024, 1, 15, 12, 0, 0, 0, ist)
 
 ```lua
 time.utc      -- UTC 时区
-time.localtz  -- 本地系统时区
+time.localtz  -- UTC
 ```
 
 ## 调度

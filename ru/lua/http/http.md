@@ -242,6 +242,8 @@ end
 
 ### is_content_type
 
+Проверяет, начинается ли заголовок Content-Type с указанного текста. Регистр учитывается.
+
 ```lua
 if not req:is_content_type("application/json") then
     res:set_status(415)

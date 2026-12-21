@@ -58,9 +58,9 @@ Die Abhängigkeit aktiviert `wippy.bootloader:bootloader.service`, einen
 
 Beim Start führt der Bootloader folgende Schritte aus:
 
-1. Er entdeckt alle Einträge mit `meta.type: bootloader` in der Registry.
+1. Findet Registry-Einträge der Art `function.*` mit `meta.type: bootloader`.
 2. Sortiert sie aufsteigend nach `meta.order` (niedrigste zuerst).
-3. Führt sie nacheinander als Lua-Funktionen aus.
+3. Führt die Funktionen nacheinander aus.
 4. Stoppt die verbleibende Sequenz beim ersten Ergebnis mit `status = "error"`.
 5. Meldet nach Abschluss die Anzahl aller, erfolgreichen, fehlgeschlagenen und übersprungenen Bootloader.
 
@@ -134,7 +134,7 @@ return { run = run }
 | Status | Bedeutung |
 |--------|---------|
 | `success` | Arbeit abgeschlossen |
-| `skipped` | Keine Aktion (bereits erledigt oder Vorbedingung nicht erfüllt) |
+| `skipped` | Der erforderliche Zustand besteht bereits. Abhängige Bootloader können fortfahren. |
 | `error` | Fehler — stoppt die verbleibende Bootloader-Sequenz |
 
 Ein Bootloader, der einen Lua-Fehler auslöst, einen Ausführungsfehler zurückgibt oder
@@ -176,12 +176,7 @@ Migrationen an. Siehe [Migrationen](framework/migration.md).
 
 ## Boot-Status beobachten
 
-Der Service protokolliert zunächst die Anzahl gefundener Bootloader und anschließend
-für jeden ausgeführten Bootloader eine Ergebniszeile (`SUCCESS`, `FAILED`, `SKIPPED`)
-mit Eintrags-ID, Reihenfolge und Dauer. Die abschließende Zusammenfassung enthält die
-Anzahl ausgeführter Bootloader und die Werte je Status. Ein Fehler stoppt spätere
-Bootloader und lässt den Orchestrator `false` zusammen mit seiner Statistik
-zurückgeben; er löst nicht selbst einen Lua-Prozessfehler aus.
+Der Dienst protokolliert jedes Ergebnis (`SUCCESS`, `FAILED`, `SKIPPED`) und die Anzahl je Status. Seit `wippy/bootloader` v0.3.17 verwendet `bootloader.service` die Einstellung `startup: complete` (ab Wippy v0.3.44a). Andere Dienste können parallel starten. Schlägt die Suche oder Initialisierung fehl, wird die Anwendung nicht betriebsbereit. Die Einstiegspunkte für Befehle und Tests werden dann nicht ausgeführt.
 
 <tip>
 Halten Sie Bootloader idempotent. Sie laufen erneut, wenn `bootloader.service` neu

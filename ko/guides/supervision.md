@@ -42,11 +42,25 @@ description: "서비스 시작 순서, 재시작 정책, 보안 컨텍스트, �
 | 필드 | 기본값 | 설명 |
 |-------|---------|-------------|
 | `auto_start` | `false` | 슈퍼바이저 시작 시 자동으로 시작 |
+| `startup` | `required` | `required`는 실패 시 시작을 차단합니다. `optional`은 독립적인 분기의 시작을 허용합니다. `complete`는 정상 종료를 기다립니다. |
 | `start_timeout` | `10s` | 시작에 허용된 최대 시간 |
 | `stop_timeout` | `10s` | 정상 종료 최대 시간 |
 | `stable_threshold` | `5s` | 서비스가 안정적으로 간주되기 전 실행 시간 |
-| `requires` | `[]` | 먼저 실행되어야 하는 서비스 (레거시 별칭: `depends_on`) |
-| `startup` | `required` | `required`는 자동 시작 실패나 차단을 트랜잭션 오류로 보고합니다. `optional`은 배치를 실패시키지 않고 서비스가 백그라운드에서 계속 재시도하도록 둡니다 |
+| `requires` | `[]` | 시작 전제 조건(별칭 `depends_on`) |
+
+### 시작 작업 완료 대기
+
+시작할 때 한 번 실행할 작업은 `process.service` 항목에 다음과 같이 설정합니다.
+
+```yaml
+lifecycle:
+  auto_start: true
+  startup: complete
+```
+
+Lua가 정상적으로 반환하면 `return false`나 `return {ok = false}`도 성공으로 처리됩니다. 초기화에 실패하면 `error(err)`로 오류를 발생시켜 명령이 실행되기 전에 시작을 중단하세요. 완료 전에 취소해도 시작에 실패합니다.
+
+이 작업에 의존하는 서비스를 다시 시작해도 성공 결과는 유지됩니다. 작업 자체를 교체하거나 다시 실행하면 다시 성공적으로 완료해야 합니다.
 
 ## 의존성 해석
 
@@ -63,7 +77,7 @@ graph LR
     C --> E[Cache]
 ```
 
-의존성은 의존하는 서비스보다 먼저 시작됩니다. 서비스 C가 A와 B에 의존한다면 C가 시작되기 전에 두 의존성이 모두 `Running` 상태에 도달해야 합니다.
+C가 A와 B에 의존하면 C가 시작되기 전에 A와 B가 각각 실행 중이거나 `startup: complete` 모드에서 성공적으로 종료되어야 합니다.
 
 <tip>
 레지스트리 의존성 추출이 인프라 참조를 감독 서비스까지 추적할 수 있다면 <code>requires</code>에 같은 참조를 반복할 필요가 없습니다. 엔트리 참조에 이미 표현되지 않은 수명 주기 의존성에 <code>requires</code>를 사용하세요.

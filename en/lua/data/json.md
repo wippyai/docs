@@ -128,6 +128,8 @@ end
 
 **Returns:** `any, error`
 
+The input must hold exactly one JSON document; anything but whitespace after it is an error. Integers in the signed 64-bit range decode as integers, all other numbers as floating point.
+
 JSON `null` becomes Lua `nil`. Interior null array elements keep their positions, but trailing null elements and null object values are lost on a round trip.
 
 Pass a Lua type value as the second argument to validate the decoded result:
@@ -240,10 +242,9 @@ local schema = {
 local body = '{"action":"create","data":{}}'
 local valid, err = json.validate_string(schema, body)
 if not valid then
-    return nil, errors.new("Invalid request: " .. err:message()):kind(errors.INVALID)
+    return nil, err
 end
 
--- Now safe to decode
 local request, decode_err = json.decode(body)
 if decode_err then return nil, decode_err end
 ```
@@ -256,6 +257,8 @@ if decode_err then return nil, decode_err end
 **Returns:** `boolean, error`
 
 ### Structured Validation Failures
+
+`err:details().code` is `"schema"` when the schema itself cannot be compiled, and `"validation"` when the value does not match it. Argument errors have no details.
 
 From runtime v0.3.62a, `validate` and `validate_string` report the most specific failing schema rules. The error kind is `errors.INVALID` and `err:details()` contains:
 

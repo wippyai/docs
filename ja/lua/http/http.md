@@ -235,7 +235,7 @@ if is_xml then
 end
 
 -- Avoid logging raw request bodies; record only non-sensitive metadata.
-logger.debug("Request body read", {length = #body})
+logger:debug("Request body read", {length = #body})
 ```
 
 ### body_json
@@ -285,6 +285,8 @@ end
 `has_body()` が `true` を返すのは、リクエストにボディオブジェクトがあり、かつ `Content-Length` が正の値の場合だけです。チャンク形式のリクエストや長さが不明なリクエストでは `false` になることがあります。そのようなボディを許可するハンドラーは、使用するボディリーダーを呼び出し、そのエラーを処理してください。
 
 ### is_content_type
+
+Content-Typeヘッダーが指定した文字列で始まるかどうかを確認します。大文字と小文字は区別されます。
 
 ```lua
 local is_json, type_check_err = req:is_content_type("application/json")
@@ -435,7 +437,7 @@ if close_err then return nil, close_err end
 
 ### set_status
 
-`set_status()` はステータスを書き込み、レスポンスヘッダーを直ちに確定します。先に `set_header()`、`set_content_type()`、`set_transfer()` を呼び出してください。その後のヘッダー変更は `errors.INVALID` を返します。
+ステータスとヘッダーは、最初の書き込みまたはフラッシュ時、あるいはハンドラの終了時に送信されます。それまではどちらも変更できます。送信後の変更は `errors.INVALID` を返します。
 
 ```lua
 local status_err = res:set_status(http.STATUS.CREATED)

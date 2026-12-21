@@ -358,7 +358,6 @@ err:stack()      -- スタックトレースを文字列として取得
 | `os.execute`、`os.exit`、`os.getenv`、`os.remove`、`os.rename`、`os.tmpname` | [コマンド実行](lua/dynamic/exec.md)、[環境](lua/system/env.md)モジュールを使用 |
 | `string.dump` | 利用不可 |
 | `debug.*` | 利用不可 |
-| `utf8.*` | 利用不可 |
 | `package.loadlib` | ネイティブライブラリはサポートされていない |
 
 ## 関連項目

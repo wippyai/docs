@@ -115,8 +115,10 @@ local t = os.date("*t", now)
 | `%b` | Mes corto | Jun |
 | `%w` | Dia de semana (0-6, Domingo=0) | 6 |
 | `%j` | Dia del ano (001-366) | 167 |
-| `%U` | Número de semana ISO 8601 (01-53, la semana empieza el lunes) | 24 |
-| `%W` | Número de semana ISO 8601 (01-53, la semana empieza el lunes) | 24 |
+| `%U` | Semana del año, la semana empieza el domingo (00-53) | 23 |
+| `%G` | Año de la semana ISO | 2024 |
+| `%V` | Número de semana ISO (01-53) | 24 |
+| `%W` | Semana del año, la semana empieza el lunes (00-53) | 24 |
 | `%z` | Offset de zona horaria | -0700 |
 | `%Z` | Nombre de zona horaria | PDT |
 | `%c` | Fecha/hora completa | Sat Jun 15 14:30:45 2024 |
@@ -142,7 +144,7 @@ local t = os.date("*t")
 | `sec` | number | Segundo (0-59) | 45 |
 | `wday` | number | Dia de semana (1-7, Domingo=1) | 7 |
 | `yday` | number | Dia del ano (1-366) | 167 |
-| `isdst` | boolean | `true` cuando el offset UTC de la zona no es cero en esta versión; no es un indicador fiable de DST | false |
+| `isdst` | boolean | `true` cuando rige el horario de verano | false |
 
 Use `"!*t"` para tabla de fecha UTC.
 

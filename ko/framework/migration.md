@@ -59,7 +59,7 @@ return require("migration").define(function()
     migration("Create users table", function()
         database("sqlite", function()
             up(function(db)
-                local ok, err = db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    INTEGER PRIMARY KEY,
                         name  TEXT NOT NULL,
@@ -70,23 +70,26 @@ return require("migration").define(function()
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
 
         database("postgres", function()
             up(function(db)
-                db:execute([[
+                local _, err = db:execute([[
                     CREATE TABLE users (
                         id    SERIAL PRIMARY KEY,
                         name  TEXT NOT NULL,
                         email TEXT NOT NULL UNIQUE
                     )
                 ]])
+                if err then error(err) end
             end)
 
             down(function(db)
-                db:execute("DROP TABLE IF EXISTS users")
+                local _, err = db:execute("DROP TABLE IF EXISTS users")
+                if err then error(err) end
             end)
         end)
     end)
@@ -115,7 +118,7 @@ end)
 | `up(fn)` / `down(fn)` | 정방향 및 롤백 함수 정의 |
 | `after(fn)` | 선택적 마이그레이션 후 훅 (동일 트랜잭션) |
 
-각 `up`/`down`/`after` 함수는 원시 연결이 아닌 트랜잭션 객체를 받습니다. 세 가지 작업 모두 오류 시 롤백되는 단일 트랜잭션에서 실행됩니다.
+일반 마이그레이션에서는 `up`과 선택 사항인 `after`가 같은 트랜잭션을 받습니다. 마이그레이션을 되돌릴 때는 별도 트랜잭션에서 `down`이 실행됩니다. 각 SQL 호출의 결과를 확인하고 오류가 발생하면 `error(err)`를 호출하여 작업을 중단하세요.
 
 ### 트랜잭션 메서드
 
@@ -128,7 +131,9 @@ local stmt, err  = db:prepare(sql)          -- prepared statement
 항상 파라미터화된 쿼리를 사용하세요:
 
 ```lua
-db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+-- SQLite
+local _, err = db:execute("INSERT INTO users (name, email) VALUES (?, ?)", { "Alice", "alice@example.com" })
+if err then error(err) end
 ```
 
 ### 오류 처리
@@ -183,6 +188,10 @@ local status = runner:status()   -- list applied + pending migrations
 |--------|-------------|
 | `tags` | 태그 배열; `meta.tags`가 교차하는 마이그레이션만 고려됩니다 |
 
+### `runner:run_next(options)`
+
+비어 있지 않은 `allowed_ids` 목록과 일치하는 첫 번째 대기 중인 마이그레이션의 실행을 시도합니다. 현재 ID와 선언된 별칭이 모두 일치 대상입니다. 빈 목록은 선택을 제한하지 않습니다. 허용된 ID가 없으면 호출을 건너뛰세요. `run()`과 `get_next_migration()`은 이 목록을 무시합니다.
+
 ### `runner:rollback(options)`
 
 적용된 마이그레이션을 적용 역순으로 롤백합니다. 옵션이 없으면 가장 최근에 적용된 마이그레이션 하나만 되돌립니다:
@@ -198,7 +207,7 @@ runner:rollback({ allowed_ids = { "app:01_create_users_table" } }) -- restrict t
 | 옵션 | 설명 |
 |--------|-------------|
 | `count` | 롤백할 마이그레이션 개수; 기본값은 `1` |
-| `allowed_ids` | 마이그레이션 id 배열; 이들만 롤백 대상이 됩니다 |
+| `allowed_ids` | 목록이 비어 있지 않으면 현재 ID 또는 별칭으로 필터링한 후 `count`를 적용합니다. 빈 목록은 모든 후보를 허용합니다. |
 
 ### `runner:status(options)`
 

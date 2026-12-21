@@ -120,10 +120,10 @@ Jeder `parameter.name` entspricht einem Requirement; sein `value` ist das, was i
 
 Wie ein Parametername an ein Requirement bindet:
 
-- **Bloßer Name** (`target_db`) trifft ein Requirement dieses Namens, das zu der montierten Komponente gehört. Er greift nicht auf die Requirements eines anderen Moduls über.
+- Ein bloßer Name wie `target_db` trifft alle gleichnamigen Requirements im Namensraum der `ns.definition` der Komponente und in dessen untergeordneten Namensräumen.
 - **Qualifizierter Name** (`acme.jobs:target_db`) trifft genau diese Requirement-ID. Verwenden Sie ihn zur Disambiguierung beim Verdrahten transitiver Abhängigkeiten.
 
-Liefern zwei Dependencies **unterschiedliche** Werte für dasselbe Requirement, ist das ein Konflikt und wird gemeldet (identische Werte sind in Ordnung).
+Für jede passende Requirement-ID haben Bindungen aus der Wurzel des Deployments Vorrang vor transitiven Bindungen. Die verbleibenden Werte müssen auch im Typ übereinstimmen. So führen `8080` und `"8080"` zu einem Konflikt. Ein qualifizierter Name schränkt die Auswahl ein, ohne den Vorrang zu ändern.
 
 ## Wann Werte aufgelöst werden
 
