@@ -184,6 +184,12 @@ local part = s:sub(1, 5)                      -- "Hello"
 
 Versões maiúsculas (`%A`, `%D`, etc.) correspondem ao complemento.
 
+### Limite de Backtracking
+
+O motor de padrões limita o backtracking. Cada posição inicial pode usar 100.000 retrocessos, ou quatro por byte do texto de entrada quando ele tem mais de 25.000 bytes. Uma busca que precisa de mais gera o erro `pattern too complex`. Ela não retorna `nil`. Use `pcall` para capturar o erro.
+
+Padrões com trabalho linear ficam abaixo do limite com uma entrada de qualquer tamanho. Por exemplo, o trim `^%s*(.-)%s*$` funciona com uma string de 10 MiB. O mesmo trim pode atingir o limite quando o texto tem uma sequência muito longa de espaços em branco no meio.
+
 ## Funções Math
 
 A biblioteca `math` fornece constantes numéricas e operações matemáticas comuns.

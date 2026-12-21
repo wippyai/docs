@@ -184,6 +184,12 @@ local part = s:sub(1, 5)                      -- "Hello"
 
 Las versiones en mayúscula (`%A`, `%D`, etc.) coinciden con el complemento.
 
+### Límite de backtracking
+
+El motor de patrones limita el backtracking. Cada posición inicial puede usar 100.000 retrocesos, o cuatro por cada byte del sujeto cuando el sujeto tiene más de 25.000 bytes. Una búsqueda que necesita más lanza el error `pattern too complex`. No devuelve `nil`. Use `pcall` para capturar el error.
+
+Los patrones con trabajo lineal quedan por debajo del límite con un sujeto de cualquier tamaño. Por ejemplo, el recorte `^%s*(.-)%s*$` funciona con una cadena de 10 MiB. El mismo recorte puede alcanzar el límite cuando el texto tiene una secuencia muy larga de espacios en blanco en el medio.
+
 ## Funciones matemáticas
 
 La biblioteca `math` proporciona constantes numéricas y operaciones matemáticas habituales.

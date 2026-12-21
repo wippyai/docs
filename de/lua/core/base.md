@@ -184,6 +184,12 @@ local part = s:sub(1, 5)                      -- "Hello"
 
 Großbuchstaben-Versionen (`%A`, `%D`, etc.) treffen auf das Komplement.
 
+### Backtracking-Limit
+
+Der Matcher begrenzt das Backtracking. Jede Startposition kann 100.000 Backtracks nutzen, oder vier pro Byte des Subjekts, wenn das Subjekt länger als 25.000 Bytes ist. Eine Suche, die mehr benötigt, löst den Fehler `pattern too complex` aus. Sie gibt nicht `nil` zurück. Mit `pcall` lässt sich der Fehler abfangen.
+
+Patterns mit linearem Aufwand bleiben bei jeder Subjektgröße unter dem Limit. Zum Beispiel funktioniert das Trimmen `^%s*(.-)%s*$` mit einem String von 10 MiB. Dasselbe Trimmen kann das Limit erreichen, wenn der Text in der Mitte eine sehr lange Folge von Leerraum enthält.
+
 ## Mathematische Funktionen
 
 Die Bibliothek `math` stellt numerische Konstanten und übliche mathematische Operationen bereit.
