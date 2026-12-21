@@ -120,9 +120,15 @@ entries:
 Este fragmento presupone que ya existen `app:emails` y la entrada de función `app:email_handler`. El código de función siguiente presupone que la aplicación proporciona `deliver_email(payload)` y concede los permisos que necesite.
 
 ```lua
--- app:email_handler
-function handle_email(payload)
-    local msg = queue.message()
+local queue = require("queue")
+local logger = require("logger")
+
+local function main(payload)
+    local msg, msg_err = queue.message()
+    if msg_err then return nil, msg_err end
+
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
 
     logger:info("Processing", {
         message_id = message_id,
@@ -158,7 +164,7 @@ Ambos permisos se verifican: primero el permiso general, luego el específico de
 | Falta el argumento de mensaje o es una tabla vacía | `errors.INVALID` | no |
 | Sin contexto de entrega | `errors.INVALID` | no |
 | Mensaje liberado o ya liquidado | `errors.INVALID` | no |
-| Publicación no permitida | `errors.INVALID` | no |
+| Publicación no permitida | `errors.PERMISSION_DENIED` | no |
 | Error de publicación | `errors.INTERNAL` | no |
 | No se encontró la cola o el driver para `info` | `errors.INTERNAL` | no |
 

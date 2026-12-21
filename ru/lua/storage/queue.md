@@ -109,20 +109,27 @@ entries:
 ```
 
 ```lua
--- app:email_handler
-function handle_email(payload)
-    local msg = queue.message()
+local queue = require("queue")
+local logger = require("logger")
+
+local function main(payload)
+    local msg, msg_err = queue.message()
+    if msg_err then return nil, msg_err end
+
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
 
     logger:info("Processing", {
-        message_id = msg:id(),
+        message_id = message_id,
         to = payload.to
     })
 
-    local ok, err = email.send(payload.to, payload.template, payload.data)
-    if err then
-        return nil, err  -- Сообщение будет возвращено в очередь или отправлено в dead-letter
-    end
+    local ok, send_err = deliver_email(payload)
+    if send_err then return nil, send_err end
+    return ok
 end
+
+return {main = main}
 ```
 
 ## Разрешения
@@ -143,7 +150,7 @@ end
 | Пустой ID очереди | `errors.INVALID` | нет |
 | Пустые данные сообщения | `errors.INVALID` | нет |
 | Нет контекста доставки | `errors.INVALID` | нет |
-| Публикация не разрешена | `errors.INVALID` | нет |
+| Публикация не разрешена | `errors.PERMISSION_DENIED` | нет |
 | Ошибка публикации | `errors.INTERNAL` | нет |
 
 См. [Обработка ошибок](lua/core/errors.md) для работы с ошибками.

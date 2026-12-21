@@ -109,20 +109,27 @@ entries:
 ```
 
 ```lua
--- app:email_handler
-function handle_email(payload)
-    local msg = queue.message()
+local queue = require("queue")
+local logger = require("logger")
+
+local function main(payload)
+    local msg, msg_err = queue.message()
+    if msg_err then return nil, msg_err end
+
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
 
     logger:info("Processing", {
-        message_id = msg:id(),
+        message_id = message_id,
         to = payload.to
     })
 
-    local ok, err = email.send(payload.to, payload.template, payload.data)
-    if err then
-        return nil, err  -- 消息将被重新入队或进入死信队列
-    end
+    local ok, send_err = deliver_email(payload)
+    if send_err then return nil, send_err end
+    return ok
 end
+
+return {main = main}
 ```
 
 ## 权限
@@ -143,7 +150,7 @@ end
 | 队列 ID 为空 | `errors.INVALID` | 否 |
 | 消息数据为空 | `errors.INVALID` | 否 |
 | 无投递上下文 | `errors.INVALID` | 否 |
-| 不允许发布 | `errors.INVALID` | 否 |
+| 不允许发布 | `errors.PERMISSION_DENIED` | 否 |
 | 发布失败 | `errors.INTERNAL` | 否 |
 
 错误处理请参阅 [错误处理](lua/core/errors.md)。

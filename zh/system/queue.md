@@ -167,7 +167,7 @@ TLS 块：
 
 | 键 | 描述 |
 |----|------|
-| `max_length` | 有界缓冲区大小（0 = 无界）|
+| `max_length` | 有界缓冲区大小（0 或未设置 = 默认 1000）|
 
 **amqp：**
 
@@ -175,9 +175,9 @@ TLS 块：
 |----|------|
 | `durable` | 在 broker 重启后保留 |
 | `auto_delete` | 当最后一个消费者断开时删除 |
-| `message_ttl` | 每队列消息 TTL 覆盖 |
-| `queue_expiry` | 未使用队列的过期时间 |
-| `max_length` | 保留的最大消息数 |
+| `message_ttl` | 消息可在队列中等待的时长（如 `"15s"`）；覆盖 `default_queue_ttl` |
+| `queue_expiry` | 未使用队列的过期时间（如 `"10m"`）；覆盖 `default_queue_expiry` |
+| `max_length` | 就绪消息的最大数量（0 = 不设置上限） |
 
 ### 编解码器 {id="codecs"}
 
@@ -188,7 +188,9 @@ TLS 块：
 | `json/plain` | JSON（默认） |
 | `application/msgpack` | MessagePack |
 
-AMQP 驱动在发布的消息上设置相应的 `content-type`（`application/json` 或 `application/msgpack`）。未知的编解码器会在声明队列时失败，而不是在发布时。
+AMQP 驱动在发布的消息上设置相应的 `content-type`（`application/json` 或 `application/msgpack`）。对于 AMQP 和 SQS，未知的编解码器会在声明队列时失败，而不是在发布时。
+
+SQS 传输文本。要在 SQS 上使用 `application/msgpack`，请在队列上设置 `driver_options.sqs.msgpack_envelope: true`；此时消息体为 `wippy:msgpack:v1:` 加上 MessagePack 字节的 Base64。未设置该选项时，不是有效 UTF-8 的消息体会以 `errors.INVALID` 被拒绝。
 
 ## 消费者配置
 
@@ -224,9 +226,9 @@ AMQP 驱动在发布的消息上设置相应的 `content-type`（`application/js
 | 键 | 描述 |
 |----|------|
 | `exclusive` | 单消费者队列访问 |
-| `no_local` | 拒绝在同一连接上发布的消息 |
+| `no_local` | 会传递给 broker；RabbitMQ 会忽略它 |
 | `no_wait` | 订阅时不等待 broker 确认 |
-| `consumer_tag` | 此订阅的标识符 |
+| `consumer_tag` | 订阅标签的前缀；驱动会追加随机后缀 |
 
 <tip>
 消费者遵循调用上下文，可以受安全策略约束。在 lifecycle 级别配置 actor 和策略。参见 <a href="system/security.md">Security</a>。

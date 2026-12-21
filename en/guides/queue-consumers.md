@@ -60,8 +60,11 @@ local function main(order)
         return nil, msg_err
     end
 
+    local message_id, id_err = msg:id()
+    if id_err then return nil, id_err end
+
     logger:info("processing order", {
-        message_id = msg:id(),
+        message_id = message_id,
         order_id = order.id
     })
 
@@ -87,12 +90,12 @@ Unless the handler explicitly settles the delivery, the consumer uses the functi
 
 | Handler outcome | Action | Effect |
 |-----------------|--------|--------|
-| Completes without an invocation error | Ack | Message removed from queue |
+| Completes without an invocation error, including `return false` | Ack | Message removed from queue |
 | Returns or raises an invocation error | Nack | Redelivery is driver-dependent |
 
-Ordinary return values, including `false`, do not select acknowledgment behavior. Call `msg:ack()` or `msg:nack()` to settle explicitly. Settlement is single-shot: the first settlement wins. With AMQP `auto_ack: true`, the broker acknowledges on delivery, so a later handler failure cannot cause broker redelivery.
+Call `msg:ack()` or `msg:nack()` to settle earlier; the consumer then skips its own ack/nack. Settlement is single-shot: the first call uses it up, even when the driver reports an error for it. A second call returns an `errors.INVALID` error.
 
-The handler can settle the message itself with `queue.message()` and `msg:ack()` / `msg:nack()`; the consumer then skips its own ack/nack.
+With AMQP `auto_ack: true`, the broker acknowledges on delivery: `msg:ack()` and `msg:nack()` return an `errors.INVALID` error, and a handler failure cannot cause redelivery.
 
 ## Worker Pool
 
@@ -101,27 +104,18 @@ The handler can settle the message itself with `queue.message()` and `msg:ack()`
 - Workers pull from a shared delivery channel. The next idle worker receives the next message, without guaranteed ordering or rotation across workers.
 - The prefetch buffer allows the driver to deliver messages ahead of processing.
 
-### Example
+With `concurrency: 3` and `prefetch: 10`, three handlers run at once and up to ten more deliveries wait in the buffer. A value of zero or less selects the default. More than 1000 workers or a prefetch above 10000 fails validation.
 
-```
-concurrency: 3
-prefetch: 10
-
-Flow:
-1. Driver delivers up to 10 messages to buffer
-2. 3 workers pull from buffer concurrently
-3. As workers finish, buffer refills
-4. Backpressure when all workers busy and buffer full
-```
+| Driver | Further effect of `prefetch` |
+|--------|------------------------------|
+| AMQP | Channel QoS: the limit covers active and waiting deliveries together, so three workers with `prefetch: 10` hold at most ten |
+| SQS | Messages requested per receive, at most ten. Time spent in the buffer counts against the visibility timeout |
 
 ## Graceful Shutdown
 
-During shutdown, the consumer:
+Stopping a consumer detaches it from the queue and cancels the worker contexts, then waits for running handlers until the stop timeout. Deliveries still in the buffer are not processed.
 
-1. Stops accepting new deliveries
-2. Cancels worker contexts
-3. Waits for in-flight handlers, up to the stop timeout
-4. Returns a timeout error if workers do not finish
+A handler that ignores cancellation can outlive the timeout; the stop then returns an error, and the consumer cannot start again until that handler finishes. Handlers should therefore tolerate a message being delivered again.
 
 ## Queue Declaration
 
