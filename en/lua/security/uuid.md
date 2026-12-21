@@ -90,6 +90,8 @@ end
 
 ## Inspection
 
+Functions accept the standard form, 32 hexadecimal digits, the standard form in braces, and `urn:uuid:` followed by the standard form, in upper or lower case. `uuid.format(id)` returns the standard lowercase form.
+
 ### `validate`
 
 ```lua
@@ -124,7 +126,7 @@ local var, err = uuid.variant(id)
 |-----------|------|-------------|
 | `uuid` | string | Valid UUID string |
 
-**Returns:** `string, error` (RFC4122, Reserved, Microsoft, Future, NCS, or Invalid)
+**Returns:** `string, error` (RFC4122, Reserved, Microsoft, or Future)
 
 ### `parse`
 
@@ -139,12 +141,14 @@ local info, err = uuid.parse(id)
 **Returns:** `table, error`
 
 Returned table fields:
-- `version` (integer): UUID version (1, 3, 4, 5, or 7)
-- `variant` (string): RFC4122, Reserved, Microsoft, Future, NCS, or Invalid
-- `timestamp` (integer): Unix timestamp (v1 and v7 only)
+- `version` (integer): UUID version
+- `variant` (string): RFC4122, Reserved, Microsoft, or Future
+- `timestamp` (integer): Unix timestamp in seconds (v1 and v7 only)
 - `node` (string): 6 raw node ID bytes (v1 only)
 
 ### `format`
+
+`standard` is the default. `simple` has no hyphens, and `urn` adds the `urn:uuid:` prefix.
 
 ```lua
 local formatted, err = uuid.format(id, "standard")
@@ -163,8 +167,8 @@ local formatted, err = uuid.format(id, "urn")
 
 | Condition | Kind | Retryable |
 |-----------|------|-----------|
-| Invalid input type | `errors.INVALID` | no |
-| Invalid UUID format | `errors.INVALID` | no |
+| Invalid input type (except `validate`) | `errors.INVALID` | no |
+| Invalid UUID format (except `validate`) | `errors.INVALID` | no |
 | Unsupported format type | `errors.INVALID` | no |
 | Generation failed | `errors.INTERNAL` | no |
 

@@ -304,16 +304,17 @@ end
 ### 플러그인 시스템
 
 ```lua
-local plugins = registry.find({meta = {type = "plugin"}})
+local plugins, err = registry.find({["meta.type"] = "plugin"})
+if err then return nil, err end
 
 for _, plugin in ipairs(plugins) do
-    local source = plugin:data().source
-    runner.run({
-        source = source,
+    local _, run_err = runner.run({
+        source = plugin.data.source,
         method = "init",
         modules = {"json", "time"},
         context = {config = app_config}
     })
+    if run_err then return nil, run_err end
 end
 ```
 

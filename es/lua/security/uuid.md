@@ -124,7 +124,7 @@ local var, err = uuid.variant(id)
 |-----------|------|-------------|
 | `uuid` | string | Cadena UUID válida |
 
-**Devuelve:** `string, error` (RFC4122, Reserved, Microsoft, Future, NCS, o Invalid)
+**Devuelve:** `string, error` (RFC4122, Reserved, Microsoft, Future)
 
 ### `parse`
 
@@ -140,7 +140,7 @@ local info, err = uuid.parse(id)
 
 Campos de tabla devuelta:
 - `version` (integer): Versión UUID (1, 3, 4, 5, o 7)
-- `variant` (string): RFC4122, Reserved, Microsoft, Future, NCS, o Invalid
+- `variant` (string): RFC4122, Reserved, Microsoft, Future
 - `timestamp` (integer): Marca de tiempo Unix (solo v1 y v7)
 - `node` (string): 6 bytes crudos del ID de nodo (solo v1)
 

@@ -150,37 +150,34 @@ end
 Obter streams para ler saida do processo.
 
 ```lua
-local proc = executor:exec("./process-data.sh")
+local proc = assert(executor:exec("./process-data.sh"))
+local stdout = assert(proc:stdout_stream())
+local stderr = assert(proc:stderr_stream())
+assert(proc:start())
 
-local stdout = proc:stdout_stream()
-local stderr = proc:stderr_stream()
-
-proc:start()
-
--- Ler todo stdout
-local output = {}
-while true do
-    local chunk = stdout:read(4096)
-    if not chunk then break end
-    table.insert(output, chunk)
-end
-local result = table.concat(output)
-
--- Verificar erros
-local err_output = {}
-while true do
-    local chunk = stderr:read(4096)
-    if not chunk then break end
-    table.insert(err_output, chunk)
+local function read_all(stream)
+    local chunks = {}
+    while true do
+        local chunk = stream:read(4096)
+        if not chunk then break end
+        table.insert(chunks, chunk)
+    end
+    stream:close()
+    return table.concat(chunks)
 end
 
-local exit_code = proc:wait()
+-- Ler ambos ao mesmo tempo: o processo filho bloqueia se um pipe encher
+local err_output = channel.new(1)
+coroutine.spawn(function()
+    err_output:send(read_all(stderr))
+end)
+local result = read_all(stdout)
+local message = err_output:receive()
 
-stdout:close()
-stderr:close()
-
+local exit_code, err = proc:wait()
+if err then return nil, err end
 if exit_code ~= 0 then
-    return nil, errors.new({ kind = errors.INTERNAL, message = table.concat(err_output) })
+    return nil, errors.new({ kind = errors.INTERNAL, message = message })
 end
 
 return result

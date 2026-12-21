@@ -63,7 +63,7 @@ local match = re:find_string("abc123def")
 
 **戻り値:** `string | nil`
 
-このランタイムの固定バージョンでは、空文字列との一致も`nil`で表されます。一致なしと空文字列との一致を区別する必要がある場合は、少なくとも1文字を消費するパターンを使用してください。
+空文字列との一致は`""`、一致なしは`nil`を返します。
 
 ### `re:find_all_string`
 
@@ -237,8 +237,11 @@ end
 
 -- diffs contains:
 -- {operation = "equal", text = "hello "}
--- {operation = "delete", text = "world"}
--- {operation = "insert", text = "there"}
+-- {operation = "delete", text = "wo"}
+-- {operation = "insert", text = "the"}
+-- {operation = "equal", text = "r"}
+-- {operation = "delete", text = "ld"}
+-- {operation = "insert", text = "e"}
 ```
 
 | パラメータ | 型 | 説明 |
@@ -258,9 +261,9 @@ end
 -- `diffs` is the checked result from diff:compare.
 local summary = diff:summarize(diffs)
 
--- summary.equals = 6 (bytes unchanged)
--- summary.deletions = 5 (bytes removed)
--- summary.insertions = 5 (bytes added)
+-- summary.equals = 7 (bytes unchanged)
+-- summary.deletions = 4 (bytes removed)
+-- summary.insertions = 4 (bytes added)
 ```
 
 | パラメータ | 型 | 説明 |
@@ -343,7 +346,7 @@ local result, success = diff:patch_apply(patches, text1)
 
 **戻り値:** `string, boolean`
 
-要求した変換として`result`を扱う前に`success`を確認してください。`patch_make`が生成したパッチテーブルを渡してください。このランタイムの固定バージョンでは、手作業で作ったテーブルに含まれる不正なシリアライズ済みパッチテキストは、個別のエラーとして報告されずにスキップされる場合があります。
+`patch_make`が生成したパッチを渡してください。不正なパッチがある場合は、元のテキストと`false`を返します。一部のパッチだけが適用された場合、`result`にはその変更が含まれ、`success`は`false`になります。
 
 ## テキスト分割
 
@@ -375,8 +378,8 @@ end
 
 | フィールド | 型 | デフォルト | 説明 |
 |-------|------|---------|-------------|
-| `chunk_size` | integer | 4000 | チャンクあたりの最大文字数 |
-| `chunk_overlap` | integer | 200 | 隣接チャンク間で繰り返される文字数 |
+| `chunk_size` | integer | 512 | チャンクあたりの最大文字数 |
+| `chunk_overlap` | integer | 100 | 隣接チャンク間で繰り返される文字数 |
 | `keep_separator` | boolean | false | 出力にセパレータを保持 |
 | `separators` | string[] | nil | カスタムセパレータリスト |
 
@@ -406,8 +409,8 @@ local chunks, err = splitter:split_text(readme)
 
 | フィールド | 型 | デフォルト | 説明 |
 |-------|------|---------|-------------|
-| `chunk_size` | integer | 4000 | チャンクあたりの最大文字数 |
-| `chunk_overlap` | integer | 200 | 隣接チャンク間で繰り返される文字数 |
+| `chunk_size` | integer | 512 | チャンクあたりの最大文字数 |
+| `chunk_overlap` | integer | 100 | 隣接チャンク間で繰り返される文字数 |
 | `code_blocks` | boolean | false | コードブロックをまとめて保持 |
 | `reference_links` | boolean | false | 参照リンクを保持 |
 | `heading_hierarchy` | boolean | false | 見出しレベルを尊重 |
@@ -466,7 +469,7 @@ end
 
 **戻り値:** `table, error`（{content, metadata}の配列）
 
-入力要素がテーブルでない場合、`content`フィールドが欠落、空、または文字列でない場合、あるいはその要素の分割に失敗した場合、`split_batch`はその要素を通知せずにスキップします。残りのチャンクは`nil`エラーとともに返されます。呼び出し前に各入力要素を検証し、要素数に関する要件はアプリケーションコードで確認してください。呼び出しが成功しても、すべての入力が結果に含まれた証明にはなりません。
+`content`は文字列でなければなりません。空の内容からはチャンクが生成されません。無効な要素があると、`nil`とその位置を示すエラーを返し、部分的な結果は返しません。
 
 ## エラー
 
