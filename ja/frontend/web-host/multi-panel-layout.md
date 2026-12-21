@@ -164,7 +164,7 @@ Attention では、レイアウトがパネルを提示していて、その列�
 
 ## ブレークポイントをキーとしたレイアウト
 
-`layouts` フィールドは、ブレークポイントのキーをパネルツリーへマッピングします。より狭いブレークポイントが一致しない限り、常に `default` が使われます。ブレークポイントのピクセル幅は `breakpoints` の下で定義します。
+`breakpoints` の各値はコンテナの最小幅をピクセル単位で指定します。`layouts` にあるキーのうち、現在の幅以下で最大のしきい値を持つキーが選ばれます。該当するキーがなければ `default` を使います。この例では、幅が 768 px 未満ならサイドバーはドロワーになり、768 px 以上なら独立した列になります（`sm`）。
 
 ```yaml
 host_config:
@@ -173,14 +173,6 @@ host_config:
       sm: 768
     layouts:
       default:
-        direction: horizontal
-        children:
-          - panel: side
-            size: 300px
-          - panel: main
-            size: 1fr
-            main: true
-      sm:
         direction: vertical
         children:
           - panel: main
@@ -189,6 +181,14 @@ host_config:
           - panel: side
             display: drawer-left
             drawerSize: { width: 320px }
+      sm:
+        direction: horizontal
+        children:
+          - panel: side
+            size: 300px
+          - panel: main
+            size: 1fr
+            main: true
     panels:
       side: { kind: page, id: app-sidebar, route: / }
       main: { kind: page, id: app-home,    route: / }

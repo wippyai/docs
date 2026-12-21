@@ -178,7 +178,7 @@ Para o Attention, o painel conta como visível quando o layout o apresenta e sua
 
 ## Layouts Indexados por Breakpoint
 
-O campo `layouts` mapeia chaves de breakpoint para árvores de painéis. O `default` é sempre usado, a menos que um breakpoint mais estreito case. As larguras em pixels dos breakpoints são definidas em `breakpoints`:
+Cada valor em `breakpoints` indica a largura mínima do contêiner em pixels. Entre as chaves de `layouts`, vale a que tiver o maior limite que não ultrapasse a largura atual. Se nenhuma corresponder, o host usa `default`. Neste exemplo, a barra lateral é uma gaveta abaixo de 768 px e uma coluna a partir de 768 px (`sm`).
 
 ```yaml
 host_config:
@@ -187,14 +187,6 @@ host_config:
       sm: 768
     layouts:
       default:
-        direction: horizontal
-        children:
-          - panel: side
-            size: 300px
-          - panel: main
-            size: 1fr
-            main: true
-      sm:
         direction: vertical
         children:
           - panel: main
@@ -203,6 +195,14 @@ host_config:
           - panel: side
             display: drawer-left
             drawerSize: { width: 320px }
+      sm:
+        direction: horizontal
+        children:
+          - panel: side
+            size: 300px
+          - panel: main
+            size: 1fr
+            main: true
     panels:
       side: { kind: page, id: app-sidebar, route: / }
       main: { kind: page, id: app-home,    route: / }

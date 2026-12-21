@@ -16,7 +16,7 @@ Attention has four independent controls:
 | Fresh agent inspection | Read current semantic UI state through private tools | Effective `wippy.agent.traits:attention` tool authority and the authenticated submitting Host |
 | Message context | Attach “what I am pointing at” observations to one user message | `enabled` and `messageContext.enabled` |
 | Agent actions | Highlight, confirm, or select a visible target | `enabled`, `agentActions.enabled`, and a validated action runtime |
-| Visual capture | Prepare an approved, redacted ordinary composer file | `enabled`, `visualCapture.enabled`, and separate user approval |
+| Visual capture | Prepare an approved, redacted capture | `enabled`, `visualCapture.enabled`, and separate user approval |
 
 Enabling one control does not enable the others. Missing or false optional feature flags disable attachments and interactive capabilities, while bounded observation and explicit authorized reads remain available. Receiving an attachment does not grant an agent tools.
 
@@ -254,7 +254,7 @@ The trait provides four Host-owned interactions:
 | `ui_action_highlight` | `highlight` | 1 to 32 | Project the supplied rectangles and draw attention to them. |
 | `ui_action_confirm` | `confirm` | 1 to 32 | Ask whether one of the supplied targets is the intended target. |
 | `ui_action_select` | `select` | 0 to 32 | Ask the user to choose a supplied target, or open arbitrary area selection when no targets are supplied and `capture_region: true`. |
-| `ui_action_capture_visual` | `capture_visual` | 1 to 32 | Ask the user to approve an image of a target, a region or the viewport. The approved image becomes a removable composer file. |
+| `ui_action_capture_visual` | `capture_visual` | 1 to 32 | Ask the user to approve an image of a target, a region or the viewport. By default the approved image becomes a removable composer file. |
 
 All four tools take `targets`, an array whose items are the `action_ref` or `target_ref` objects copied verbatim. They also take an optional `prompt` of at most 512 characters, and `allow_pointer` and `allow_keyboard`, which both default to `true`. The highlight, confirm and select tools also take `capture_region`, which defaults to `false`. `ui_action_capture_visual` takes an optional `capture` object instead:
 
@@ -278,7 +278,7 @@ Each action returns exactly one terminal result. Its `status` is one of these va
 |---|---|
 | `selected` | In `select`, the user chose a target or an area. The result includes `selected_target`. |
 | `confirmed` | In `highlight` or `confirm`, the user accepted the suggested target. The result includes `selected_target`. |
-| `prepared` | In `capture_visual`, the user approved the image and the Host added it to the composer. The result includes `prepared_file` with `uuid`, `name`, `mime_type`, `byte_size`, `sha256` and `scope`. |
+| `prepared` | In `capture_visual`, the Host prepared the approved image. The result includes `prepared_file` with `uuid`, `name`, `mime_type`, `byte_size`, `sha256` and `scope`. See [delivery](#optional-visual-capture). |
 | `cancelled` | The user cancelled, for example with Escape, or the tool stopped waiting and cancelled the request. |
 | `denied` | In `capture_visual`, the user declined, the browser denied capture permission, or the area is excluded for privacy. |
 | `rejected` | The user said that the suggested target is not the one they meant. |
@@ -297,9 +297,16 @@ Applications do not send these custom WebSocket messages themselves. The Session
 
 ## Optional visual capture
 
-An authorized `ui_action_capture_visual` request opens Host approval. Target or bounded-region capture is the default, and whole-viewport capture is offered only when the request sets `allow_viewport_choice`. Semantic inspection never starts a screenshot. The application's upload type must accept PNG, and WebP when it is requested; see [Enable Attention](#enable-attention).
+By default, an authorized `ui_action_capture_visual` request opens Host approval. Target or bounded-region capture is the default, and whole-viewport capture is offered only when the request sets `allow_viewport_choice`. Semantic inspection never starts a screenshot. The application's upload type must accept PNG, and WebP when it is requested; see [Enable Attention](#enable-attention).
 
-Approval captures and redacts the selected area, saves it as an ordinary upload, and adds it to the composer as a removable file. It does not send a message. The user can remove the file or send it with a later message through ordinary `file_uuids`. When a sent message still includes the file, the Host also adds one `wippy.attention.visual` version 1 attachment that references that upload, and the model receives the approved image. This happens even when automatic pointing context is off. The visual attachment is the only way image content reaches the model. Semantic `wippy.attention` attachments never contain screenshot bytes or upload references.
+The Host captures and redacts the approved area and uploads the file. `prepared_file.delivery` tells where the image goes:
+
+- **`composer`, or absent**: the file is added to the composer and can be removed there. Nothing is sent until the user sends a message. The Host then submits the file in `file_uuids` and adds a `wippy.attention.visual` version 1 attachment that references it, even when automatic pointing context is off.
+- **`tool_result`**: the image goes to the agent with the tool result, without a draft and without another message. This needs `attention.visualCapture.standingPermission: true` in the configuration, and the user must have chosen **Allow screenshots in this chat**. It applies to target and region captures while the chat is visible.
+
+The session verifies the image before each model request and leaves it out when the check fails. At most the three newest tool-result images are included.
+
+Semantic `wippy.attention` attachments never contain screenshot bytes or upload references.
 
 PNG is the default. A requested WebP capture must produce actual WebP bytes with `image/webp` and a `.webp` file name. A provider that cannot encode the requested format returns an unsupported result; it must not rename PNG bytes as WebP. The image-capable model and authorized resolver must also support the intended image input.
 

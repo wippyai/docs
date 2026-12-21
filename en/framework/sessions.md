@@ -297,9 +297,9 @@ The client uses the existing WebSocket `request_id` correlation mechanism.
 After persisting a message, the server publishes its existing `received` event
 on `session:<session_id>:message:<message_id>` with the original `request_id`,
 server message ID, text, attachments, and optional `input` metadata. Only a
-valid receipt matching the send request confirms delivery and lets the sender
-clear its draft and attachments. Receipts without that request ID update
-history without clearing the draft.
+valid receipt matching the send request confirms delivery. Other receipts
+only update history. See [Outgoing messages](../frontend/micro-frontends/chat-web-components.md#outgoing-messages)
+for the behavior of the built-in chat.
 
 Stop returns a session `update` with the original `request_id` after committing
 its state. Rejections use the existing `error` event with the request ID and
@@ -318,10 +318,14 @@ ID has no retry or deduplication meaning.
 Admission, validation, and definite database failures return a request-matched
 error and write no message. If the database commit succeeds but the
 acknowledgement is lost, the row remains durable and appears after refresh. The
-client keeps the draft and reports that delivery was not confirmed.
+client should keep the submitted content and report that delivery was not
+confirmed.
 
-There is no automatic retry, client message ID, fingerprint, or deduplication
-scan. Manual resend after uncertain delivery may create a duplicate.
+To retry, send the same request again: the same `request_id`, text, files and
+attachments. The session then acknowledges the stored message and does not store
+a second one. The same `request_id` with different content is rejected with
+`REQUEST_CONFLICT`. Sending the text again with a new `request_id` creates a new
+message.
 
 ## Tool call details
 

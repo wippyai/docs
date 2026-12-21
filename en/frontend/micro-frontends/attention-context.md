@@ -136,9 +136,11 @@ Highlight, confirmation, selection and visual capture remain separate Host inter
 
 ## Approved visual drafts
 
-`attention.supports('visual-capture')` reports availability, not consent. An authorized `ui_action_capture_visual` request opens Host approval, normally for a target or bounded region. Whole-viewport capture is a separate explicit choice.
+`attention.supports('visual-capture')` reports availability, not consent. By default an authorized `ui_action_capture_visual` request opens Host approval, normally for a target or bounded region. Whole-viewport capture is a separate explicit choice.
 
-After approval, the Host captures and redacts the selected area, uploads it through the ordinary file path, and prepares a removable composer file. The application's upload type must accept `image/png`, and `image/webp` when that format is requested. Capture does not send a message. Only a later user Send submits its ordinary `file_uuids`. Removing the draft removes it from the composer and invokes cleanup. Keep session isolation, authorization, expiry, SHA-256 integrity and orphan cleanup in custom integrations.
+With composer delivery, the Host captures and redacts the approved area, uploads it through the ordinary file path, and prepares a removable composer file. The application's upload type must accept `image/png`, and `image/webp` when that format is requested. Capture does not send a message. Only a later user Send submits its ordinary `file_uuids`. Removing the draft removes it from the composer and invokes cleanup. Keep session isolation, authorization, expiry, SHA-256 integrity and orphan cleanup in custom integrations.
+
+The user can also allow screenshots for a chat. The image then goes to the agent through the [tool result](../web-host/attention-context.md#optional-visual-capture), and no draft exists.
 
 When a sent message includes an approved capture, the Host adds one `wippy.attention.visual` attachment that references the upload, and the model receives the image. Other uploads are listed to the model by name and metadata only. Screenshot bytes and upload references never enter semantic `wippy.attention` content. The registered content-provider contract controls authorized byte reads, and the framework `visual_resolver` supplies the verified image when the prompt is built.
 
