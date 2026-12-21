@@ -78,15 +78,25 @@ Filtros apenas restringem a entrega. O acesso a uma fonte é concedido pela perm
 
 ### channel
 
-Retorna o channel que recebe eventos de mudança. A primeira chamada assina a fonte (cede a vez); chamadas subsequentes retornam o mesmo channel. `:receive()` bloqueia até a próxima mudança chegar, ou retorna `nil` quando o stream termina:
+Retorna o channel que recebe eventos de mudança. A primeira chamada assina a fonte (cede a vez); chamadas subsequentes retornam o mesmo channel. `:receive()` bloqueia até a próxima mudança chegar. Retorna `value, true` para uma mudança ou para o erro que encerra o stream, e `nil, false` após o fechamento:
 
 ```lua
-local stream = cdc.stream("app:pg_cdc")
-local ch = stream:channel()
+local stream, stream_err = cdc.stream("app:pg_cdc")
+if stream_err then return nil, stream_err end
+local ch, subscribe_err = stream:channel()
+if subscribe_err then
+    stream:close()
+    return nil, subscribe_err
+end
 
 while true do
-    local change = ch:receive()
-    if change == nil then break end   -- stream fechado
+    local item, ok = ch:receive()
+    if not ok then break end
+    if type(item) ~= "table" then
+        stream:close()
+        return nil, item
+    end
+    local change = item :: cdc.Change
 
     if change.op == "snapshot" then
         seed_row(change.table, change.after)
@@ -98,6 +108,9 @@ while true do
         handle_delete(change.table, change.before)
     end
 end
+
+local _, close_err = stream:close()
+if close_err then return nil, close_err end
 ```
 
 O stream é preguiçoso: construa-o e então chame `channel()` antes de gerar as escritas que ele deve observar. Isso é observação ao vivo, não reprodução de mudanças feitas antes da assinatura.
@@ -121,7 +134,7 @@ Cada mensagem recebida no channel é uma tabela de mudança:
 | `op` | Operação: `insert`, `update`, `delete`, `snapshot` ou `truncate` |
 | `schema` | Schema da tabela |
 | `table` | Nome da tabela |
-| `relation` | Nome qualificado da relação |
+| `relation` | Nome qualificado com o esquema no PostgreSQL, nome simples da tabela no SQLite |
 | `before` | Estado da linha antes da mudança (`update`, `delete`). Uma imagem completa da linha só é garantida quando a fonte tem a capacidade `before_images`; `db.cdc.postgres` a preenche com a tupla antiga que o WAL carregar, o que é controlado pelo `REPLICA IDENTITY` da tabela |
 | `after` | Estado da linha após a mudança (`insert`, `update`, `snapshot`; ausente em `delete`) |
 | `source` | ID de entrada da fonte |
@@ -154,7 +167,7 @@ Cada mensagem recebida no channel é uma tabela de mudança:
 | `slot` | Nome do slot de replicação (`db.cdc.postgres`) |
 | `publication` | Publicação do Postgres, quando configurada |
 | `tables` | Tabelas capturadas, quando configuradas |
-| `streaming` | `db.cdc.sqlite`: se a fonte está em execução; `db.cdc.postgres`: a configuração do protocolo `streaming` da entrada |
+| `streaming` | Se a fonte está em execução |
 | `failover` | Modo de slot de failover (`db.cdc.postgres`) |
 | `temporary` | Slot temporário (`db.cdc.postgres`) |
 | `snapshot` | Padrão de snapshot no nível da entrada |
@@ -166,7 +179,9 @@ Cada mensagem recebida no channel é uma tabela de mudança:
 Ramifique sobre `capabilities` em vez de `kind`:
 
 ```lua
-local info = cdc.source("app:changes")
+local info, err = cdc.source("app:changes")
+if err then return nil, err end
+if not info then return nil, "source is not registered" end
 if not info.capabilities.before_images then
     -- before não é uma imagem completa garantida da linha; mantenha seu próprio último estado conhecido
 end
@@ -190,7 +205,7 @@ Uma ação negada retorna `errors.PERMISSION_DENIED`.
 | Sem contexto | `errors.INTERNAL` |
 | Nome da fonte obrigatório | `errors.INVALID` |
 | Opção de stream inválida ou desconhecida | `errors.INVALID` |
-| `after` em uma fonte sem `capture_resume` | `errors.INVALID` |
+| `opts.after` com uma fonte integrada | `errors.INVALID` |
 | Fonte não registrada | `errors.NOT_FOUND` |
 | Fonte não iniciada ou sendo substituída | `errors.UNAVAILABLE` |
 | Capacidade de assinaturas esgotada | `errors.UNAVAILABLE` |

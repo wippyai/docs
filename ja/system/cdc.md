@@ -27,7 +27,6 @@ description: "db.cdc.postgresとdb.cdc.sqliteを使って、Postgresの論理レ
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ description: "db.cdc.postgresとdb.cdc.sqliteを使って、Postgresの論理レ
 | `username` | string | 必須 | レプリケーションユーザー（`REPLICATION`権限が必要） |
 | `password` | string | 必須 | パスワード（インラインまたは`${env:NAME}`） |
 | `slot_name` | string | 必須 | 論理レプリケーションスロット名 |
-| `publication` | string | - | Postgresのパブリケーション。`tables`が空の場合は必須 |
-| `tables` | []string | - | キャプチャ対象のテーブル（`schema.table`）。省略するとパブリケーションのテーブルを使用 |
+| `publication` | string | - | 読み取り対象の既存のパブリケーション。`tables`が空の場合は必須 |
+| `tables` | []string | - | Wippyが管理するパブリケーション`<slot_name>_pub`のテーブル（`schema.table`）。`publication`を設定した場合、キャプチャには影響しない |
 | `snapshot` | bool | false | 購読者ごとのスナップショット引き継ぎのエントリデフォルト |
 | `streaming` | bool | false | ストリーミング版の`pgoutput`プロトコルを使用する |
 | `temporary` | bool | false | 一時レプリケーションスロットを使用する（切断時に削除される） |
 | `failover` | bool | false | フェイルオーバースロットモードを有効にする（`temporary`と排他） |
 | `standby_interval` | duration | `10s` | スタンバイステータスメッセージの間隔（例: `10s`） |
-| `status_interval` | duration | `30s` | サーバーへのステータス更新の間隔 |
+| `status_interval` | duration | `30s` | 保持されているWALの遅延を計測する間隔 |
 | `snapshot_fetch_size` | int | 1000 | スナップショットのバッチごとに取得する行数（0以上であること） |
 | `max_transaction_changes` | int | 1000000 | 1つのトランザクションをデコードする間にバッファリングする変更の最大数 |
 | `max_transaction_bytes` | int | 268435456 | 1つのトランザクションをデコードする間にバッファリングする論理バイト数の最大値（256 MiB） |

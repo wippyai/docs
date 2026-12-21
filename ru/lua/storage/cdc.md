@@ -78,15 +78,25 @@ local stream, err = cdc.stream("app:pg_cdc", {
 
 ### channel
 
-Вернуть канал, принимающий события изменений. Первый вызов оформляет подписку на источник (уступает управление); последующие вызовы возвращают тот же канал. `:receive()` блокируется до прихода следующего изменения либо возвращает `nil`, когда поток завершается:
+Вернуть канал, принимающий события изменений. Первый вызов оформляет подписку на источник (уступает управление); последующие вызовы возвращают тот же канал. `:receive()` блокируется до прихода следующего изменения. Он возвращает `value, true` для изменения или для ошибки, завершающей поток, и `nil, false` после закрытия:
 
 ```lua
-local stream = cdc.stream("app:pg_cdc")
-local ch = stream:channel()
+local stream, stream_err = cdc.stream("app:pg_cdc")
+if stream_err then return nil, stream_err end
+local ch, subscribe_err = stream:channel()
+if subscribe_err then
+    stream:close()
+    return nil, subscribe_err
+end
 
 while true do
-    local change = ch:receive()
-    if change == nil then break end   -- поток закрыт
+    local item, ok = ch:receive()
+    if not ok then break end
+    if type(item) ~= "table" then
+        stream:close()
+        return nil, item
+    end
+    local change = item :: cdc.Change
 
     if change.op == "snapshot" then
         seed_row(change.table, change.after)
@@ -98,6 +108,9 @@ while true do
         handle_delete(change.table, change.before)
     end
 end
+
+local _, close_err = stream:close()
+if close_err then return nil, close_err end
 ```
 
 Поток ленивый: сначала создайте его, затем вызовите `channel()` до генерации записей, которые он должен наблюдать. Это живое наблюдение, а не воспроизведение изменений, сделанных до подписки.
@@ -121,7 +134,7 @@ stream:close()
 | `op` | Операция: `insert`, `update`, `delete`, `snapshot` или `truncate` |
 | `schema` | Схема таблицы |
 | `table` | Имя таблицы |
-| `relation` | Полное имя отношения |
+| `relation` | Имя со схемой для PostgreSQL, имя таблицы без схемы для SQLite |
 | `before` | Состояние строки до изменения (`update`, `delete`). Полный образ строки гарантирован, только когда источник имеет возможность `before_images`; `db.cdc.postgres` заполняет его тем старым кортежем, который несёт WAL, чем управляет `REPLICA IDENTITY` таблицы |
 | `after` | Состояние строки после изменения (`insert`, `update`, `snapshot`; отсутствует для `delete`) |
 | `source` | ID записи источника |
@@ -154,7 +167,7 @@ stream:close()
 | `slot` | Имя слота репликации (`db.cdc.postgres`) |
 | `publication` | Публикация Postgres, когда настроена |
 | `tables` | Захватываемые таблицы, когда настроены |
-| `streaming` | `db.cdc.sqlite`: работает ли источник; `db.cdc.postgres`: настройка протокола `streaming` в записи |
+| `streaming` | Работает ли источник |
 | `failover` | Режим слота отказоустойчивости (`db.cdc.postgres`) |
 | `temporary` | Временный слот (`db.cdc.postgres`) |
 | `snapshot` | Значение снимка по умолчанию на уровне записи |
@@ -166,7 +179,9 @@ stream:close()
 Ветвитесь по `capabilities`, а не по `kind`:
 
 ```lua
-local info = cdc.source("app:changes")
+local info, err = cdc.source("app:changes")
+if err then return nil, err end
+if not info then return nil, "source is not registered" end
 if not info.capabilities.before_images then
     -- before не гарантирует полный образ строки; храните собственное последнее известное состояние
 end
@@ -190,7 +205,7 @@ end
 | Нет контекста | `errors.INTERNAL` |
 | Требуется имя источника | `errors.INVALID` |
 | Некорректная или неизвестная опция потока | `errors.INVALID` |
-| `after` на источнике без `capture_resume` | `errors.INVALID` |
+| `opts.after` для встроенного источника | `errors.INVALID` |
 | Источник не зарегистрирован | `errors.NOT_FOUND` |
 | Источник не запущен или заменяется | `errors.UNAVAILABLE` |
 | Исчерпана ёмкость подписок | `errors.UNAVAILABLE` |

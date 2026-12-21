@@ -27,7 +27,6 @@ Ambos os tipos expõem a mesma API Lua, o mesmo registro de informações da fon
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ Ambos os tipos expõem a mesma API Lua, o mesmo registro de informações da fon
 | `username` | string | obrigatório | Usuário de replicação (deve ter o privilégio `REPLICATION`) |
 | `password` | string | obrigatório | Senha (inline ou `${env:NAME}`) |
 | `slot_name` | string | obrigatório | Nome do slot de replicação lógica |
-| `publication` | string | - | Publicação do Postgres; obrigatória quando `tables` está vazio |
-| `tables` | []string | - | Tabelas a capturar (`schema.table`); omita para usar as tabelas da publicação |
+| `publication` | string | - | Publicação existente a ser lida; obrigatória quando `tables` está vazio |
+| `tables` | []string | - | Tabelas (`schema.table`) da publicação `<slot_name>_pub` gerenciada pelo Wippy; sem efeito na captura quando `publication` está definido |
 | `snapshot` | bool | false | Padrão da entrada para a entrega de snapshot por assinante |
 | `streaming` | bool | false | Usa a versão de streaming do protocolo `pgoutput` |
 | `temporary` | bool | false | Usa um slot de replicação temporário (removido na desconexão) |
 | `failover` | bool | false | Habilita o modo de slot de failover (mutuamente exclusivo com `temporary`) |
 | `standby_interval` | duration | `10s` | Intervalo das mensagens de status de standby (ex.: `10s`) |
-| `status_interval` | duration | `30s` | Intervalo de atualização de status enviado ao servidor |
+| `status_interval` | duration | `30s` | Intervalo de medição do atraso do WAL retido |
 | `snapshot_fetch_size` | int | 1000 | Linhas buscadas por lote de snapshot (deve ser >= 0) |
 | `max_transaction_changes` | int | 1000000 | Máximo de mudanças em buffer durante a decodificação de uma transação |
 | `max_transaction_bytes` | int | 268435456 | Máximo de bytes lógicos em buffer durante a decodificação de uma transação (256 MiB) |

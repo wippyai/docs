@@ -78,15 +78,25 @@ local stream, err = cdc.stream("app:pg_cdc", {
 
 ### channel
 
-変更イベントを受信するチャネルを返します。最初の呼び出しはソースを購読します（yieldします）。以降の呼び出しは同じチャネルを返します。`:receive()`は次の変更が到着するまでブロックし、ストリームが終了すると`nil`を返します:
+変更イベントを受信するチャネルを返します。最初の呼び出しはソースを購読します（yieldします）。以降の呼び出しは同じチャネルを返します。`:receive()`は次の変更が到着するまでブロックします。変更、またはストリームを終了させたエラーに対しては`value, true`を、クローズ後は`nil, false`を返します:
 
 ```lua
-local stream = cdc.stream("app:pg_cdc")
-local ch = stream:channel()
+local stream, stream_err = cdc.stream("app:pg_cdc")
+if stream_err then return nil, stream_err end
+local ch, subscribe_err = stream:channel()
+if subscribe_err then
+    stream:close()
+    return nil, subscribe_err
+end
 
 while true do
-    local change = ch:receive()
-    if change == nil then break end   -- ストリームが閉じられた
+    local item, ok = ch:receive()
+    if not ok then break end
+    if type(item) ~= "table" then
+        stream:close()
+        return nil, item
+    end
+    local change = item :: cdc.Change
 
     if change.op == "snapshot" then
         seed_row(change.table, change.after)
@@ -98,6 +108,9 @@ while true do
         handle_delete(change.table, change.before)
     end
 end
+
+local _, close_err = stream:close()
+if close_err then return nil, close_err end
 ```
 
 ストリームは遅延評価です。まず構築し、観測させたい書き込みを発生させる前に`channel()`を呼び出してください。これはライブの観測であり、購読前に行われた変更の再生ではありません。
@@ -121,7 +134,7 @@ stream:close()
 | `op` | 操作: `insert`、`update`、`delete`、`snapshot`、`truncate` |
 | `schema` | テーブルのスキーマ |
 | `table` | テーブル名 |
-| `relation` | 修飾されたリレーション名 |
+| `relation` | PostgreSQLではスキーマ修飾名、SQLiteではテーブル名のみ |
 | `before` | 変更前の行の状態（`update`、`delete`）。完全な行イメージが保証されるのは、ソースが`before_images`ケイパビリティを持つ場合のみ。`db.cdc.postgres`はWALが運ぶ古いタプルからこれを埋め、その内容はテーブルの`REPLICA IDENTITY`が制御する |
 | `after` | 変更後の行の状態（`insert`、`update`、`snapshot`。`delete`では存在しない） |
 | `source` | ソースのエントリID |
@@ -154,7 +167,7 @@ stream:close()
 | `slot` | レプリケーションスロット名（`db.cdc.postgres`） |
 | `publication` | 設定されている場合のPostgresのパブリケーション |
 | `tables` | 設定されている場合のキャプチャ対象テーブル |
-| `streaming` | `db.cdc.sqlite`: ソースが稼働中かどうか。`db.cdc.postgres`: エントリの`streaming`プロトコル設定 |
+| `streaming` | ソースが稼働中かどうか |
 | `failover` | フェイルオーバースロットのモード（`db.cdc.postgres`） |
 | `temporary` | 一時スロット（`db.cdc.postgres`） |
 | `snapshot` | エントリレベルのスナップショットのデフォルト |
@@ -166,7 +179,9 @@ stream:close()
 `kind`ではなく`capabilities`で分岐してください:
 
 ```lua
-local info = cdc.source("app:changes")
+local info, err = cdc.source("app:changes")
+if err then return nil, err end
+if not info then return nil, "source is not registered" end
 if not info.capabilities.before_images then
     -- beforeは完全な行イメージとして保証されない。自前で最後に判明した状態を保持すること
 end
@@ -190,7 +205,7 @@ end
 | コンテキストなし | `errors.INTERNAL` |
 | ソース名が必須 | `errors.INVALID` |
 | 無効または未知のストリームオプション | `errors.INVALID` |
-| `capture_resume`を持たないソースでの`after` | `errors.INVALID` |
+| 組み込みソースでの`opts.after` | `errors.INVALID` |
 | ソースが登録されていない | `errors.NOT_FOUND` |
 | ソースが未起動または置き換え中 | `errors.UNAVAILABLE` |
 | 購読の容量を使い切った | `errors.UNAVAILABLE` |

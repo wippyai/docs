@@ -78,15 +78,25 @@ local stream, err = cdc.stream("app:pg_cdc", {
 
 ### channel
 
-변경 이벤트를 수신하는 채널을 반환합니다. 첫 호출이 소스를 구독하며(양보합니다), 이후 호출은 동일한 채널을 반환합니다. `:receive()`는 다음 변경이 도착할 때까지 블로킹하거나, 스트림이 끝나면 `nil`을 반환합니다:
+변경 이벤트를 수신하는 채널을 반환합니다. 첫 호출이 소스를 구독하며(양보합니다), 이후 호출은 동일한 채널을 반환합니다. `:receive()`는 다음 변경이 도착할 때까지 블로킹합니다. 변경 또는 스트림을 끝내는 오류에 대해서는 `value, true`를, 닫힌 뒤에는 `nil, false`를 반환합니다:
 
 ```lua
-local stream = cdc.stream("app:pg_cdc")
-local ch = stream:channel()
+local stream, stream_err = cdc.stream("app:pg_cdc")
+if stream_err then return nil, stream_err end
+local ch, subscribe_err = stream:channel()
+if subscribe_err then
+    stream:close()
+    return nil, subscribe_err
+end
 
 while true do
-    local change = ch:receive()
-    if change == nil then break end   -- 스트림 닫힘
+    local item, ok = ch:receive()
+    if not ok then break end
+    if type(item) ~= "table" then
+        stream:close()
+        return nil, item
+    end
+    local change = item :: cdc.Change
 
     if change.op == "snapshot" then
         seed_row(change.table, change.after)
@@ -98,6 +108,9 @@ while true do
         handle_delete(change.table, change.before)
     end
 end
+
+local _, close_err = stream:close()
+if close_err then return nil, close_err end
 ```
 
 스트림은 지연 방식입니다. 먼저 생성한 다음, 관찰해야 할 쓰기를 발생시키기 전에 `channel()`을 호출하십시오. 이는 라이브 관찰이며, 구독 이전에 발생한 변경의 재생이 아닙니다.
@@ -121,7 +134,7 @@ stream:close()
 | `op` | 작업: `insert`, `update`, `delete`, `snapshot` 또는 `truncate` |
 | `schema` | 테이블 스키마 |
 | `table` | 테이블 이름 |
-| `relation` | 정규화된 릴레이션 이름 |
+| `relation` | PostgreSQL은 스키마로 한정된 이름, SQLite는 테이블 이름만 |
 | `before` | 변경 이전 행 상태 (`update`, `delete`). 전체 행 이미지는 소스가 `before_images` 기능을 가질 때만 보장됩니다. `db.cdc.postgres`는 WAL이 실어 나르는 이전 튜플로 이를 채우며, 그 내용은 테이블의 `REPLICA IDENTITY`가 제어합니다 |
 | `after` | 변경 이후 행 상태 (`insert`, `update`, `snapshot`, `delete`에는 없음) |
 | `source` | 소스 항목 ID |
@@ -154,7 +167,7 @@ stream:close()
 | `slot` | 복제 슬롯 이름 (`db.cdc.postgres`) |
 | `publication` | 구성된 경우 Postgres publication |
 | `tables` | 구성된 경우 캡처 대상 테이블 |
-| `streaming` | `db.cdc.sqlite`: 소스가 실행 중인지 여부, `db.cdc.postgres`: 항목의 `streaming` 프로토콜 설정 |
+| `streaming` | 소스가 실행 중인지 여부 |
 | `failover` | 페일오버 슬롯 모드 (`db.cdc.postgres`) |
 | `temporary` | 임시 슬롯 (`db.cdc.postgres`) |
 | `snapshot` | 항목 수준 스냅샷 기본값 |
@@ -166,7 +179,9 @@ stream:close()
 `kind`가 아니라 `capabilities`로 분기하십시오:
 
 ```lua
-local info = cdc.source("app:changes")
+local info, err = cdc.source("app:changes")
+if err then return nil, err end
+if not info then return nil, "source is not registered" end
 if not info.capabilities.before_images then
     -- before가 전체 행 이미지로 보장되지 않으므로 마지막으로 알려진 상태를 직접 유지
 end
@@ -190,7 +205,7 @@ end
 | 컨텍스트 없음 | `errors.INTERNAL` |
 | 소스 이름이 필요함 | `errors.INVALID` |
 | 유효하지 않거나 알 수 없는 스트림 옵션 | `errors.INVALID` |
-| `capture_resume`이 없는 소스에 `after` 사용 | `errors.INVALID` |
+| 내장 소스에 지정한 `opts.after` | `errors.INVALID` |
 | 소스가 등록되지 않음 | `errors.NOT_FOUND` |
 | 소스가 시작되지 않았거나 교체 중 | `errors.UNAVAILABLE` |
 | 구독 용량 소진 | `errors.UNAVAILABLE` |

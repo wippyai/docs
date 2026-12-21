@@ -27,7 +27,6 @@ Beide Kinds stellen dieselbe Lua-API, denselben Quellinformations-Datensatz und 
   username: ${env:DB_USER}
   password: ${env:app.secrets:db_password}
   slot_name: wippy_slot
-  publication: wippy_pub
   tables:
     - public.users
     - public.orders
@@ -47,14 +46,14 @@ Beide Kinds stellen dieselbe Lua-API, denselben Quellinformations-Datensatz und 
 | `username` | string | erforderlich | Replikationsbenutzer (benötigt das Recht `REPLICATION`) |
 | `password` | string | erforderlich | Passwort (inline oder `${env:NAME}`) |
 | `slot_name` | string | erforderlich | Name des logischen Replikations-Slots |
-| `publication` | string | - | Postgres-Publication; erforderlich, wenn `tables` leer ist |
-| `tables` | []string | - | Zu erfassende Tabellen (`schema.table`); weglassen, um die Tabellen der Publication zu verwenden |
+| `publication` | string | - | Vorhandene Publication, aus der gelesen wird; erforderlich, wenn `tables` leer ist |
+| `tables` | []string | - | Tabellen (`schema.table`) für die von Wippy verwaltete Publication `<slot_name>_pub`; ohne Wirkung auf die Erfassung, wenn `publication` gesetzt ist |
 | `snapshot` | bool | false | Standard des Eintrags für die Snapshot-Übergabe pro Abonnent |
 | `streaming` | bool | false | Die Streaming-Protokollversion von `pgoutput` verwenden |
 | `temporary` | bool | false | Einen temporären Replikations-Slot verwenden (beim Trennen entfernt) |
 | `failover` | bool | false | Failover-Slot-Modus aktivieren (schließt sich mit `temporary` gegenseitig aus) |
 | `standby_interval` | duration | `10s` | Intervall der Standby-Statusnachrichten (z. B. `10s`) |
-| `status_interval` | duration | `30s` | Intervall der Statusaktualisierungen an den Server |
+| `status_interval` | duration | `30s` | Intervall, in dem der Rückstand des zurückgehaltenen WAL gemessen wird |
 | `snapshot_fetch_size` | int | 1000 | Pro Snapshot-Batch geholte Zeilen (muss >= 0 sein) |
 | `max_transaction_changes` | int | 1000000 | Maximale Anzahl gepufferter Änderungen beim Dekodieren einer Transaktion |
 | `max_transaction_bytes` | int | 268435456 | Maximale logische Bytes, die beim Dekodieren einer Transaktion gepuffert werden (256 MiB) |
