@@ -112,7 +112,7 @@ Registry libraries use the same `require("alias")` syntax but are declared separ
 
 ## Language and Library Support
 
-Wippy runs on a custom gopher-lua VM supporting Lua 5.3 syntax features (including integers and bitwise operators) with a [gradual type system](lua/types.md) inspired by Luau. Types are first-class runtime values that can be used for validation, passed as arguments, and inspected at runtime.
+Wippy runs on a custom sandboxed Lua VM supporting Lua 5.3 syntax features (including 64-bit integers, bitwise operators, and `utf8`) with a [gradual type system](lua/types.md) inspired by Luau. Types are first-class runtime values that can be used for validation, passed as arguments, and inspected at runtime.
 
 External Lua libraries (LuaRocks, etc.) are not supported. The runtime provides its own module system with built-in extensions for I/O, networking, and system integration.
 
