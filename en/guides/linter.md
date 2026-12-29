@@ -87,10 +87,10 @@ add("one", "two")                  -- E: string not assignable to number
 
 ### Undeclared Requires
 
-A string-literal `require("name")` whose module is neither in the entry's `imports`/`modules` declarations nor an ambient builtin fails with:
+A string-literal `require("name")` whose module is neither in the entry's `imports`/`modules` declarations nor an ambient builtin fails with `E0007`:
 
 ```
-require("name") is not declared in _index.yaml imports or modules
+E0007: require("name") is not declared in _index.yaml imports or modules
 ```
 
 This check always runs (it is not gated behind `--rules`) and reports as an error. Declare the module to satisfy it:
@@ -102,7 +102,7 @@ modules:
   - funcs                    # bare module name
 ```
 
-Dynamic requires (`require(variable)`) are not inspected. The linter and runtime share the ambient module set, which includes modules available without declaration, such as `process` in executable kinds.
+Dynamic requires (`require(variable)`) are not inspected. The linter and runtime share the ambient module set: the base globals (`payload`, `os`, `print`, `channel`, `table`, `math`, `coroutine`, `string`, `errors`, `utf8`) plus `process` for executable kinds (`function.lua`, `process.lua`, `workflow.lua`) and `library.lua` executing within them. Passing lint does not guarantee that a listed `modules:` entry has a registered module node at startup — do not list base-only cached standard libraries (`table`, `math`, `coroutine`, `string`, `errors`, `utf8`) in `modules:`.
 
 ### Lint Rule Warnings (W-series)
 

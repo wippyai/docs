@@ -88,10 +88,10 @@ end
 Los siguientes globales están disponibles sin `require` y no necesitan incluirse en `modules:`:
 
 - `channel` - canales estilo Go
-- `payload` - el payload de entrada del entry
+- `payload` - módulo de codificación/decodificación de payloads (`payload.new(...)`, constantes de formato); los argumentos de entrada se pasan como argumentos de la función Lua
 - `process` - creación de procesos, mensajería, monitoreo y operaciones de ciclo de vida
 - `print`, `subscribe`, `unsubscribe` - logging y pub/sub
-- `os`, `table`, `math`, `string`, `coroutine`, `errors` - bibliotecas estándar
+- `os`, `table`, `math`, `string`, `coroutine`, `errors`, `utf8` - bibliotecas estándar
 
 ## Módulos
 

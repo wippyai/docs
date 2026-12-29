@@ -84,9 +84,9 @@ end
 
 - `process` — 启动、发送消息、监控和链接进程
 - `channel` — Go 风格的通道
-- `payload` — 记录的输入 payload
+- `payload` — payload 编解码模块（`payload.new(...)`、格式常量）；调用输入作为 Lua 函数参数传入
 - `print`、`subscribe`、`unsubscribe` — 日志与发布/订阅
-- `os`、`table`、`math`、`string`、`coroutine`、`errors` — 标准库
+- `os`、`table`、`math`、`string`、`coroutine`、`errors`、`utf8` — 标准库
 
 ## 模块
 

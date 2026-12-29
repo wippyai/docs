@@ -88,10 +88,10 @@ end
 다음 global은 `require` 없이 사용할 수 있으며 `modules:`에 나열할 필요가 없습니다.
 
 - `channel` - Go 스타일 채널
-- `payload` - 엔트리의 입력 payload
+- `payload` - payload 인코딩/디코딩 모듈 (`payload.new(...)`, 포맷 상수); 호출 입력은 Lua 함수 인자로 전달됨
 - `process` - process spawning, messaging, monitoring, lifecycle operation
 - `print`, `subscribe`, `unsubscribe` - 로깅 및 pub/sub
-- `os`, `table`, `math`, `string`, `coroutine`, `errors` - 표준 라이브러리
+- `os`, `table`, `math`, `string`, `coroutine`, `errors`, `utf8` - 표준 라이브러리
 
 ## 모듈
 

@@ -283,12 +283,14 @@ else
 end
 ```
 
-O resultado é estreitado em condicionais:
+`Type:is` retorna `(valor, nil)` ou `(nil, erro)`, não um booleano. Verifique `err` em vez de usar `if Point:is(data) then`: com `--strict-any`, `data` não é estreitado (`E0000: cannot assign any to Point`), e valores falsy válidos como `boolean:is(false)` retornam `(false, nil)`.
 
 ```lua
-if Point:is(data) then
-    local p: Point = data            -- data narrowed to Point
+local p, err = Point:is(data)
+if err then
+    return nil, err
 end
+local sum = p.x + p.y
 ```
 
 ### Conversão Insegura

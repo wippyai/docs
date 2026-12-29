@@ -278,12 +278,14 @@ else
 end
 ```
 
-结果在条件中收窄：
+`Type:is` 返回 `(value, nil)` 或 `(nil, error)`，而不是布尔值。请检查 `err`，不要使用 `if Point:is(data) then`：在 `--strict-any` 下 `data` 不会被收窄（`E0000: cannot assign any to Point`），且 `boolean:is(false)` 等合法 falsy 值会返回 `(false, nil)`。
 
 ```lua
-if Point:is(data) then
-    local p: Point = data            -- data 收窄为 Point
+local p, err = Point:is(data)
+if err then
+    return nil, err
 end
+local sum = p.x + p.y
 ```
 
 ### 不安全转换

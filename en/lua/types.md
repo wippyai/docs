@@ -275,27 +275,23 @@ For example, `string(42)` raises a validation error; use `tostring(42)` when con
 
 ### Type:is() Method
 
-`Type:is` validates without throwing and returns either `(value, nil)` or `(nil, error)`:
+`Type:is` validates without throwing and returns either `(value, nil)` or `(nil, error)` — it does **not** return a boolean:
 
 ```lua
 type Point = {x: number, y: number}
 local data: any = get_input()
 
 local p, err = Point:is(data)
-if p then
-    local sum = p.x + p.y            -- p is valid Point
-else
+if err then
     return nil, err                  -- validation failed
 end
+local sum = p.x + p.y                -- p is valid Point
 ```
 
-The result narrows in conditionals:
+Always check the returned `err` (or check `p` only for types that cannot hold `false` or `nil`):
 
-```lua
-if Point:is(data) then
-    local p: Point = data            -- data narrowed to Point
-end
-```
+- Testing `if Point:is(data) then` directly does **not** narrow `data` under `--strict-any` (`E0000: cannot assign any to Point`).
+- For valid falsy values such as `boolean:is(false)`, `Type:is` returns `(false, nil)`, so a bare `if` takes the `else` branch even though validation succeeded.
 
 ### Unsafe Cast
 

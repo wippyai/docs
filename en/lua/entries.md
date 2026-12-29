@@ -162,7 +162,9 @@ modules:
   - sql
 ```
 
-`channel`, `payload`, `print`, `process`, `subscribe`, and `unsubscribe` are loaded as Lua globals — they don't need to appear in `modules:`. `require("process")` is also allowed without a `modules:` declaration.
+`channel`, `payload`, `print`, `process`, `subscribe`, and `unsubscribe` are loaded as Lua globals — they don't need to appear in `modules:`. `require("process")` is also allowed without a `modules:` declaration in executable entry kinds (`function.lua`, `process.lua`, `workflow.lua`) and libraries executing within them.
+
+Preloaded standard libraries (`table`, `math`, `coroutine`, `string`, `errors`, `utf8`) are likewise available as globals without `require` or `modules:`. Do **not** list those base libraries in `modules:`: they have no registered module node, so `wippy lint` accepts them but startup fails with `node with ID { <name> :<name>} not found`.
 
 Only listed built-in modules and aliases declared under `imports` are available. The module allowlist limits access to runtime capabilities, makes dependencies explicit, and restricts workflows to workflow-compatible module classes.
 

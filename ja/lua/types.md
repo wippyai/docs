@@ -283,12 +283,14 @@ else
 end
 ```
 
-結果は条件文内でナローイングされます：
+`Type:is` は真偽値ではなく `(value, nil)` または `(nil, error)` を返します。`if Point:is(data) then` の代わりに `err` を確認してください。`--strict-any` では `data` はナローイングされず（`E0000: cannot assign any to Point`）、`boolean:is(false)` のような有効な falsy 値は `(false, nil)` を返します。
 
 ```lua
-if Point:is(data) then
-    local p: Point = data            -- data narrowed to Point
+local p, err = Point:is(data)
+if err then
+    return nil, err
 end
+local sum = p.x + p.y
 ```
 
 ### 安全でないキャスト

@@ -88,10 +88,12 @@ end
 The following globals are available without `require` and do not need to be listed in `modules:`:
 
 - `channel` - Go-style channels
-- `payload` - the entry's input payload
-- `process` - process spawning, messaging, monitoring, and lifecycle operations
+- `payload` - payload encoding/decoding module (`payload.new(...)`, format constants); invocation inputs are passed as Lua function arguments
+- `process` - process spawning, messaging, monitoring, and lifecycle operations (ambient in `function.lua`, `process.lua`, `workflow.lua`, and `library.lua` executing within them)
 - `print`, `subscribe`, `unsubscribe` - logging and pub/sub
-- `os`, `table`, `math`, `string`, `coroutine`, `errors` - standard libraries
+- `os` (time-only: `time`, `date`, `clock`, `difftime`, `platform`), `table`, `math`, `string`, `coroutine`, `errors`, `utf8` - standard libraries
+
+Preloaded standard libraries (`table`, `math`, `coroutine`, `string`, `errors`, `utf8`) are ambient globals with no registered module node — do not list them in `_index.yaml` `modules:`, or startup fails with `node with ID ... not found`.
 
 ## Modules
 
@@ -110,7 +112,7 @@ Registry libraries use the same `require("alias")` syntax but are declared separ
 
 ## Language and Library Support
 
-Wippy uses Lua 5.3 syntax with a [gradual type system](lua/types.md) inspired by Luau. Types are first-class runtime values that can be used for validation, passed as arguments, and inspected at runtime.
+Wippy runs on a custom gopher-lua VM supporting Lua 5.3 syntax features (including integers and bitwise operators) with a [gradual type system](lua/types.md) inspired by Luau. Types are first-class runtime values that can be used for validation, passed as arguments, and inspected at runtime.
 
 External Lua libraries (LuaRocks, etc.) are not supported. The runtime provides its own module system with built-in extensions for I/O, networking, and system integration.
 

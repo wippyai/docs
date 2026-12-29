@@ -88,10 +88,10 @@ end
 次のグローバルは `require` なしで利用でき、`modules:` に記載する必要もありません。
 
 - `channel` - Go形式チャネル
-- `payload` - エントリの入力 payload
+- `payload` - ペイロードのエンコード／デコード用モジュール（`payload.new(...)`、フォーマット定数）。呼び出し入力は Lua 関数の引数として渡される
 - `process` - プロセスのスポーン、メッセージ送信、監視、ライフサイクル操作
 - `print`、`subscribe`、`unsubscribe` - ロギングと pub/sub
-- `os`、`table`、`math`、`string`、`coroutine`、`errors` - 標準ライブラリ
+- `os`、`table`、`math`、`string`、`coroutine`、`errors`、`utf8` - 標準ライブラリ
 
 ## モジュール
 
