@@ -283,12 +283,14 @@ else
 end
 ```
 
-결과는 조건문에서 좁혀집니다:
+`Type:is`는 불리언이 아니라 `(value, nil)` 또는 `(nil, error)`를 반환합니다. `if Point:is(data) then` 대신 `err`를 확인하세요. `--strict-any`에서는 `data`가 좁혀지지 않으며(`E0000: cannot assign any to Point`), `boolean:is(false)` 같은 유효한 falsy 값은 `(false, nil)`을 반환합니다.
 
 ```lua
-if Point:is(data) then
-    local p: Point = data            -- data narrowed to Point
+local p, err = Point:is(data)
+if err then
+    return nil, err
 end
+local sum = p.x + p.y
 ```
 
 ### 안전하지 않은 캐스트

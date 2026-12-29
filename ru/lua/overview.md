@@ -84,9 +84,9 @@ end
 
 - `process` — создание процессов, отправка сообщений, мониторинг и связывание
 - `channel` — каналы в стиле Go
-- `payload` — входной payload записи
+- `payload` — модуль кодирования/декодирования payload (`payload.new(...)`, константы форматов); входные данные вызова передаются как аргументы функции Lua
 - `print`, `subscribe`, `unsubscribe` — логирование и pub/sub
-- `os`, `table`, `math`, `string`, `coroutine`, `errors` — стандартные библиотеки
+- `os`, `table`, `math`, `string`, `coroutine`, `errors`, `utf8` — стандартные библиотеки
 
 ## Модули
 

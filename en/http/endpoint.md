@@ -187,7 +187,7 @@ return { handler = handler }
 | `res:set_content_type(type)` | Set content type; returns an error if headers were sent |
 | `res:write(data)` | Write raw body; returns an error on failure |
 | `res:write_json(data)` | Write a JSON response; returns an error on failure |
-| `res:write_event(data)` | Send and flush an SSE event; returns an error on failure |
+| `res:write_event(event)` | Send and flush an SSE event `{name = string, data = any}`; returns an error on failure |
 | `res:set_transfer(encoding)` | Set `chunked` or `sse` transfer mode; returns an error if headers were sent |
 | `res:flush()` | Flush the response; returns an error value |
 

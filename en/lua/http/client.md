@@ -448,9 +448,12 @@ Non-public IP ranges are blocked by default. Access requires the `http_client.pr
 - IPv6 multicast `ff00::/8`
 
 ```lua
+-- Assuming http_client.request is allowed for the URL, without http_client.private_ip:
 local resp, err = http_client.get("http://192.168.1.1/admin")
 -- Error: not allowed: private IP 192.168.1.1
 ```
+
+`http_client.request` is evaluated before the private-IP check; if it is also denied, the error is `not allowed: <url>`.
 
 The check runs at dial time, not on the URL string, and it covers every address the host resolves to. A hostname that resolves to several addresses is checked address by address: a denied address is skipped and the next one is tried, and the request fails only when every candidate is denied or unreachable. A public hostname that resolves to a private address is therefore blocked exactly like a private IP literal.
 
@@ -460,7 +463,7 @@ Up to nine redirects are followed; the tenth fails with `stopped after 10 redire
 
 Every hop is authorized on its own. Before following a redirect the client evaluates `http_client.request` against the target URL and applies the private-IP check to it, so a permitted URL cannot be used to reach a denied one by redirection. A hop that fails either check aborts the request.
 
-From runtime v0.3.62a, a denied redirect target or connection address returns non-retryable `errors.PERMISSION_DENIED`. `err:details().url` identifies the denied URL. The same classification applies to individual errors from `request_batch`.
+From runtime v0.3.62a, a denied redirect target or dial-time connection address returns non-retryable `errors.PERMISSION_DENIED` with `err:details().url` identifying the denied URL. Pre-request policy denials (for `http_client.request`, `http_client.private_ip` on IP literals, `http_client.insecure_tls`, or `network.select`) also return non-retryable `errors.PERMISSION_DENIED`, without `details.url`. The same classification applies to individual errors from `request_batch`.
 
 See [Security Model](system/security.md) for policy configuration.
 

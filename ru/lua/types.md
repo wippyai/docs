@@ -278,12 +278,14 @@ else
 end
 ```
 
-Результат сужается в условиях:
+`Type:is` возвращает `(value, nil)` или `(nil, error)`, а не булево значение. Проверяйте `err`, а не `if Point:is(data) then`: при `--strict-any` переменная `data` не сужается (`E0000: cannot assign any to Point`), а валидные falsy-значения вроде `boolean:is(false)` возвращают `(false, nil)`.
 
 ```lua
-if Point:is(data) then
-    local p: Point = data            -- data сужено до Point
+local p, err = Point:is(data)
+if err then
+    return nil, err
 end
+local sum = p.x + p.y
 ```
 
 ### Небезопасное приведение

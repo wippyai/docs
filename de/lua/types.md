@@ -283,12 +283,14 @@ else
 end
 ```
 
-Das Ergebnis verengt den Typ in Bedingungen:
+`Type:is` gibt `(Wert, nil)` oder `(nil, Fehler)` zurück, keinen Boolean. Prüfen Sie `err` statt `if Point:is(data) then` zu verwenden: Unter `--strict-any` wird `data` dadurch nicht verengt (`E0000: cannot assign any to Point`), und gültige falsy-Werte wie `boolean:is(false)` liefern `(false, nil)`.
 
 ```lua
-if Point:is(data) then
-    local p: Point = data            -- data narrowed to Point
+local p, err = Point:is(data)
+if err then
+    return nil, err
 end
+local sum = p.x + p.y
 ```
 
 ### Unsicherer Cast

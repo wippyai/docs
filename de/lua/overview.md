@@ -88,10 +88,10 @@ end
 Die folgenden globalen Werte sind ohne `require` verfügbar und müssen nicht in `modules:` aufgeführt werden:
 
 - `channel` - Go-ähnliche Channels
-- `payload` - Eingabe-Payload des Eintrags
+- `payload` - Payload-Encoding/Decoding-Modul (`payload.new(...)`, Formatkonstanten); Aufrufeingaben werden als Lua-Funktionsargumente übergeben
 - `process` - Prozesse starten, Nachrichten senden, überwachen und den Lebenszyklus verwalten
 - `print`, `subscribe`, `unsubscribe` - Logging und Pub/Sub
-- `os`, `table`, `math`, `string`, `coroutine`, `errors` - Standardbibliotheken
+- `os`, `table`, `math`, `string`, `coroutine`, `errors`, `utf8` - Standardbibliotheken
 
 ## Module
 
