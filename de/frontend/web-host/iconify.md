@@ -90,7 +90,7 @@ import { Icon } from '@iconify/vue'
 <iconify-icon icon="@tenant:tabler:settings"></iconify-icon>
 ```
 
-Die Quelle deckt nur Icon-Sammlungsanfragen ab. APIs, Schriftarten und andere Kickside-Ressourcen benötigen eigene Offline-Unterstützung.
+Die Quelle deckt nur Icon-Sammlungsanfragen ab. APIs, Schriftarten und andere Anwendungsressourcen benötigen eigene Offline-Unterstützung.
 
 ## Zurücksetzen und Aktualisieren
 

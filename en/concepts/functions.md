@@ -91,7 +91,7 @@ Functions can be invoked by other runtime components—HTTP handlers, queue cons
 
 Functions run on pools that manage execution. The pool type determines scaling behavior.
 
-**Inline** runs in the caller's goroutine without a worker pool. It is used for embedded contexts.
+**Inline** runs synchronously in the caller's execution context without a worker pool. It is used for embedded contexts.
 
 **Static** maintains a fixed number of workers. Requests queue when all workers are busy, which keeps worker concurrency fixed.
 
@@ -140,7 +140,7 @@ Function calls pass through an interceptor chain. Interceptors can handle cross-
 ```
 
 Built-in interceptors include retry with exponential backoff. Runtime
-integrations written in Go can register additional interceptors for logging,
+integrations can register additional interceptors for logging,
 metrics, tracing, authorization, circuit breaking, or request transformation;
 Lua application entries can configure only interceptors installed by the
 runtime.

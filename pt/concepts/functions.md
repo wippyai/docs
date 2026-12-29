@@ -86,7 +86,7 @@ Funções podem ser invocadas por outros componentes do runtime — handlers HTT
 
 Funções executam em pools que gerenciam a execução. O tipo do pool determina o comportamento de escala.
 
-**Inline** executa na goroutine do chamador, sem um pool de workers. É usado em contextos embutidos.
+**Inline** executa de forma síncrona no contexto de execução do chamador, sem um pool de workers. É usado em contextos embutidos.
 
 **Static** mantém um número fixo de workers. As requisições entram na fila quando todos estão ocupados, mantendo fixa a concorrência de workers.
 
@@ -134,7 +134,7 @@ Chamadas de função passam por uma cadeia de interceptadores. Interceptadores p
         backoff_factor: 2.0
 ```
 
-Os interceptadores incorporados incluem retry com backoff exponencial. Integrações do runtime escritas em Go podem registrar outros interceptadores para logging, métricas, tracing, autorização, circuit breaking ou transformação de requisições; entradas de aplicação Lua podem configurar apenas os interceptadores instalados pelo runtime.
+Os interceptadores incorporados incluem retry com backoff exponencial. Integrações do runtime podem registrar outros interceptadores para logging, métricas, tracing, autorização, circuit breaking ou transformação de requisições; entradas de aplicação Lua podem configurar apenas os interceptadores instalados pelo runtime.
 
 A cadeia executa antes e depois de cada chamada. Cada interceptador pode modificar a requisição, interromper a execução antecipadamente ou envolver a resposta.
 

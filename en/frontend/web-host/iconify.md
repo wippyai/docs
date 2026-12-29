@@ -108,7 +108,7 @@ import { Icon } from '@iconify/vue'
 </template>
 ```
 
-The provider covers icon collection requests only. It does not make application APIs, fonts, other assets, or all Kickside resources available offline.
+The provider covers icon collection requests only. It does not make application APIs, fonts, other assets, or all application resources available offline.
 
 ## Reset and update behavior
 

@@ -86,7 +86,7 @@ security context も同じように伝播します。呼び出された関数は
 
 関数は execution を管理する pool 上で実行されます。pool type が scaling 動作を決定します。
 
-**Inline** は worker pool を使わず、呼び出し元の goroutine で実行されます。embedded context で使います。
+**Inline** は worker pool を使わず、呼び出し元の実行コンテキストで同期的に実行されます。embedded context で使います。
 
 **Static** は固定数の worker を維持します。すべての worker が busy の場合、request は queue に入り、worker concurrency は固定されたままです。
 
@@ -134,7 +134,7 @@ pool:
         backoff_factor: 2.0
 ```
 
-組込 interceptor には exponential backoff 付き retry が含まれます。Go で記述された runtime integration は、logging、metrics、tracing、authorization、circuit breaking、request transformation のために追加の interceptor を登録できます。Lua application entry から設定できるのは、runtime に install 済みの interceptor だけです。
+組込 interceptor には exponential backoff 付き retry が含まれます。runtime integration は、logging、metrics、tracing、authorization、circuit breaking、request transformation のために追加の interceptor を登録できます。Lua application entry から設定できるのは、runtime に install 済みの interceptor だけです。
 
 チェーンは各呼び出しの前後に実行されます。各インターセプターはリクエストを変更したり、実行をショートサーキットしたり、レスポンスをラップできます。
 

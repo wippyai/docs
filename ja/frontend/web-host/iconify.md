@@ -90,7 +90,7 @@ import { Icon } from '@iconify/vue'
 <iconify-icon icon="@tenant:tabler:settings"></iconify-icon>
 ```
 
-このソースの対象はアイコンコレクション取得だけです。API、フォント、Kickside の他のリソースには別途オフライン対応が必要です。
+このソースの対象はアイコンコレクション取得だけです。API、フォント、その他のアプリケーションリソースには別途オフライン対応が必要です。
 
 ## リセットと更新
 

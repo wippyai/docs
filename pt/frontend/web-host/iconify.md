@@ -92,7 +92,7 @@ import { Icon } from '@iconify/vue'
 <iconify-icon icon="@tenant:tabler:settings"></iconify-icon>
 ```
 
-A fonte cobre somente solicitações de coleções de ícones. APIs, fontes tipográficas e outros recursos do Kickside precisam de suporte off-line próprio.
+A fonte cobre somente solicitações de coleções de ícones. APIs, fontes tipográficas e outros recursos da aplicação precisam de suporte off-line próprio.
 
 ## Redefinir e atualizar
 

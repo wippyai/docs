@@ -92,7 +92,7 @@ import { Icon } from '@iconify/vue'
 <iconify-icon icon="@tenant:tabler:settings"></iconify-icon>
 ```
 
-该源仅处理图标集合请求。应用 API、字体和其他 Kickside 资源仍需单独支持离线使用。
+该源仅处理图标集合请求。应用 API、字体和其他应用资源仍需单独支持离线使用。
 
 ## 重置和更新
 

@@ -179,8 +179,8 @@ font-size와 line-height만 일치했고 나머지는 전부 달랐습니다.
 /* 좋음 — PrimeVue는 Card도, 서피스 Header도, EmptyState도 제공하지 않습니다.
    이들은 뒷받침하는 테마 요소 없이 모듈 전반에서 반복되므로,
    정확히 공유 레이어가 존재하는 이유입니다. */
-@import "@kickside/ui-kit/kx-card.css";
-@import "@kickside/ui-kit/kx-state.css";
+@import "@example/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-state.css";
 ```
 
 ### 채택한다는 것은 import하고 *삭제*하는 것
@@ -192,11 +192,11 @@ CSS `@import`는 시트 안의 다른 모든 규칙보다 앞서야 합니다. �
 
 ```css
 /* 나쁨 — import는 무효하고, 로컬 사본이 여전히 이깁니다 */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 .kx-card { border-radius: 14px; border: 1px solid var(--p-content-border-color); }
 
 /* 좋음 — import하고, 로컬 사본을 삭제하고, 문서화된 차이만 남깁니다 */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 /* 이 서피스의 카드는 조밀한 목록 안에 인라인으로 놓이므로 떠오르는 효과를 뺍니다. */
 .kx-card:hover { transform: none; }
 ```

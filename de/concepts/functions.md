@@ -91,7 +91,7 @@ Andere Runtime-Komponenten wie HTTP-Handler, Queue-Consumer und geplante Aufgabe
 
 Funktionen laufen in Pools, die ihre Ausführung verwalten. Der Pooltyp bestimmt das Skalierungsverhalten.
 
-**Inline** läuft ohne Worker-Pool in der Goroutine des Aufrufers. Dieser Typ wird für eingebettete Kontexte verwendet.
+**Inline** läuft ohne Worker-Pool synchron im Ausführungskontext des Aufrufers. Dieser Typ wird für eingebettete Kontexte verwendet.
 
 **Static** hält eine feste Anzahl Worker bereit. Sind alle Worker belegt, werden Anfragen eingereiht; die Worker-Nebenläufigkeit bleibt dadurch fest.
 
@@ -139,7 +139,7 @@ Funktionsaufrufe durchlaufen eine Interceptor-Kette. Interceptors behandeln quer
         backoff_factor: 2.0
 ```
 
-Zu den integrierten Interceptors gehört Retry mit exponentiellem Backoff. In Go geschriebene Runtime-Integrationen können weitere Interceptors für Logging, Metriken, Tracing, Autorisierung, Circuit Breaking oder Anfragetransformation registrieren; Lua-Anwendungseinträge können nur von der Runtime installierte Interceptors konfigurieren.
+Zu den integrierten Interceptors gehört Retry mit exponentiellem Backoff. Runtime-Integrationen können weitere Interceptors für Logging, Metriken, Tracing, Autorisierung, Circuit Breaking oder Anfragetransformation registrieren; Lua-Anwendungseinträge können nur von der Runtime installierte Interceptors konfigurieren.
 
 Die Kette läuft vor und nach jedem Aufruf. Jeder Interceptor kann die Anfrage ändern, die Ausführung kurzschließen oder die Antwort umschließen.
 

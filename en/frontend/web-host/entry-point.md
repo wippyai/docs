@@ -66,7 +66,9 @@ window.initWippyApp({
   routePrefix: cfg.routePrefix,
   themeMode: window.wippyThemePersist?.read() || cfg.themeMode,
   apiRoutes: cfg.apiRoutes,
+  tanstack: cfg.tanstack,
   attention: cfg.attention,
+  toolApproval: cfg.toolApproval,
   allowSelectModel: cfg.allowSelectModel,
   hideSessionSelector: cfg.hideSessionSelector,
   allowAdditionalTags: cfg.allowAdditionalTags,
@@ -100,15 +102,14 @@ The CDN-hosted bundle is identical across deployments; deployment-specific
 URLs and branding arrive in the config response, while the bearer token comes
 from browser storage.
 
-The endpoint returns shell settings and selected Web Host fields. It does not return a complete `AppConfig`: the shell adds `$schema`, `auth`, and `context` before calling `initWippyApp`. Facade 0.6.46 supplies `schema_url`: `wippy-context-2.0.xsd` for legacy policy and `wippy-context-2.1.json` for modern policy. If an older Facade omits `schema_url`, the shell uses the 2.0 XSD fallback. Web Host 1.0.66 accepts both versioned schemas and migrates them to canonical 2.2.
-
 ## The `/facade/config` Response
 
-The endpoint returns shell settings and selected Web Host fields. It does not return a complete `AppConfig`: the shell adds `$schema`, `auth`, and `context` before calling `initWippyApp`. Facade 0.6.46 supplies `schema_url`: `wippy-context-2.0.xsd` for legacy policy and `wippy-context-2.1.json` for modern policy. If an older Facade omits `schema_url`, the shell uses the 2.0 XSD fallback. Web Host 1.0.66 accepts both versioned schemas and migrates them to canonical 2.2.
+The endpoint returns shell settings and selected Web Host fields. It does not return a complete `AppConfig`: the shell adds `$schema`, `auth`, and `context` before calling `initWippyApp`. Facade `0.6.60` supplies `schema_url`: `wippy-context-2.0.xsd` for legacy policy and `wippy-context-2.3.json` for shared policy (earlier Facade releases sent `wippy-context-2.1.json`). If an older Facade omits `schema_url`, the shell uses the 2.0 XSD fallback. Web Host `1.0.72` and later read schema `2.3` with no warning; Web Host `1.0.71` and older log an older-schema warning for `2.3` and use the configuration unchanged. Web Host `1.0.66` and newer also migrate versioned `2.0` and `2.1` inputs forward.
 
 ```json
 {
   "facade_url": "https://web-host.wippy.ai/<release-tag>",
+  "schema_url": "https://web-host.wippy.ai/<release-tag>/schemas/wippy-context-2.3.json",
   "iframe_origin": "https://web-host.wippy.ai",
   "iframe_url": "https://web-host.wippy.ai/<release-tag>/iframe.html?waitForCustomConfig",
   "login_path": "/login.html",
@@ -130,6 +131,7 @@ The endpoint returns shell settings and selected Web Host fields. It does not re
   "hideSessionSelector": false,
   "allowAdditionalTags": {},
   "tanstack": { "lists": { "refetchOnWindowFocus": true } },
+  "toolApproval": {},
   "iconify": {},
   "importMap": {
     "imports": { "example-package": "https://cdn.example.com/example-package.js" }
@@ -168,7 +170,8 @@ The endpoint returns shell settings and selected Web Host fields. It does not re
 | `axiosDefaults` | Axios instance defaults forwarded to child apps. |
 | `apiRoutes` | Override individual API endpoint paths (top-level `AppConfig` field). |
 | `allowSelectModel`, `hideSessionSelector`, `allowAdditionalTags` | Shared chat policy as root fields. See the `hostConfig` note below for the legacy copy. |
-| `tanstack` | TanStack Query defaults returned by the endpoint. See the forwarding limitation below. |
+| `tanstack` | TanStack Query defaults forwarded from `cfg.tanstack` since Facade `0.6.55`. |
+| `toolApproval` | Tool approval options forwarded from `cfg.toolApproval` since Facade `0.6.55` (read by Web Host `1.0.72+`; ignored by older Hosts). |
 | `iconify` | Explicit Iconify provider sources forwarded from `cfg.iconify`. |
 | `importMap` | Optional browser import-map extension from `cfg.importMap`; the shell registers it before importing Host modules. |
 | `theming` | CSS customization split into three scopes. |
@@ -182,12 +185,10 @@ The standard shell itself adds these required `AppConfig` fields:
 | `auth` | Token read from `@wippy_token_info`; the current shell synthesizes an expiry one day from initialization. |
 | `context` | `{ resourceId: '', resourceType: 'page' }` |
 
-> **Current `tanstack` forwarding limitation.** The config handler returns a
-> configured `tanstack` object, and Web Host accepts `AppConfig.tanstack`. The
-> standard facade shell does not currently copy `cfg.tanstack` into its
-> `initWippyApp` argument, so the facade parameter has no effect on that path.
-> A manual embedder may include `tanstack: cfg.tanstack` in its assembled
-> `AppConfig`.
+> **Note (`tanstack` and `toolApproval` forwarding).** Since Facade `0.6.55`,
+> the standard facade shell copies both `cfg.tanstack` and `cfg.toolApproval`
+> into its `window.initWippyApp` configuration (Web Host `1.0.72` and newer
+> read `toolApproval`; older Hosts ignore it).
 
 **`env` fields:**
 
@@ -292,7 +293,7 @@ async function mountWippyIframe(auth) {
     throw new Error('iframe_url and iframe_origin must identify the same origin')
 
   const appConfig = {
-    $schema: `${cfg.facade_url}/schemas/wippy-context-2.2.json`,
+    $schema: `${cfg.facade_url}/schemas/wippy-context-2.3.json`,
     auth,
     env: cfg.env,
     routePrefix: cfg.routePrefix,

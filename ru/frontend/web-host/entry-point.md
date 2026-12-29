@@ -54,7 +54,9 @@ window.initWippyApp({
   routePrefix: cfg.routePrefix,
   themeMode: window.wippyThemePersist?.read() || cfg.themeMode,
   apiRoutes: cfg.apiRoutes,
+  tanstack: cfg.tanstack,
   attention: cfg.attention,
+  toolApproval: cfg.toolApproval,
   allowSelectModel: cfg.allowSelectModel,
   hideSessionSelector: cfg.hideSessionSelector,
   allowAdditionalTags: cfg.allowAdditionalTags,
@@ -77,17 +79,15 @@ window.initWippyApp({
 
 1. Страница запрашивает `/facade/config` у публичного роутера того же origin.
 
-2. Оболочка получает import map Host, загружает общий bootstrap и регистрирует карту Host, объединённую с `cfg.importMap`. Только после этого она динамически импортирует `cfg.module_file`. Оболочка собирает `AppConfig` из возвращённых полей и добавляет схему `wippy-context-2.2`, `auth` и `context` перед вызовом `initWippyApp`.
+2. Оболочка получает import map Host, загружает общий bootstrap и регистрирует карту Host, объединённую с `cfg.importMap`. Только после этого она динамически импортирует `cfg.module_file`. Оболочка собирает `AppConfig` из возвращённых полей и добавляет схему `wippy-context-2.3`, `auth` и `context` перед вызовом `initWippyApp`.
 
 Web Host извлекает полезную нагрузку `AppConfig` из объекта конфигурации и переходит к полной инициализации. С этого момента скрипт страницы пассивен — всё взаимодействие с пользователем происходит внутри смонтированного хоста.
 
 Такой подход означает, что размещённый на CDN бандл никогда не содержит URL, токенов или брендинга конкретного развёртывания. Бандл одинаков для всех развёртываний. Различается только полезная нагрузка конфигурации.
 
-Эндпоинт возвращает настройки оболочки и выбранные поля Web Host. Он не возвращает полный `AppConfig`: оболочка добавляет `$schema`, `auth` и `context` перед вызовом `initWippyApp`. Facade 0.6.46 передаёт `schema_url`: `wippy-context-2.0.xsd` для старой политики и `wippy-context-2.1.json` для современной политики. Если более старая версия Facade не передаёт это поле, оболочка использует резервную схему XSD 2.0. Web Host 1.0.66 принимает обе версии схемы и преобразует их в канонический формат 2.2.
-
 ## Ответ `/facade/config`
 
-Эндпоинт возвращает настройки оболочки и выбранные поля Web Host. Он не возвращает полный `AppConfig`: оболочка добавляет `$schema`, `auth` и `context` перед вызовом `initWippyApp`. Facade 0.6.46 передаёт `schema_url`: `wippy-context-2.0.xsd` для старой политики и `wippy-context-2.1.json` для современной политики. Если более старая версия Facade не передаёт это поле, оболочка использует резервную схему XSD 2.0. Web Host 1.0.66 принимает обе версии схемы и преобразует их в канонический формат 2.2.
+Эндпоинт возвращает настройки оболочки и выбранные поля Web Host. Он не возвращает полный `AppConfig`: оболочка добавляет `$schema`, `auth` и `context` перед вызовом `initWippyApp`. Facade `0.6.60` передаёт `schema_url`: `wippy-context-2.0.xsd` для старой политики и `wippy-context-2.3.json` для общей политики (более ранние релизы Facade отправляли `wippy-context-2.1.json`). Если более старая версия Facade не передаёт это поле, оболочка использует резервную схему XSD 2.0. Web Host `1.0.72` и новее читают схему `2.3` без предупреждения; `1.0.71` и старше выводят предупреждение об устаревшей схеме и используют конфигурацию без изменений. Web Host `1.0.66` и новее также мигрируют версионированные входы `2.0` и `2.1`.
 
 ```json
 {
@@ -226,7 +226,7 @@ async function mountWippyIframe(auth) {
     throw new Error('iframe_url and iframe_origin must identify the same origin')
 
   const appConfig = {
-    $schema: `${cfg.facade_url}/schemas/wippy-context-2.2.json`,
+    $schema: `${cfg.facade_url}/schemas/wippy-context-2.3.json`,
     auth,
     env: cfg.env,
     routePrefix: cfg.routePrefix,

@@ -189,8 +189,8 @@ Severity — `success`, `danger`, `warn`, `info` — это семантика �
 /* ХОРОШО — PrimeVue не поставляет ни Card, ни surface Header, ни EmptyState.
    Они повторяются в модулях, и за ними нет ничего из темы, так что это ровно
    то, для чего существует общий слой. */
-@import "@kickside/ui-kit/kx-card.css";
-@import "@kickside/ui-kit/kx-state.css";
+@import "@example/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-state.css";
 ```
 
 ### Принять — значит импортировать *и удалить*
@@ -203,12 +203,12 @@ CSS-правило `@import` должно предшествовать всем 
 
 ```css
 /* ПЛОХО — импорт инертен; локальная копия всё равно побеждает */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 .kx-card { border-radius: 14px; border: 1px solid var(--p-content-border-color); }
 
 /* ХОРОШО — импортируйте, удалите локальную копию, оставьте только
    задокументированную дельту */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 /* Карточки этого surface встроены в плотный список, поэтому теряют подъём. */
 .kx-card:hover { transform: none; }
 ```

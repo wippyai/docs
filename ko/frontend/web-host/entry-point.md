@@ -54,7 +54,9 @@ window.initWippyApp({
   routePrefix: cfg.routePrefix,
   themeMode: window.wippyThemePersist?.read() || cfg.themeMode,
   apiRoutes: cfg.apiRoutes,
+  tanstack: cfg.tanstack,
   attention: cfg.attention,
+  toolApproval: cfg.toolApproval,
   allowSelectModel: cfg.allowSelectModel,
   hideSessionSelector: cfg.hideSessionSelector,
   allowAdditionalTags: cfg.allowAdditionalTags,
@@ -77,17 +79,15 @@ window.initWippyApp({
 
 1. 페이지는 동일 출처의 공개 라우터에서 `/facade/config`를 가져옵니다.
 
-2. 셸은 Host import map을 가져오고 공유 bootstrap을 로드한 뒤 Host map과 `cfg.importMap`을 합성해 등록합니다. 그 후에만 `cfg.module_file`을 동적으로 import합니다. 셸은 반환된 필드로 `AppConfig`를 만들고 `wippy-context-2.2` 스키마, `auth`, `context`를 추가한 다음 `initWippyApp`을 호출합니다.
+2. 셸은 Host import map을 가져오고 공유 bootstrap을 로드한 뒤 Host map과 `cfg.importMap`을 합성해 등록합니다. 그 후에만 `cfg.module_file`을 동적으로 import합니다. 셸은 반환된 필드로 `AppConfig`를 만들고 `wippy-context-2.3` 스키마, `auth`, `context`를 추가한 다음 `initWippyApp`을 호출합니다.
 
 Web Host는 설정 객체에서 `AppConfig` 페이로드를 추출하고 전체 초기화를 진행합니다. 이 시점 이후 페이지 스크립트는 수동적입니다. 모든 사용자 상호작용은 마운트된 호스트 내부에서 일어납니다.
 
 이 패턴 덕분에 CDN에 호스팅된 번들에는 배포별 URL, 토큰, 브랜딩이 전혀 포함되지 않습니다. 번들은 모든 배포에서 동일하며, 설정 페이로드만 다릅니다.
 
-이 엔드포인트는 셸 설정과 일부 Web Host 필드를 반환합니다. 완전한 `AppConfig`를 반환하지는 않습니다. 셸이 `$schema`, `auth`, `context`를 추가한 뒤 `initWippyApp`을 호출합니다. Facade 0.6.46는 정책에 따라 `schema_url`을 제공합니다. legacy policy에서는 `wippy-context-2.0.xsd`, modern policy에서는 `wippy-context-2.1.json`을 사용합니다. 이전 Facade에서 이 필드가 없으면 셸은 2.0 XSD로 대체합니다. Web Host 1.0.66는 두 버전 스키마를 모두 받아 표준 2.2 형식으로 마이그레이션합니다.
-
 ## `/facade/config` 응답
 
-이 엔드포인트는 셸 설정과 일부 Web Host 필드를 반환합니다. 완전한 `AppConfig`를 반환하지는 않습니다. 셸이 `$schema`, `auth`, `context`를 추가한 뒤 `initWippyApp`을 호출합니다. Facade 0.6.46는 정책에 따라 `schema_url`을 제공합니다. legacy policy에서는 `wippy-context-2.0.xsd`, modern policy에서는 `wippy-context-2.1.json`을 사용합니다. 이전 Facade에서 이 필드가 없으면 셸은 2.0 XSD로 대체합니다. Web Host 1.0.66는 두 버전 스키마를 모두 받아 표준 2.2 형식으로 마이그레이션합니다.
+이 엔드포인트는 셸 설정과 일부 Web Host 필드를 반환합니다. 완전한 `AppConfig`를 반환하지는 않습니다. 셸이 `$schema`, `auth`, `context`를 추가한 뒤 `initWippyApp`을 호출합니다. Facade `0.6.60`은 정책에 따라 `schema_url`을 제공합니다. legacy policy에서는 `wippy-context-2.0.xsd`, shared policy에서는 `wippy-context-2.3.json`을 사용합니다(이전 Facade는 `wippy-context-2.1.json` 전송). 이전 Facade에서 이 필드가 없으면 셸은 2.0 XSD로 대체합니다. Web Host `1.0.72` 이상은 경고 없이 스키마 `2.3`을 읽으며, `1.0.71` 이하는 이전 스키마 경고를 기록하고 설정을 그대로 사용합니다. Web Host `1.0.66` 이상은 버전 지정 `2.0`/`2.1` 입력도 마이그레이션합니다.
 
 ```json
 {
@@ -226,7 +226,7 @@ async function mountWippyIframe(auth) {
     throw new Error('iframe_url and iframe_origin must identify the same origin')
 
   const appConfig = {
-    $schema: `${cfg.facade_url}/schemas/wippy-context-2.2.json`,
+    $schema: `${cfg.facade_url}/schemas/wippy-context-2.3.json`,
     auth,
     env: cfg.env,
     routePrefix: cfg.routePrefix,

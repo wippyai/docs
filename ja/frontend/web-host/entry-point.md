@@ -54,7 +54,9 @@ window.initWippyApp({
   routePrefix: cfg.routePrefix,
   themeMode: window.wippyThemePersist?.read() || cfg.themeMode,
   apiRoutes: cfg.apiRoutes,
+  tanstack: cfg.tanstack,
   attention: cfg.attention,
+  toolApproval: cfg.toolApproval,
   allowSelectModel: cfg.allowSelectModel,
   hideSessionSelector: cfg.hideSessionSelector,
   allowAdditionalTags: cfg.allowAdditionalTags,
@@ -77,17 +79,15 @@ window.initWippyApp({
 
 1. ページは同一オリジンの公開ルーターから `/facade/config` を取得します。
 
-2. シェルは Host の import map を取得し、共有 bootstrap を読み込み、Host map と `cfg.importMap` を合成して登録します。その後に限り `cfg.module_file` を動的 import します。シェルは返されたフィールドから `AppConfig` を作り、`wippy-context-2.2` スキーマ、`auth`、`context` を追加してから `initWippyApp` を呼び出します。
+2. シェルは Host の import map を取得し、共有 bootstrap を読み込み、Host map と `cfg.importMap` を合成して登録します。その後に限り `cfg.module_file` を動的 import します。シェルは返されたフィールドから `AppConfig` を作り、`wippy-context-2.3` スキーマ、`auth`、`context` を追加してから `initWippyApp` を呼び出します。
 
 Web Hostは設定オブジェクトから `AppConfig` のペイロードを抽出し、完全な初期化を進めます。これ以降、ページのスクリプトは受動的になります。すべてのユーザー操作は、マウントされたホストの内部で行われます。
 
 このパターンにより、CDNでホストされるバンドルにデプロイ固有のURL、トークン、ブランディングが含まれることはありません。バンドルはどのデプロイでも同一です。異なるのは設定のペイロードだけです。
 
-このエンドポイントはシェル設定と選択された Web Host フィールドを返します。完全な `AppConfig` は返しません。シェルが `$schema`、`auth`、`context` を追加してから `initWippyApp` を呼び出します。Facade 0.6.46 はポリシーに応じた `schema_url` を返します。legacy policy では `wippy-context-2.0.xsd`、modern policy では `wippy-context-2.1.json` です。古い Facade がこのフィールドを返さない場合、シェルは 2.0 XSD にフォールバックします。Web Host 1.0.66 はどちらのバージョン付きスキーマも受け入れ、正規の 2.2 形式に移行します。
-
 ## `/facade/config` のレスポンス
 
-このエンドポイントはシェル設定と選択された Web Host フィールドを返します。完全な `AppConfig` は返しません。シェルが `$schema`、`auth`、`context` を追加してから `initWippyApp` を呼び出します。Facade 0.6.46 はポリシーに応じた `schema_url` を返します。legacy policy では `wippy-context-2.0.xsd`、modern policy では `wippy-context-2.1.json` です。古い Facade がこのフィールドを返さない場合、シェルは 2.0 XSD にフォールバックします。Web Host 1.0.66 はどちらのバージョン付きスキーマも受け入れ、正規の 2.2 形式に移行します。
+このエンドポイントはシェル設定と選択された Web Host フィールドを返します。完全な `AppConfig` は返しません。シェルが `$schema`、`auth`、`context` を追加してから `initWippyApp` を呼び出します。Facade `0.6.60` はポリシーに応じた `schema_url` を返します。legacy policy では `wippy-context-2.0.xsd`、shared policy では `wippy-context-2.3.json` です（以前の Facade は `wippy-context-2.1.json` を返していました）。古い Facade がこのフィールドを返さない場合、シェルは 2.0 XSD にフォールバックします。Web Host `1.0.72` 以降は警告なしでスキーマ `2.3` を読み込み、`1.0.71` 以前は警告を出して設定をそのまま使用します。Web Host `1.0.66` 以降はバージョン付き `2.0` / `2.1` 入力も移行します。
 
 ```json
 {
@@ -226,7 +226,7 @@ async function mountWippyIframe(auth) {
     throw new Error('iframe_url and iframe_origin must identify the same origin')
 
   const appConfig = {
-    $schema: `${cfg.facade_url}/schemas/wippy-context-2.2.json`,
+    $schema: `${cfg.facade_url}/schemas/wippy-context-2.3.json`,
     auth,
     env: cfg.env,
     routePrefix: cfg.routePrefix,

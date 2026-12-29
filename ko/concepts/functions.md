@@ -86,7 +86,7 @@ security context도 같은 방식으로 propagate됩니다. called function은 c
 
 함수는 실행을 관리하는 풀에서 실행됩니다. 풀 타입에 따라 스케일링 방식이 달라집니다.
 
-**Inline**은 worker pool 없이 caller goroutine에서 실행됩니다. embedded context에 사용됩니다.
+**Inline**은 worker pool 없이 호출자의 실행 컨텍스트에서 동기적으로 실행됩니다. embedded context에 사용됩니다.
 
 **Static**은 고정된 수의 워커를 유지합니다. 모든 워커가 사용 중이면 요청이 큐에 대기합니다. 리소스 사용량이 예측 가능합니다.
 
@@ -134,7 +134,7 @@ pool:
         backoff_factor: 2.0
 ```
 
-built-in interceptor에는 exponential backoff를 사용하는 retry가 포함됩니다. Go로 작성된 runtime integration은 logging, metric, tracing, authorization, circuit breaking, request transformation용 interceptor를 추가로 등록할 수 있습니다. Lua application entry는 runtime에 설치된 interceptor만 구성할 수 있습니다.
+built-in interceptor에는 exponential backoff를 사용하는 retry가 포함됩니다. runtime integration은 logging, metric, tracing, authorization, circuit breaking, request transformation용 interceptor를 추가로 등록할 수 있습니다. Lua application entry는 runtime에 설치된 interceptor만 구성할 수 있습니다.
 
 체인은 각 호출 전후에 실행됩니다. 각 인터셉터는 요청을 수정하거나, 실행을 조기 종료하거나, 응답을 래핑할 수 있습니다.
 

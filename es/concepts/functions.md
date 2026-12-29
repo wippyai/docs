@@ -86,7 +86,7 @@ Otros componentes del runtime pueden invocar funciones — handlers HTTP, queue 
 
 Las funciones se ejecutan en pools que gestionan la ejecución. El tipo de pool determina el comportamiento de scaling.
 
-**Inline** se ejecuta en la goroutine del caller sin un pool de workers. Se usa para contextos embebidos.
+**Inline** se ejecuta de forma síncrona en el contexto de ejecución del llamador sin un pool de workers. Se usa para contextos embebidos.
 
 **Static** mantiene un número fijo de workers. Los requests esperan en queue cuando todos están ocupados, manteniendo fija la concurrencia.
 
@@ -134,7 +134,7 @@ Las llamadas a funciones pasan por una chain de interceptors. Estos pueden gesti
         backoff_factor: 2.0
 ```
 
-Los interceptors integrados incluyen reintentos con exponential backoff. Las integraciones del runtime escritas en Go pueden registrar interceptors adicionales para logging, métricas, tracing, autorización, circuit breaking o transformación de requests; las entradas de aplicación Lua solo pueden configurar interceptors instalados por el runtime.
+Los interceptors integrados incluyen reintentos con exponential backoff. Las integraciones del runtime pueden registrar interceptors adicionales para logging, métricas, tracing, autorización, circuit breaking o transformación de requests; las entradas de aplicación Lua solo pueden configurar interceptors instalados por el runtime.
 
 La chain se ejecuta antes y después de cada llamada. Cada interceptor puede modificar el request, cortocircuitar la ejecución o envolver la response.
 
