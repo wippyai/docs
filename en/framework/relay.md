@@ -162,9 +162,9 @@ The `session_` plugin receives lifecycle messages:
 | Message | When |
 |---------|------|
 | `"resume"` | First client connects to user hub |
-| `"shutdown"` | Last client disconnects from user hub |
+| `"shutdown"` | Last client disconnects after the disconnect grace timer expires, or when the hub retires |
 
-Plugins get 1 automatic restart on crash. After a second crash, the plugin is marked as `"failed"` and not restarted.
+While a hub is retiring with no connected clients, the hub suppresses automatic restarts of the `session_` plugin so it can drain and exit cleanly. Outside retirement, plugins get 1 automatic restart on crash. After a second crash, the plugin is marked as `"failed"` and not restarted.
 
 ### Plugin Implementation
 
@@ -296,7 +296,7 @@ The first client connection for a user creates that user's hub. The hub runs wit
 
 ### Garbage Collection
 
-The central hub periodically checks for inactive user hubs. A hub with no connected clients for longer than `user_hub_inactivity_timeout` (default 2 hours) is gracefully terminated with a 10-second cancel timeout.
+The central hub periodically checks for inactive user hubs. When a hub has no connected clients for longer than `user_hub_inactivity_timeout` (default 2 hours), the central hub sends a cooperative `hub.retire` control message instead of canceling the hub's parent process. A retiring hub stops admitting new work (for superseded hubs), sends `"shutdown"` to its `session_` plugin, suppresses `session_` restart during retirement, and waits for the plugin to drain before exiting. Explicit service shutdown uses the separate cancel path.
 
 The GC check interval is automatically derived: `inactivity_timeout / 2.5`.
 
@@ -312,6 +312,7 @@ The central hub runs under its own security group (`wippy.relay.security:root`) 
 | `ws.leave` | Client → Central/User Hub | Disconnection |
 | `ws.message` | Client → User Hub | WebSocket message |
 | `ws.cancel` | Central → User Hub | Graceful shutdown |
+| `hub.retire` | Central → User Hub | Cooperative idle/superseded hub retirement |
 | `ws.control` | Central → Client | Redirects the client connection's target PID to its user hub |
 | `hub.activity_update` | User Hub → Central | Client count update |
 

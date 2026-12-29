@@ -175,8 +175,8 @@ severity and it is the theme's.
 /* GOOD — this application-specific card contract and empty-state vocabulary
    recur across modules. PrimeVue's generic Card does not define these domain
    semantics, so the shared layer owns them. */
-@import "@kickside/ui-kit/kx-card.css";
-@import "@kickside/ui-kit/kx-state.css";
+@import "@example/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-state.css";
 ```
 
 ### Adopting means import *and delete*
@@ -188,11 +188,11 @@ own copy has changed nothing at all.
 
 ```css
 /* BAD — the import is inert; the local copy still wins */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 .kx-card { border-radius: 14px; border: 1px solid var(--p-content-border-color); }
 
 /* GOOD — import, delete the local copy, keep only a documented delta */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 /* This surface's cards are inline in a dense list, so they lose the lift. */
 .kx-card:hover { transform: none; }
 ```

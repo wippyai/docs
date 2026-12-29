@@ -54,7 +54,9 @@ window.initWippyApp({
   routePrefix: cfg.routePrefix,
   themeMode: window.wippyThemePersist?.read() || cfg.themeMode,
   apiRoutes: cfg.apiRoutes,
+  tanstack: cfg.tanstack,
   attention: cfg.attention,
+  toolApproval: cfg.toolApproval,
   allowSelectModel: cfg.allowSelectModel,
   hideSessionSelector: cfg.hideSessionSelector,
   allowAdditionalTags: cfg.allowAdditionalTags,
@@ -77,17 +79,15 @@ Der Konfigurationsfluss hat zwei Schritte:
 
 1. Die Seite ruft `/facade/config` über den öffentlichen Router derselben Origin ab.
 
-2. Die Shell lädt die Host-Import-Map und das gemeinsame Bootstrap, registriert die Host-Map zusammen mit `cfg.importMap` und importiert erst danach `cfg.module_file` dynamisch. Die Shell erstellt `AppConfig` aus den zurückgegebenen Feldern und ergänzt das Schema `wippy-context-2.2`, `auth` und `context`, bevor sie `initWippyApp` aufruft.
+2. Die Shell lädt die Host-Import-Map und das gemeinsame Bootstrap, registriert die Host-Map zusammen mit `cfg.importMap` und importiert erst danach `cfg.module_file` dynamisch. Die Shell erstellt `AppConfig` aus den zurückgegebenen Feldern und ergänzt das Schema `wippy-context-2.3`, `auth` und `context`, bevor sie `initWippyApp` aufruft.
 
 Der Web Host entnimmt dem Konfigurationsobjekt den `AppConfig`-Payload und fährt mit der vollständigen Initialisierung fort. Ab diesem Punkt ist das Seitenskript passiv — jede Benutzerinteraktion findet innerhalb des gemounteten Hosts statt.
 
 Dieses Muster bedeutet, dass das per CDN gehostete Bundle nie deploymentspezifische URLs, Tokens oder Branding enthält. Das Bundle ist für jedes Deployment identisch. Nur der Konfigurations-Payload unterscheidet sich.
 
-Der Endpunkt liefert Shell-Einstellungen und ausgewählte Web-Host-Felder. Er liefert keine vollständige `AppConfig`: Die Shell ergänzt `$schema`, `auth` und `context`, bevor sie `initWippyApp` aufruft. Facade 0.6.46 liefert `schema_url`: `wippy-context-2.0.xsd` für die Legacy-Richtlinie und `wippy-context-2.1.json` für die moderne Richtlinie. Fehlt das Feld bei einer älteren Facade, verwendet die Shell den 2.0-XSD-Fallback. Web Host 1.0.66 akzeptiert beide versionierten Schemas und migriert sie zum kanonischen 2.2-Schema.
-
 ## Die Antwort von `/facade/config`
 
-Der Endpunkt liefert Shell-Einstellungen und ausgewählte Web-Host-Felder. Er liefert keine vollständige `AppConfig`: Die Shell ergänzt `$schema`, `auth` und `context`, bevor sie `initWippyApp` aufruft. Facade 0.6.46 liefert `schema_url`: `wippy-context-2.0.xsd` für die Legacy-Richtlinie und `wippy-context-2.1.json` für die moderne Richtlinie. Fehlt das Feld bei einer älteren Facade, verwendet die Shell den 2.0-XSD-Fallback. Web Host 1.0.66 akzeptiert beide versionierten Schemas und migriert sie zum kanonischen 2.2-Schema.
+Der Endpunkt liefert Shell-Einstellungen und ausgewählte Web-Host-Felder. Er liefert keine vollständige `AppConfig`: Die Shell ergänzt `$schema`, `auth` und `context`, bevor sie `initWippyApp` aufruft. Facade `0.6.60` liefert `schema_url`: `wippy-context-2.0.xsd` für die Legacy-Richtlinie und `wippy-context-2.3.json` für die gemeinsame Richtlinie (ältere Facade-Releases sendeten `wippy-context-2.1.json`). Fehlt das Feld bei einer älteren Facade, verwendet die Shell den 2.0-XSD-Fallback. Web Host `1.0.72` und neuer lesen Schema `2.3` ohne Warnung; `1.0.71` und älter protokollieren eine Warnung für älteres Schema und verwenden die Konfiguration unverändert. Web Host `1.0.66` und neuer migrieren zudem versionierte `2.0`- und `2.1`-Eingaben.
 
 ```json
 {
@@ -226,7 +226,7 @@ async function mountWippyIframe(auth) {
     throw new Error('iframe_url and iframe_origin must identify the same origin')
 
   const appConfig = {
-    $schema: `${cfg.facade_url}/schemas/wippy-context-2.2.json`,
+    $schema: `${cfg.facade_url}/schemas/wippy-context-2.3.json`,
     auth,
     env: cfg.env,
     routePrefix: cfg.routePrefix,

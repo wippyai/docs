@@ -122,8 +122,8 @@ severity — `success`、`danger`、`warn`、`info` — は公開されたラン
 /* GOOD — PrimeVue は Card も surface Header も EmptyState も提供していない。
    これらはモジュールをまたいで繰り返し現れ、背後にテーマ化されたものがない。
    まさに共有レイヤーの対象。 */
-@import "@kickside/ui-kit/kx-card.css";
-@import "@kickside/ui-kit/kx-state.css";
+@import "@example/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-state.css";
 ```
 
 ### 採用するとは、import して*削除する*こと
@@ -132,11 +132,11 @@ CSS の `@import` はシート内の他のすべてのルールに先行しな�
 
 ```css
 /* BAD — import は無効化されており、ローカルのコピーが勝ったまま */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 .kx-card { border-radius: 14px; border: 1px solid var(--p-content-border-color); }
 
 /* GOOD — import し、ローカルのコピーを削除し、ドキュメント化された差分だけを残す */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 /* このサーフェスのカードは密なリスト内でインライン表示されるため、浮き上がりをなくす。 */
 .kx-card:hover { transform: none; }
 ```

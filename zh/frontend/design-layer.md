@@ -123,8 +123,8 @@ PrimeVue 提供了 `Button`。Kickside 有九个模块放弃它，在原生 `<bu
 ```css
 /* 好 —— PrimeVue 没有 Card，没有 surface Header，没有 EmptyState。
    这些概念在多个模块间反复出现且背后没有主题组件，正是共享层的用武之地。 */
-@import "@kickside/ui-kit/kx-card.css";
-@import "@kickside/ui-kit/kx-state.css";
+@import "@example/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-state.css";
 ```
 
 ### 采用意味着导入*并删除*
@@ -133,11 +133,11 @@ CSS 的 `@import` 必须位于样式表中所有其他规则之前。因此共�
 
 ```css
 /* 坏 —— 这个导入是无效的；本地副本仍然胜出 */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 .kx-card { border-radius: 14px; border: 1px solid var(--p-content-border-color); }
 
 /* 好 —— 导入，删除本地副本，只保留一处有文档说明的差异 */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 /* 这个 surface 的卡片内联在密集列表中，因此不要浮起效果。 */
 .kx-card:hover { transform: none; }
 ```

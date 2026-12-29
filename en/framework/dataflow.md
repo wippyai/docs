@@ -300,6 +300,13 @@ Other node types reject these retry and timeout options.
 
 If the function returns `{ _control = { commands = [...] } }`, the orchestrator spawns a child workflow. This is how nested flows work.
 
+Parent nodes that spawn embedded children call `n:yield({ run_nodes = child_node_ids })` and collect outputs strictly through `child_output.collect_outputs(...)` using the exact `node.result` data row IDs returned in the yield result map:
+
+- The orchestrator flushes pending commits before satisfying the parent yield so result rows and routed output rows are visible.
+- `child_output` resolves those exact `node.result` rows, reads their `data_ids` envelope, and fetches routed `node.output` rows by data ID.
+- A structured result with an empty or missing `data_ids` array means no child output (never scan outputs by child `node_id`).
+- A missing returned `node.result` row is an error.
+
 ### Agent Node
 
 Executes an agent with tool calling and optional structured exit:
@@ -663,6 +670,27 @@ The signal yield is part of the workflow state, persisted through the same outbo
 - The pending yield is restored on restart.
 - Signals delivered during the outage are queued and applied when the state reloads.
 - Compound pipelines (`func → signal → signal → func`) recover step-by-step — each signal can be delivered across a separate restart.
+
+#### Durable external waits (`n:park`)
+
+Nodes that start external work and then wait for a signal use the declarative `n:park` contract:
+
+```lua
+local result, err = n:park({
+    wait_for_signal = true,
+    signal_id = stable_signal_id,
+    arm = {
+        ref = "component.namespace:arm_function",
+        args = { correlation_id = stable_signal_id },
+    },
+})
+```
+
+- `park` persists the node yield **before** invoking `arm.ref`.
+- The arm runs in an isolated function entry under the workflow's recovered actor and scope.
+- `arm.args` is snapshotted as bounded plain data (scalars and tables with string or positive-integer keys) before commit; cyclic tables, unsupported value types or table keys, non-finite numbers (`NaN`/`±inf`), nesting depth exceeding `32`, or entry count exceeding `10,000` fail with `PARK_ARM_INVALID`, and arguments cannot select authority.
+- Arm functions must be idempotent: if a crash occurs between external success and acknowledgement, recovery replays the persisted declaration.
+- A failed arm returns the structured `PARK_ARM_FAILED` error and abandons the tracked wait so a later signal cannot revive it.
 
 Orphaned signal yields (yields whose parent process exited without completion) are cleaned up by the workflow state's process exit handler.
 

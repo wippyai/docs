@@ -90,7 +90,7 @@ import { Icon } from '@iconify/vue'
 <iconify-icon icon="@tenant:tabler:settings"></iconify-icon>
 ```
 
-이 소스는 아이콘 컬렉션 요청만 지원합니다. 앱 API, 폰트, 다른 Kickside 자산은 별도로 오프라인 지원이 필요합니다.
+이 소스는 아이콘 컬렉션 요청만 지원합니다. 앱 API, 폰트, 다른 애플리케이션 자산은 별도로 오프라인 지원이 필요합니다.
 
 ## 재설정 및 업데이트
 

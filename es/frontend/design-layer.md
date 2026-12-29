@@ -191,8 +191,8 @@ falló", es severidad y es del tema.
 /* BIEN: PrimeVue no entrega Card, ni Header de superficie, ni EmptyState.
    Estos se repiten entre módulos sin nada del tema detrás, así que son
    exactamente para lo que existe la capa compartida. */
-@import "@kickside/ui-kit/kx-card.css";
-@import "@kickside/ui-kit/kx-state.css";
+@import "@example/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-state.css";
 ```
 
 ### Adoptar significa importar *y borrar*
@@ -204,11 +204,11 @@ paquete y conserva su propia copia no ha cambiado nada en absoluto.
 
 ```css
 /* MAL: el import es inerte; la copia local sigue ganando */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 .kx-card { border-radius: 14px; border: 1px solid var(--p-content-border-color); }
 
 /* BIEN: importar, borrar la copia local, conservar solo un delta documentado */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 /* Las tarjetas de esta superficie van en línea en una lista densa, así que
    pierden la elevación. */
 .kx-card:hover { transform: none; }

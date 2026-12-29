@@ -54,7 +54,9 @@ window.initWippyApp({
   routePrefix: cfg.routePrefix,
   themeMode: window.wippyThemePersist?.read() || cfg.themeMode,
   apiRoutes: cfg.apiRoutes,
+  tanstack: cfg.tanstack,
   attention: cfg.attention,
+  toolApproval: cfg.toolApproval,
   allowSelectModel: cfg.allowSelectModel,
   hideSessionSelector: cfg.hideSessionSelector,
   allowAdditionalTags: cfg.allowAdditionalTags,
@@ -77,17 +79,15 @@ window.initWippyApp({
 
 1. 页面从同源公共路由器获取 `/facade/config`。
 
-2. shell 获取 Host import map，加载共享 bootstrap，并注册与 `cfg.importMap` 合并后的 Host map。之后才会动态导入 `cfg.module_file`。shell 根据返回字段构造 `AppConfig`，并在调用 `initWippyApp` 前添加 `wippy-context-2.2` schema、`auth` 和 `context`。
+2. shell 获取 Host import map，加载共享 bootstrap，并注册与 `cfg.importMap` 合并后的 Host map。之后才会动态导入 `cfg.module_file`。shell 根据返回字段构造 `AppConfig`，并在调用 `initWippyApp` 前添加 `wippy-context-2.3` schema、`auth` 和 `context`。
 
 Web Host 从配置对象中提取 `AppConfig` 载荷，然后继续完整初始化。从这一刻起页面脚本便是被动的 —— 所有用户交互都发生在已挂载的宿主内部。
 
 这种模式意味着 CDN 托管的 bundle 从不包含部署相关的 URL、令牌或品牌信息。对每次部署来说 bundle 都完全相同。不同的只有配置载荷。
 
-该端点返回 shell 设置和部分 Web Host 字段。它不会返回完整的 `AppConfig`：shell 会在调用 `initWippyApp` 前添加 `$schema`、`auth` 和 `context`。Facade 0.6.46 会提供 `schema_url`：legacy policy 使用 `wippy-context-2.0.xsd`，modern policy 使用 `wippy-context-2.1.json`。如果较旧的 Facade 没有此字段，shell 会回退到 2.0 XSD。Web Host 1.0.66 接受这两个版本的 schema，并将其迁移为规范的 2.2 格式。
-
 ## `/facade/config` 响应
 
-该端点返回 shell 设置和部分 Web Host 字段。它不会返回完整的 `AppConfig`：shell 会在调用 `initWippyApp` 前添加 `$schema`、`auth` 和 `context`。Facade 0.6.46 会提供 `schema_url`：legacy policy 使用 `wippy-context-2.0.xsd`，modern policy 使用 `wippy-context-2.1.json`。如果较旧的 Facade 没有此字段，shell 会回退到 2.0 XSD。Web Host 1.0.66 接受这两个版本的 schema，并将其迁移为规范的 2.2 格式。
+该端点返回 shell 设置和部分 Web Host 字段。它不会返回完整的 `AppConfig`：shell 会在调用 `initWippyApp` 前添加 `$schema`、`auth` 和 `context`。Facade `0.6.60` 会提供 `schema_url`：legacy policy 使用 `wippy-context-2.0.xsd`，shared policy 使用 `wippy-context-2.3.json`（早期 Facade 发送 `wippy-context-2.1.json`）。如果较旧的 Facade 没有此字段，shell 会回退到 2.0 XSD。Web Host `1.0.72` 及更高版本可无警告读取 `2.3` schema；`1.0.71` 及更早版本会记录旧 schema 警告并照常使用配置。Web Host `1.0.66` 及更高版本还会迁移带版本的 `2.0` 和 `2.1` 输入。
 
 ```json
 {
@@ -226,7 +226,7 @@ async function mountWippyIframe(auth) {
     throw new Error('iframe_url and iframe_origin must identify the same origin')
 
   const appConfig = {
-    $schema: `${cfg.facade_url}/schemas/wippy-context-2.2.json`,
+    $schema: `${cfg.facade_url}/schemas/wippy-context-2.3.json`,
     auth,
     env: cfg.env,
     routePrefix: cfg.routePrefix,

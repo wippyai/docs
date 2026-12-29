@@ -195,8 +195,8 @@ fehlgeschlagen" bedeuten kann, ist es Severity und gehört dem Theme.
    Diese wiederholen sich über Module hinweg, ohne dass etwas aus dem Theme
    dahintersteht, also sind sie genau das, wofür die gemeinsame Schicht da
    ist. */
-@import "@kickside/ui-kit/kx-card.css";
-@import "@kickside/ui-kit/kx-state.css";
+@import "@example/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-state.css";
 ```
 
 ### Übernehmen heißt importieren *und löschen*
@@ -209,12 +209,12 @@ verändert.
 
 ```css
 /* SCHLECHT — der Import ist wirkungslos; die lokale Kopie gewinnt weiterhin */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 .kx-card { border-radius: 14px; border: 1px solid var(--p-content-border-color); }
 
 /* GUT — importieren, die lokale Kopie löschen, nur ein dokumentiertes Delta
    behalten */
-@import "@kickside/ui-kit/kx-card.css";
+@import "@example/ui-kit/kx-card.css";
 /* Die Cards dieser Surface stehen inline in einer dichten Liste, sie
    verlieren daher den Lift. */
 .kx-card:hover { transform: none; }

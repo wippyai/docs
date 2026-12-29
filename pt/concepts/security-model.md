@@ -21,7 +21,7 @@ Toda unidade de execução no Wippy roda em um processo isolado com seu próprio
 
 **O que um processo tem:** seu próprio espaço de memória (uma sobrecarga base de ~13 KB para Lua). Uma visão com escopo do registro. Uma identidade de ator e um escopo de segurança. Um ciclo de vida supervisionado com recuperação de falhas e limites de reinício.
 
-**O que um processo não tem:** acesso ao sistema de arquivos (exceto através de entradas de filesystem controladas pelo registro). Acesso à rede (exceto através de módulos de cliente HTTP ou de ferramentas concedidos). Acesso à memória de outros processos. Acesso ao runtime Go que o hospeda. Acesso a variáveis de ambiente (exceto através de entradas de ambiente concedidas).
+**O que um processo não tem:** acesso ao sistema de arquivos (exceto através de entradas de filesystem controladas pelo registro). Acesso à rede (exceto através de módulos de cliente HTTP ou de ferramentas concedidos). Acesso à memória de outros processos. Acesso ao runtime anfitrião. Acesso a variáveis de ambiente (exceto através de entradas de ambiente concedidas).
 
 **Como o isolamento é imposto:** cada processo Lua parte de uma biblioteca padrão mínima. E/S de arquivos, acesso a processos do SO, carregamento dinâmico de código e rede nunca são carregados, então não estão presentes no ambiente, e o processo não pode restaurar o que não existe. O carregamento de módulos é restrito: `require` resolve apenas os módulos e entradas de registro explicitamente concedidos ao processo, sem caminho de busca no sistema de arquivos. Processos WASM alcançam isolamento equivalente através do WASI: apenas as funções do hospedeiro e as entradas de filesystem montadas configuradas para aquela entrada são alcançáveis.
 
